@@ -32,6 +32,91 @@ class Speaker extends Model
         'quran' => 'Quran recitation',
     ];
 
+    /**
+     * Speaker categories (roadmap step 6, early). Islamic speakers
+     * are the launch category; the other three are the plan's next
+     * categories, added now so the directory can grow without a
+     * schema change. No speakers exist in them yet.
+     */
+    public const CATEGORIES = [
+        'islamic' => 'ইসলামিক বক্তা',
+        'general' => 'সাধারণ পরামর্শক',
+        'career' => 'ক্যারিয়ার উপদেষ্টা',
+        'business' => 'ব্যবসায়িক উপদেষ্টা',
+    ];
+
+    public const CATEGORIES_EN = [
+        'islamic' => 'Islamic speaker',
+        'general' => 'General advisor',
+        'career' => 'Career advisor',
+        'business' => 'Business advisor',
+    ];
+
+    /** Topic list per category. Islamic topics stay exactly as TOPICS. */
+    public const TOPICS_BY_CATEGORY = [
+        'islamic' => self::TOPICS,
+        'general' => [
+            'family' => 'পারিবারিক',
+            'youth' => 'যুবসমাজ',
+            'education' => 'শিক্ষা-নির্দেশনা',
+            'health' => 'স্বাস্থ্য-সচেতনতা',
+            'social' => 'সামাজিক বিষয়',
+            'personal' => 'ব্যক্তিগত উন্নয়ন',
+        ],
+        'career' => [
+            'planning' => 'ক্যারিয়ার পরিকল্পনা',
+            'jobs' => 'চাকরি ও সিভি',
+            'abroad' => 'বিদেশে উচ্চশিক্ষা',
+            'freelancing' => 'ফ্রিল্যান্সিং',
+            'skills' => 'দক্ষতা উন্নয়ন',
+            'exams' => 'পরীক্ষার প্রস্তুতি',
+        ],
+        'business' => [
+            'planning' => 'ব্যবসা পরিকল্পনা',
+            'startup' => 'স্টার্টআপ',
+            'marketing' => 'মার্কেটিং',
+            'finance' => 'অর্থ ও হিসাব',
+            'ecommerce' => 'ই-কমার্স',
+            'agriculture' => 'কৃষি ব্যবসা',
+        ],
+    ];
+
+    public const TOPICS_BY_CATEGORY_EN = [
+        'islamic' => self::TOPICS_EN,
+        'general' => [
+            'family' => 'Family',
+            'youth' => 'Youth',
+            'education' => 'Education guidance',
+            'health' => 'Health awareness',
+            'social' => 'Social issues',
+            'personal' => 'Personal development',
+        ],
+        'career' => [
+            'planning' => 'Career planning',
+            'jobs' => 'Jobs & CV',
+            'abroad' => 'Study abroad',
+            'freelancing' => 'Freelancing',
+            'skills' => 'Skill development',
+            'exams' => 'Exam preparation',
+        ],
+        'business' => [
+            'planning' => 'Business planning',
+            'startup' => 'Startup',
+            'marketing' => 'Marketing',
+            'finance' => 'Finance & accounting',
+            'ecommerce' => 'E-commerce',
+            'agriculture' => 'Agri-business',
+        ],
+    ];
+
+    public static function topicsForCategory(string $category): array
+    {
+        $map = app()->getLocale() === 'en'
+            ? self::TOPICS_BY_CATEGORY_EN
+            : self::TOPICS_BY_CATEGORY;
+        return $map[$category] ?? $map['islamic'];
+    }
+
     public const FEE_TYPES = [
         'free' => 'ফ্রি',
         'fixed' => 'নির্ধারিত ফি',
@@ -58,8 +143,9 @@ class Speaker extends Model
         'demo_video_url_2', 'demo_audio_url', 'facebook_url', 'youtube_url',
         'fee_type', 'fee_online', 'fee_inperson', 'online_available',
         'allow_multiple_per_day', 'verified', 'verified_at',
-        'verified_what', 'reverify_due_at', 'status', 'is_sample',
-        'views_count',
+        'verified_what', 'reverify_due_at', 'status', 'category', 'is_sample',
+        'views_count', 'whatsapp_number', 'whatsapp_opt_in',
+        'demo_video_url_3', 'demo_video_url_4', 'gallery_images',
     ];
 
     protected $casts = [
@@ -72,6 +158,8 @@ class Speaker extends Model
         'verified_at' => 'datetime',
         'reverify_due_at' => 'datetime',
         'is_sample' => 'boolean',
+        'whatsapp_opt_in' => 'boolean',
+        'gallery_images' => 'array',
     ];
 
     public function user(): BelongsTo
@@ -122,6 +210,59 @@ class Speaker extends Model
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
+    }
+
+    public function questions(): HasMany
+    {
+        return $this->hasMany(Question::class);
+    }
+
+    public function publishedQuestions(): HasMany
+    {
+        return $this->questions()->published();
+    }
+
+    public function premiumRequests(): HasMany
+    {
+        return $this->hasMany(PremiumRequest::class);
+    }
+
+    /** The currently active premium request, if any. */
+    public function activePremiumRequest(): ?PremiumRequest
+    {
+        return $this->premiumRequests()->active()->latest()->first();
+    }
+
+    public function isPremium(): bool
+    {
+        return $this->activePremiumRequest() !== null;
+    }
+
+    /** WhatsApp button: only for premium speakers who opted in. */
+    public function showsWhatsapp(): bool
+    {
+        return $this->isPremium()
+            && $this->whatsapp_opt_in
+            && ! empty($this->whatsapp_number);
+    }
+
+    /** Extra demo/gallery slots exist only on premium profiles. */
+    public function extraDemoUrls(): array
+    {
+        if (! $this->isPremium()) {
+            return [];
+        }
+        return array_values(array_filter([
+            $this->demo_video_url_3, $this->demo_video_url_4,
+        ]));
+    }
+
+    public function galleryImageUrls(): array
+    {
+        if (! $this->isPremium()) {
+            return [];
+        }
+        return $this->gallery_images ?? [];
     }
 
     public function approvedReviews(): HasMany
@@ -175,11 +316,17 @@ class Speaker extends Model
 
     public function topicLabels(): array
     {
-        $map = app()->getLocale() === 'en' ? self::TOPICS_EN : self::TOPICS;
+        $map = self::topicsForCategory($this->category ?? 'islamic');
         return array_values(array_filter(array_map(
             fn ($key) => $map[$key] ?? null,
             $this->topics ?? []
         )));
+    }
+
+    public function categoryLabel(): string
+    {
+        $map = app()->getLocale() === 'en' ? self::CATEGORIES_EN : self::CATEGORIES;
+        return $map[$this->category ?? 'islamic'] ?? $this->category;
     }
 
     public function feeLabel(): string

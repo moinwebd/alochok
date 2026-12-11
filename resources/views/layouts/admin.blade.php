@@ -16,7 +16,11 @@
                 <a href="{{ route('admin.dashboard') }}" class="nav-link">ড্যাশবোর্ড</a>
                 <a href="{{ route('admin.verification.index') }}" class="nav-link">যাচাইকেন্দ্র</a>
                 <a href="{{ route('admin.speakers.index') }}" class="nav-link">বক্তা</a>
+                <a href="{{ route('admin.prospects.index') }}" class="nav-link">প্রার্থী</a>
                 <a href="{{ route('admin.bookings.index') }}" class="nav-link">বুকিং</a>
+                <a href="{{ route('admin.blog.index') }}" class="nav-link">ব্লগ</a>
+                <a href="{{ route('admin.premium.requests') }}" class="nav-link">প্রিমিয়াম</a>
+                <a href="{{ route('admin.payments.index') }}" class="nav-link">পেমেন্ট</a>
                 <a href="{{ route('admin.reviews.index') }}" class="nav-link">রিভিউ</a>
                 <a href="{{ route('admin.reports.index') }}" class="nav-link">রিপোর্ট</a>
                 <a href="{{ route('admin.activity.index') }}" class="nav-link">লগ</a>

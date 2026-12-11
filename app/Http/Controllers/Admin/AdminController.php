@@ -3,7 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\BlogPost;
 use App\Models\Booking;
+use App\Models\BookingPayment;
+use App\Models\PremiumRequest;
+use App\Models\Question;
 use App\Models\Report;
 use App\Models\Review;
 use App\Models\Speaker;
@@ -20,6 +24,13 @@ class AdminController extends Controller
             'confirmedBookings' => Booking::where('status', 'confirmed')->count(),
             'pendingReviews' => Review::where('status', 'pending')->count(),
             'pendingReports' => Report::where('status', 'pending')->count(),
+            'pendingPremium' => PremiumRequest::where('status', 'pending')->count(),
+            'pendingPayments' => BookingPayment::where('status', 'pending')->count(),
+            'pendingQuestions' => Question::whereIn('status', ['pending', 'answered'])->count(),
+            'draftPosts' => BlogPost::where('status', 'draft')->count(),
+            'prospectsNotContacted' => \App\Models\Prospect::where('status', 'not_contacted')->count(),
+            'prospectsInProgress' => \App\Models\Prospect::whereIn('status', ['contacted', 'verification_in_progress'])->count(),
+            'prospectsVerified' => \App\Models\Prospect::where('status', 'verified')->count(),
             'recentApplications' => VerificationApplication::pending()->with('speaker')->latest()->take(8)->get(),
             'recentBookings' => Booking::with('speaker', 'organiser')->latest()->take(8)->get(),
         ]);

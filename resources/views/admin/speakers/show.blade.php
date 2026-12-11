@@ -18,6 +18,19 @@
         <p class="mt-2 text-sm">বর্তমান সহকারী: {{ $speaker->assistant?->name ?? 'কেউ নেই' }}</p>
     </div>
     <div class="rounded-lg border border-line bg-white p-5">
+        <h2 class="font-semibold text-emerald-900">ক্যাটাগরি</h2>
+        <p class="text-sm text-stone-500">বর্তমান: {{ $speaker->categoryLabel() }} · বিষয়ের তালিকা ক্যাটাগরি অনুযায়ী বদলায়।</p>
+        <form method="POST" action="{{ route('admin.speakers.category', $speaker) }}" class="mt-3 flex gap-2">
+            @csrf
+            <select name="category" class="min-w-0 flex-1 rounded-md border border-line px-3 py-2">
+                @foreach(\App\Models\Speaker::CATEGORIES as $key => $label)
+                    <option value="{{ $key }}" @selected($speaker->category === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="btn-primary btn-sm">সংরক্ষণ</button>
+        </form>
+    </div>
+    <div class="rounded-lg border border-line bg-white p-5">
         <h2 class="font-semibold text-emerald-900">বক্তার হয়ে বুকিং বসান</h2>
         <form method="POST" action="{{ route('admin.speakers.book', $speaker) }}" class="mt-3 space-y-2">
             @csrf

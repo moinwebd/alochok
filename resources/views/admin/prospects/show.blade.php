@@ -1,0 +1,95 @@
+@extends('layouts.admin')
+
+@section('title', $prospect->name.' — প্রার্থী — অ্যাডমিন')
+@section('content')
+<h1 class="text-3xl font-bold text-emerald-950">{{ $prospect->name }}</h1>
+<p class="mt-1 text-stone-600">{{ $prospect->base_location ?? '' }} · {{ $prospect->district?->label() ?? '' }}</p>
+<p class="mt-1 text-sm">অবস্থা: <strong>{{ $prospect->statusLabel() }}</strong> · যোগাযোগের রাস্তা: {{ $prospect->contactRouteLabel() }} · চেকলিস্ট: {{ $prospect->checklistDoneCount() }} / ৬ সম্পন্ন</p>
+<p class="mt-1 text-sm font-semibold text-amber-800">এটি প্রার্থী — যাচাইকৃত বক্তা নন। পাবলিক পাতায় এর নামও দেখা যায় না।</p>
+@if($prospect->speaker)
+    <p class="mt-1 text-sm">সংযুক্ত খসড়া বক্তা: <a href="{{ route('admin.speakers.show', $prospect->speaker) }}" class="text-emerald-800 underline">{{ $prospect->speaker->name }}</a> (খসড়া, যাচাই হয়নি)</p>
+@endif
+
+<div class="mt-5 grid gap-6 lg:grid-cols-2">
+    <div class="rounded-lg border border-line bg-white p-5">
+        <h2 class="font-semibold text-emerald-900">তথ্য (তালিকা ও অনবোর্ডিং প্যাক থেকে)</h2>
+        <dl class="mt-3 space-y-2 text-sm">
+            <div><dt class="font-semibold">বিষয়</dt><dd>{{ implode(', ', $prospect->topics ?? []) ?: '—' }}</dd></div>
+            @if($prospect->facebook_url)<div><dt class="font-semibold">ফেসবুক</dt><dd><a href="{{ $prospect->facebook_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline break-all">{{ $prospect->facebook_url }}</a></dd></div>@endif
+            @if($prospect->youtube_url)<div><dt class="font-semibold">ইউটিউব</dt><dd><a href="{{ $prospect->youtube_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline break-all">{{ $prospect->youtube_url }}</a></dd></div>@endif
+            @if($prospect->website_url)<div><dt class="font-semibold">ওয়েবসাইট</dt><dd><a href="{{ $prospect->website_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline break-all">{{ $prospect->website_url }}</a></dd></div>@endif
+            @if($prospect->email)<div><dt class="font-semibold">ইমেইল</dt><dd>{{ $prospect->email }} <span class="text-stone-500">(প্রকাশিত ঠিকানা — বক্তার কাছে নিশ্চিত করতে হবে)</span></dd></div>@endif
+            <div><dt class="font-semibold">যোগাযোগের রাস্তা</dt><dd>{{ $prospect->contact_route ?? '—' }}</dd></div>
+            @if($prospect->contact_route_note)<div><dt class="font-semibold">সতর্কতা</dt><dd class="text-amber-800">{{ $prospect->contact_route_note }}</dd></div>@endif
+            @if($prospect->notes)<div><dt class="font-semibold">নোট</dt><dd>{{ $prospect->notes }}</dd></div>@endif
+            @if($prospect->rejection_reason)<div><dt class="font-semibold">বাতিলের কারণ</dt><dd>{{ $prospect->rejection_reason }}</dd></div>@endif
+        </dl>
+    </div>
+
+    <div class="rounded-lg border border-line bg-white p-5">
+        <h2 class="font-semibold text-emerald-900">অবস্থা বদলান</h2>
+        <form method="POST" action="{{ route('admin.prospects.status', $prospect) }}" class="mt-3 space-y-2">
+            @csrf
+            <select name="status" class="w-full rounded-md border border-line px-3 py-2">
+                @foreach(\App\Models\Prospect::SETTABLE_STATUSES as $key)
+                    <option value="{{ $key }}" @selected($prospect->status === $key)>{{ \App\Models\Prospect::STATUSES[$key] }}</option>
+                @endforeach
+                <option value="verified" @selected($prospect->status === 'verified')>যাচাই সম্পন্ন (শুধু সংযুক্ত বক্তা যাচাই হলে)</option>
+            </select>
+            <input type="text" name="rejection_reason" placeholder="বাতিলের কারণ (বাতিল করলে আবশ্যক)" class="w-full rounded-md border border-line px-3 py-2">
+            <button type="submit" class="btn-primary btn-sm">সংরক্ষণ</button>
+        </form>
+
+        <h2 class="mt-6 font-semibold text-emerald-900">যাচাই চেকলিস্ট (৬ ধাপ)</h2>
+        <ul class="mt-3 space-y-2 text-sm">
+            @foreach(\App\Models\Prospect::CHECKLIST_STEPS as $key => $label)
+                <li class="flex items-center justify-between gap-2 border-b border-line pb-2">
+                    <span>{{ $label }} — <strong>{{ $prospect->checklist()[$key] === 'done' ? 'সম্পন্ন' : 'বাকি' }}</strong></span>
+                    <form method="POST" action="{{ route('admin.prospects.checklist', $prospect) }}">
+                        @csrf
+                        <input type="hidden" name="step" value="{{ $key }}">
+                        <input type="hidden" name="value" value="{{ $prospect->checklist()[$key] === 'done' ? 'pending' : 'done' }}">
+                        <button type="submit" class="btn-outline btn-sm">{{ $prospect->checklist()[$key] === 'done' ? 'বাকি করুন' : 'সম্পন্ন করুন' }}</button>
+                    </form>
+                </li>
+            @endforeach
+        </ul>
+
+        @if(! $prospect->speaker)
+            <h2 class="mt-6 font-semibold text-emerald-900">খসড়া বক্তা তৈরি করুন</h2>
+            <p class="text-sm text-stone-500">শুধু "যাচাই চলছে" অবস্থায়। তৈরি হওয়া প্রোফাইল খসড়া ও অযাচাইকৃত থাকবে — প্রকাশের আগে ৪ ধাপের যাচাই শেষ করতে হবে।</p>
+            <form method="POST" action="{{ route('admin.prospects.convert', $prospect) }}" class="mt-2">
+                @csrf
+                <button type="submit" class="btn-primary btn-sm" {{ $prospect->status !== 'verification_in_progress' ? 'disabled' : '' }}>খসড়া বক্তা তৈরি করুন</button>
+            </form>
+        @endif
+    </div>
+
+    <div class="rounded-lg border border-line bg-white p-5 lg:col-span-2">
+        <h2 class="font-semibold text-emerald-900">যোগাযোগের রেকর্ড</h2>
+        <form method="POST" action="{{ route('admin.prospects.contact', $prospect) }}" class="mt-3 grid gap-2 md:grid-cols-4">
+            @csrf
+            <input type="date" name="contacted_at" value="{{ today()->toDateString() }}" required class="rounded-md border border-line px-3 py-2">
+            <select name="channel" class="rounded-md border border-line px-3 py-2">
+                @foreach(\App\Models\ProspectContactLog::CHANNELS as $key => $label)
+                    <option value="{{ $key }}">{{ $label }}</option>
+                @endforeach
+            </select>
+            <select name="outcome" class="rounded-md border border-line px-3 py-2">
+                @foreach(\App\Models\ProspectContactLog::OUTCOMES as $key => $label)
+                    <option value="{{ $key }}">{{ $label }}</option>
+                @endforeach
+            </select>
+            <input type="text" name="note" placeholder="সংক্ষিপ্ত নোট (ঐচ্ছিক)" class="rounded-md border border-line px-3 py-2">
+            <button type="submit" class="btn-primary btn-sm md:col-span-4 w-fit">রেকর্ড যোগ করুন</button>
+        </form>
+        <ul class="mt-4 space-y-2 text-sm">
+            @forelse($prospect->contactLogs as $log)
+                <li class="border-b border-line pb-2">{{ $log->contacted_at->format('d M Y') }} · {{ \App\Models\ProspectContactLog::CHANNELS[$log->channel] ?? $log->channel }} · {{ \App\Models\ProspectContactLog::OUTCOMES[$log->outcome] ?? $log->outcome }}@if($log->note) — {{ $log->note }}@endif @if($log->admin)<span class="text-stone-500">({{ $log->admin->name }})</span>@endif</li>
+            @empty
+                <li class="text-stone-500">এখনো কোনো যোগাযোগের রেকর্ড নেই।</li>
+            @endforelse
+        </ul>
+    </div>
+</div>
+@endsection

@@ -44,6 +44,26 @@
             <input id="youtube_url" type="url" name="youtube_url" value="{{ old('youtube_url', $speaker->youtube_url) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
         </div>
         <div>
+            <label for="whatsapp_number" class="text-sm font-semibold">হোয়াটসঅ্যাপ নম্বর</label>
+            <input id="whatsapp_number" type="text" name="whatsapp_number" value="{{ old('whatsapp_number', $speaker->whatsapp_number) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+            <p class="mt-1 text-xs text-stone-500">শুধু প্রিমিয়াম প্রোফাইলে আর আপনি অনুমতি দিলে তবেই পাবলিক প্রোফাইলে দেখাবে।</p>
+            <label class="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" name="whatsapp_opt_in" value="1" @checked($speaker->whatsapp_opt_in)> হোয়াটসঅ্যাপ বাটন দেখাতে চাই</label>
+        </div>
+        @if($speaker->isPremium())
+        <div>
+            <label for="demo_video_url_3" class="text-sm font-semibold">বাড়তি ডেমো ভিডিও ১ (প্রিমিয়াম)</label>
+            <input id="demo_video_url_3" type="url" name="demo_video_url_3" value="{{ old('demo_video_url_3', $speaker->demo_video_url_3) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <div>
+            <label for="demo_video_url_4" class="text-sm font-semibold">বাড়তি ডেমো ভিডিও ২ (প্রিমিয়াম)</label>
+            <input id="demo_video_url_4" type="url" name="demo_video_url_4" value="{{ old('demo_video_url_4', $speaker->demo_video_url_4) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <div>
+            <label for="gallery_images" class="text-sm font-semibold">গ্যালারি ছবি (প্রিমিয়াম, সর্বোচ্চ ৪টি, প্রতিটি ≤200KB)</label>
+            <input id="gallery_images" type="file" name="gallery_images[]" multiple accept="image/jpeg,image/png,image/webp" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        @endif
+        <div>
             <label for="photo" class="text-sm font-semibold">ছবি (সর্বোচ্চ ২০০KB)</label>
             <input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" data-preview-for="photo" class="mt-1 w-full rounded-md border border-line px-3 py-2">
             <img data-preview-img="photo" alt="" class="mt-2 hidden h-24 w-24 rounded-full object-cover">

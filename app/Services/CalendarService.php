@@ -150,6 +150,10 @@ class CalendarService
                 ->where('booking_id', $booking->id)
                 ->update(['status' => 'free', 'booking_id' => null, 'district' => null]);
 
+            // Multi-events-per-day: if another live booking exists for
+            // this day, the slot now belongs to it instead of going free.
+            $this->repointSlotToLiveBooking($booking->speaker_id, $booking->date->toDateString());
+
             ActivityLog::record($actor, 'booking.cancelled', $booking, ['reason' => $reason]);
 
             $booking->organiser->notify(new BookingCancelledNotification($booking, $reason));
@@ -179,6 +183,9 @@ class CalendarService
                     ->whereDate('date', $booking->date->toDateString())
                     ->where('booking_id', $booking->id)
                     ->update(['status' => 'free', 'booking_id' => null, 'district' => null]);
+                // Multi-events-per-day: hand the slot to another live
+                // booking for the same day, if one exists.
+                $this->repointSlotToLiveBooking($booking->speaker_id, $booking->date->toDateString());
                 ActivityLog::record(null, 'booking.hold_expired', $booking);
                 $released++;
             });
@@ -268,6 +275,32 @@ class CalendarService
         ]);
 
         return $slot;
+    }
+
+    /**
+     * Multi-events-per-day: a day's slot row carries one booking_id
+     * (the latest). When that booking ends, point the slot at the
+     * latest still-live booking for the same day — requested means
+     * pending, confirmed means booked. If none is live, the slot
+     * stays free.
+     */
+    private function repointSlotToLiveBooking(int $speakerId, string $date): void
+    {
+        $live = Booking::where('speaker_id', $speakerId)
+            ->whereDate('date', $date)
+            ->whereIn('status', ['requested', 'confirmed'])
+            ->latest('id')
+            ->first();
+
+        if (! $live) {
+            return;
+        }
+
+        $this->setSlot($speakerId, $date, [
+            'status' => $live->status === 'confirmed' ? 'booked' : 'pending',
+            'booking_id' => $live->id,
+            'district' => $live->district,
+        ]);
     }
 
     /**

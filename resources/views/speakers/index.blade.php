@@ -5,6 +5,8 @@
 <h1 class="text-3xl font-bold text-emerald-950">বক্তাদের তালিকা</h1>
 <p class="mt-1 text-stone-600">সবাই যাচাইকৃত। নাম, বিষয়, জেলা, ফি বা তারিখ ধরে ছাঁকুন।</p>
 
+@include('partials.ad-slot', ['slot' => 'speaker-list-top'])
+
 <form method="GET" action="{{ route('speakers.index') }}" class="mt-5 rounded-lg border border-line bg-white p-4">
     <div class="grid gap-3 md:grid-cols-3">
         <div>
@@ -12,10 +14,19 @@
             <input id="q" type="search" name="q" value="{{ request('q') }}" placeholder="বাংলা বা ইংরেজি নাম" class="mt-1 w-full rounded-md border border-line px-3 py-2">
         </div>
         <div>
+            <label for="category" class="text-sm font-semibold">ক্যাটাগরি</label>
+            <select id="category" name="category" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+                <option value="">সব ক্যাটাগরি</option>
+                @foreach($categories as $key => $label)
+                    <option value="{{ $key }}" @selected($category === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
             <label for="topic" class="text-sm font-semibold">বিষয়</label>
             <select id="topic" name="topic" class="mt-1 w-full rounded-md border border-line px-3 py-2">
                 <option value="">সব বিষয়</option>
-                @foreach(\App\Models\Speaker::TOPICS as $key => $label)
+                @foreach($topics as $key => $label)
                     <option value="{{ $key }}" @selected(request('topic') === $key)>{{ $label }}</option>
                 @endforeach
             </select>

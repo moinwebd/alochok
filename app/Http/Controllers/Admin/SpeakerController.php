@@ -23,6 +23,16 @@ class SpeakerController extends Controller
         return view('admin.speakers.show', compact('speaker'));
     }
 
+    /** Change the speaker's category (Islamic / general / career / business). */
+    public function setCategory(Request $request, Speaker $speaker)
+    {
+        $data = $request->validate([
+            'category' => ['required', 'in:'.implode(',', array_keys(Speaker::CATEGORIES))],
+        ]);
+        $speaker->update(['category' => $data['category']]);
+        return back()->with('status', 'ক্যাটাগরি হালনাগাদ হয়েছে।');
+    }
+
     public function unpublish(Speaker $speaker)
     {
         $speaker->update(['status' => 'draft', 'verified' => false]);

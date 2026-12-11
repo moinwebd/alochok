@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BlogPost;
 use App\Models\District;
 use App\Models\Speaker;
 use Illuminate\Http\Request;
@@ -14,7 +15,8 @@ class HomeController extends Controller
         $topics = Speaker::TOPICS;
         $districts = District::orderBy('name')->get();
         $count = Speaker::published()->verified()->count();
+        $latestPosts = BlogPost::published()->with('category')->latest('published_at')->take(3)->get();
 
-        return view('home', compact('featured', 'topics', 'districts', 'count'));
+        return view('home', compact('featured', 'topics', 'districts', 'count', 'latestPosts'));
     }
 }

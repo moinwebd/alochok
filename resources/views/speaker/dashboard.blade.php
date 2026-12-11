@@ -7,6 +7,8 @@
 
 <div class="mt-4 flex flex-wrap gap-2">
     <a href="{{ route('speaker.profile.edit') }}" class="btn-outline btn-sm">প্রোফাইল সম্পাদনা</a>
+    <a href="{{ route('speaker.premium.index') }}" class="btn-outline btn-sm">প্রিমিয়াম প্রোফাইল</a>
+    <a href="{{ route('speaker.premium.report') }}" class="btn-outline btn-sm">মাসের রিপোর্ট</a>
     <a href="{{ route('speaker.import') }}" class="btn-outline btn-sm">পুরোনো শিডিউল তুলুন</a>
     <a href="{{ route('chat.index') }}" class="btn-outline btn-sm">চ্যাট</a>
     @if($speaker->status === 'published')
@@ -60,6 +62,35 @@
             <li class="rounded-lg border border-line bg-white p-4 text-sm">
                 <strong>{{ $booking->date->format('d M Y') }}</strong> · {{ $booking->district ?? '—' }} · {{ $booking->venue ?? '' }} · {{ $booking->event_type ?? '' }}
                 <a href="{{ route('bookings.show', $booking) }}" class="ml-2 text-emerald-800 underline">বিস্তারিত</a>
+            </li>
+        @endforeach
+    </ul>
+</section>
+@endif
+
+@if($questions->isNotEmpty())
+<section class="mt-6">
+    <h2 class="text-xl font-bold text-emerald-950">প্রশ্নোত্তর — উত্তর দিন</h2>
+    <p class="mt-1 text-sm text-stone-600">উত্তর প্রকাশ হবে শুধু আপনি অনুমতি দিলে। অনুমতি তুলে নিলে প্রকাশিত উত্তরও নেমে যাবে।</p>
+    <ul class="mt-3 space-y-3">
+        @foreach($questions as $question)
+            <li class="rounded-lg border border-line bg-white p-4 text-sm">
+                <p><strong>{{ $question->asker->name }}</strong> · {{ $question->created_at->format('d M Y') }} · অবস্থা: {{ $question->status }}</p>
+                <p class="mt-1">প্রশ্ন: {{ $question->question }}</p>
+                <form method="POST" action="{{ route('questions.answer', $question) }}" class="mt-3 space-y-2">
+                    @csrf
+                    <label class="text-sm font-semibold">উত্তর *</label>
+                    <textarea name="answer" rows="3" required class="w-full rounded-md border border-line px-3 py-2">{{ old('answer', $question->answer) }}</textarea>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked($question->speaker_consent)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>
+                    <button type="submit" class="btn-primary btn-sm">উত্তর সংরক্ষণ করুন</button>
+                </form>
+                @if($question->status === 'answered')
+                    <form method="POST" action="{{ route('questions.consent', $question) }}" class="mt-2">
+                        @csrf
+                        <input type="hidden" name="speaker_consent" value="{{ $question->speaker_consent ? 0 : 1 }}">
+                        <button type="submit" class="btn-outline btn-sm">{{ $question->speaker_consent ? 'প্রকাশের অনুমতি তুলে নিন' : 'প্রকাশের অনুমতি দিন' }}</button>
+                    </form>
+                @endif
             </li>
         @endforeach
     </ul>

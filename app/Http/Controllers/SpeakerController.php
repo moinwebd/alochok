@@ -14,6 +14,12 @@ class SpeakerController extends Controller
     {
         $query = Speaker::published()->verified()->with(['district', 'division']);
 
+        $category = $request->input('category');
+        if ($category && isset(Speaker::CATEGORIES[$category])) {
+            $query->where('category', $category);
+        } else {
+            $category = null;
+        }
         if ($request->filled('q')) {
             $query->search($request->input('q'));
         }
@@ -41,11 +47,17 @@ class SpeakerController extends Controller
             });
         }
 
-        $speakers = $query->orderBy('name')->paginate(12)->withQueryString();
+        // Premium first, then by name — premium is a paid benefit.
+        $speakers = $query->orderByRaw(
+            '(select count(*) from premium_requests where premium_requests.speaker_id = speakers.id and premium_requests.status = ? and premium_requests.expires_at > ?) desc',
+            ['approved', now()]
+        )->orderBy('name')->paginate(12)->withQueryString();
         $districts = District::orderBy('name')->get();
         $divisions = Division::orderBy('name')->get();
+        $categories = Speaker::CATEGORIES;
+        $topics = Speaker::topicsForCategory($category ?? 'islamic');
 
-        return view('speakers.index', compact('speakers', 'districts', 'divisions'));
+        return view('speakers.index', compact('speakers', 'districts', 'divisions', 'categories', 'topics', 'category'));
     }
 
     public function show(Speaker $speaker, Request $request)
@@ -70,17 +82,24 @@ class SpeakerController extends Controller
             ->whereDate('date', '<=', $month->copy()->endOfMonth()->toDateString())
             ->get()->keyBy(fn ($s) => $s->date->toDateString());
         $reviews = $speaker->approvedReviews()->with('organiser')->latest()->take(10)->get();
+        $publishedQuestions = $speaker->publishedQuestions()->with('asker')->latest()->take(10)->get();
 
-        return view('speakers.show', compact('speaker', 'month', 'slots', 'reviews'));
+        return view('speakers.show', compact('speaker', 'month', 'slots', 'reviews', 'publishedQuestions'));
     }
 
     public function freeOnDate(Request $request)
     {
         $date = $request->filled('date') ? Carbon::parse($request->input('date')) : today();
+        $category = $request->input('category');
         $speakers = Speaker::published()->verified()
+            ->when($category && isset(Speaker::CATEGORIES[$category]), fn ($q) => $q->where('category', $category))
             ->whereDoesntHave('slots', function ($q) use ($date) {
                 $q->whereDate('date', $date->toDateString())->whereIn('status', ['pending', 'booked', 'blocked']);
             })
+            ->orderByRaw(
+                '(select count(*) from premium_requests where premium_requests.speaker_id = speakers.id and premium_requests.status = ? and premium_requests.expires_at > ?) desc',
+                ['approved', now()]
+            )
             ->orderBy('name')->paginate(12)->withQueryString();
 
         return view('speakers.free-on-date', compact('speakers', 'date'));

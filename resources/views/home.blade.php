@@ -36,8 +36,27 @@
 </section>
 @endif
 
+@if($latestPosts->isNotEmpty())
 <section class="border-t border-line py-10" data-reveal>
-    <p class="font-english text-xs font-bold tracking-[0.25em] text-gold">02 // বিষয় ধরে খুঁজুন</p>
+    <div class="flex items-baseline justify-between gap-4">
+        <h2 class="text-2xl font-bold text-emerald-950">ব্লগ থেকে</h2>
+        <a href="{{ route('blog.index') }}" class="text-sm font-semibold text-emerald-800 hover:underline">সব লেখা দেখুন →</a>
+    </div>
+    <div class="mt-5 grid gap-4 md:grid-cols-3">
+        @foreach($latestPosts as $post)
+            <article class="rounded-lg border border-line bg-white p-5">
+                @if($post->is_sample)<span class="badge-soft">নমুনা লেখা</span>@endif
+                <h3 class="mt-2 font-bold text-emerald-950"><a href="{{ route('blog.show', $post->slug) }}" class="hover:underline">{{ $post->displayTitle() }}</a></h3>
+                @if($post->displayExcerpt())<p class="mt-1 text-sm text-stone-600">{{ $post->displayExcerpt() }}</p>@endif
+            </article>
+        @endforeach
+    </div>
+</section>
+@endif
+
+@include('partials.ad-slot', ['slot' => 'home-bottom'])
+
+<section class="border-t border-line py-10" data-reveal>
     <h2 class="mt-2 text-2xl font-bold text-emerald-950">কোন বিষয়ে আলোচনা শুনতে চান?</h2>
     <div class="mt-4 flex flex-wrap gap-2">
         @foreach($topics as $key => $label)

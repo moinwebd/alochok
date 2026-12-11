@@ -10,9 +10,11 @@
                 <a href="{{ route('speakers.show', $speaker->slug) }}" class="hover:underline">{{ $speaker->name }}</a>
             </h3>
             @if($speaker->designation)<p class="text-sm text-stone-600">{{ $speaker->designation }}</p>@endif
+            <p class="text-sm text-stone-500">{{ $speaker->categoryLabel() }}</p>
             <p class="text-sm text-stone-500">{{ $speaker->institution ?? '' }} @if($speaker->district) · {{ $speaker->district->label() }} @endif</p>
             <div class="mt-2 flex flex-wrap gap-1.5">
                 @include('partials.verified-badge', ['speaker' => $speaker])
+                @if($speaker->isPremium())<span class="rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-emerald-950">প্রিমিয়াম</span>@endif
                 @foreach($speaker->topicLabels() as $topic)
                     <span class="badge-soft">{{ $topic }}</span>
                 @endforeach

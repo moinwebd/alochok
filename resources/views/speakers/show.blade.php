@@ -39,6 +39,7 @@
             <div class="flex flex-wrap items-center gap-2">
                 <h1 class="text-3xl font-bold text-emerald-950">{{ $speaker->name }}</h1>
                 @include('partials.verified-badge', ['speaker' => $speaker])
+                @if($speaker->isPremium())<span class="rounded-full bg-gold px-3 py-1 text-xs font-bold text-emerald-950">প্রিমিয়াম</span>@endif
             </div>
             @if($speaker->designation)<p class="mt-1 text-lg text-stone-600">{{ $speaker->designation }}</p>@endif
             <p class="text-stone-600">{{ $speaker->institution ?? '' }} @if($speaker->district) · {{ $speaker->district->label() }}@if($speaker->division), {{ $speaker->division->label() }} @endif @endif</p>
@@ -62,6 +63,7 @@
             <div class="mt-3 flex flex-wrap gap-2 text-sm">
                 @if($speaker->facebook_url)<a href="{{ $speaker->facebook_url }}" target="_blank" rel="noopener" class="btn-outline btn-sm">ফেসবুক পেজ</a>@endif
                 @if($speaker->youtube_url)<a href="{{ $speaker->youtube_url }}" target="_blank" rel="noopener" class="btn-outline btn-sm">ইউটিউব চ্যানেল</a>@endif
+                @if($speaker->showsWhatsapp())<a href="https://wa.me/{{ str_starts_with(ltrim($speaker->whatsapp_number), '0') ? '880'.substr(ltrim($speaker->whatsapp_number), 1) : preg_replace('/[^0-9]/', '', $speaker->whatsapp_number) }}" target="_blank" rel="noopener" class="btn-primary btn-sm">হোয়াটসঅ্যাপে যোগাযোগ করুন</a>@endif
             </div>
         </div>
     </div>
@@ -98,9 +100,25 @@
             @if($speaker->demo_audio_url)
                 <p class="mt-2"><a href="{{ $speaker->demo_audio_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline">ডেমো অডিও শুনুন</a></p>
             @endif
+            @foreach($speaker->extraDemoUrls() as $extraUrl)
+                <p class="mt-2"><a href="{{ $extraUrl }}" target="_blank" rel="noopener" class="text-emerald-800 underline">বাড়তি ডেমো ভিডিও দেখুন</a></p>
+            @endforeach
+        </div>
+    @endif
+
+    @if($speaker->galleryImageUrls())
+        <div class="mt-5">
+            <h2 class="font-semibold text-emerald-900">গ্যালারি</h2>
+            <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                @foreach($speaker->galleryImageUrls() as $image)
+                    <img src="{{ Storage::url($image) }}" alt="{{ $speaker->name }} — গ্যালারি" class="h-32 w-full rounded-lg border border-line object-cover" loading="lazy">
+                @endforeach
+            </div>
         </div>
     @endif
 </div>
+
+@include('partials.ad-slot', ['slot' => 'speaker-profile', 'hideOnPremium' => $speaker->isPremium()])
 
 <div class="mt-6 grid gap-6 lg:grid-cols-5">
     <div class="lg:col-span-3">
@@ -212,6 +230,32 @@
                 <p class="mt-1 text-xs text-stone-500">রিভিউ অনুমোদনের পর প্রকাশিত হবে।</p>
             </form>
         @endif
+    </div>
+    <div>
+        <h2 class="text-xl font-bold text-emerald-950">প্রশ্নোত্তর</h2>
+        @if($publishedQuestions->isEmpty())
+            <p class="mt-2 text-sm text-stone-600">এখনো কোনো প্রশ্নোত্তর প্রকাশিত হয়নি।</p>
+        @else
+            <ul class="mt-3 space-y-3">
+                @foreach($publishedQuestions as $qa)
+                    <li class="rounded-lg border border-line bg-white p-4">
+                        <p class="text-sm font-semibold">প্রশ্ন: {{ $qa->question }}</p>
+                        <p class="mt-1 text-sm leading-relaxed text-stone-700">উত্তর: {{ $qa->answer }}</p>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+        @auth
+            <form method="POST" action="{{ route('questions.store', $speaker->slug) }}" class="mt-4 rounded-lg border border-line bg-white p-4">
+                @csrf
+                <label for="question" class="text-sm font-semibold">বক্তাকে প্রশ্ন করুন</label>
+                <textarea id="question" name="question" rows="2" required class="mt-1 w-full rounded-md border border-line px-3 py-2" placeholder="আপনার প্রশ্ন লিখুন"></textarea>
+                <button type="submit" class="btn-primary btn-sm mt-2">প্রশ্ন পাঠান</button>
+                <p class="mt-1 text-xs text-stone-500">প্রশ্ন প্রকাশ হবে শুধু বক্তা উত্তর দিয়ে অনুমতি দিলে।</p>
+            </form>
+        @else
+            <p class="mt-3 text-sm text-stone-600">প্রশ্ন করতে <a href="{{ route('login') }}" class="text-emerald-800 underline">লগইন করুন</a>।</p>
+        @endauth
     </div>
     <div>
         <h2 class="text-xl font-bold text-emerald-950">এই প্রোফাইল নিয়ে সমস্যা?</h2>

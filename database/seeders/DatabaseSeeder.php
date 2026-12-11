@@ -12,6 +12,9 @@ class DatabaseSeeder extends Seeder
             DivisionDistrictSeeder::class,
             AdminUserSeeder::class,
             SampleSpeakerSeeder::class,
+            PremiumPlanSeeder::class,
+            BlogSeeder::class,
+            ProspectSeeder::class,
         ]);
     }
 }

@@ -26,6 +26,7 @@
         $navLinks = [
             ['route' => 'speakers.index', 'label' => __('ui.nav.speakers'), 'active' => request()->routeIs('speakers.index', 'speakers.show')],
             ['route' => 'speakers.free_on_date', 'label' => __('ui.nav.free_on_date'), 'active' => request()->routeIs('speakers.free_on_date')],
+            ['route' => 'blog.index', 'label' => 'ব্লগ', 'active' => request()->routeIs('blog.index', 'blog.show')],
             ['route' => 'how_verification_works', 'label' => __('ui.nav.how_verification_works'), 'active' => request()->routeIs('how_verification_works')],
             ['route' => 'about', 'label' => __('ui.nav.about'), 'active' => request()->routeIs('about')],
         ];
@@ -105,6 +106,7 @@
                 <ul class="mt-2 space-y-1 text-sm">
                     <li><a class="hover:underline" href="{{ route('speakers.index') }}">{{ __('ui.nav.speakers') }}</a></li>
                     <li><a class="hover:underline" href="{{ route('speakers.free_on_date') }}">{{ __('ui.nav.free_on_date') }}</a></li>
+                    <li><a class="hover:underline" href="{{ route('blog.index') }}">ব্লগ</a></li>
                     <li><a class="hover:underline" href="{{ route('how_verification_works') }}">{{ __('ui.nav.how_verification_works') }}</a></li>
                     <li><a class="hover:underline" href="{{ route('applications.create') }}">{{ __('ui.nav.apply') }}</a></li>
                 </ul>

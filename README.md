@@ -9,6 +9,15 @@ find the real person and avoid fake pages and fraud.
 - Phase 1 (this repo): Laravel 12, Bengali-first + English, verification
   centre (4 steps), 24-month calendar, booking requests with 72-hour
   holds, waitlist, in-app chat, verified-only reviews, admin panel.
+- Phase 2 (this repo): blog + Q&A, premium profiles (draft prices,
+  manual bKash/Nagad approval), booking payment records (no live
+  gateway), meeting link on confirmed bookings only, monthly
+  visit/booking report for speakers, disabled AdSense slot positions.
+- Phase 3 (this repo): admin-only prospect pipeline for the 20
+  APPROVED candidates (status, 6-step checklist, contact log,
+  convert to draft speaker), speaker categories (Islamic / general /
+  career / business) with per-category topics and a public filter,
+  launch-readiness pass (full suite + live smoke check + leak check).
 - Live site: **not deployed yet**. Domain/hosting not decided. Run it
   locally (below) or on Moin's PC with XAMPP + VS Code.
 
@@ -17,9 +26,10 @@ find the real person and avoid fake pages and fraud.
 - **It is:** a directory. Verification means identity + degree +
   institution + official social page were checked by an admin — the
   badge never claims the speaker's words or opinions are verified.
-- **It is not:** a payment, video-chat or ad platform (Phase 1).
-  Premium billing, AdSense code, video chat, SMS reminders and
-  payments are deliberately NOT built yet (see "Not built yet").
+- **It is not:** a payment gateway, video-chat or ad platform
+  (Phase 1–2). Premium billing is manual bKash/Nagad approval only;
+  AdSense code, video chat, SMS reminders and live payments are
+  deliberately NOT built yet (see "Not built yet").
 
 ## Run locally
 
@@ -43,9 +53,93 @@ php artisan serve
   driver is used locally).
 
 On Windows (Moin's PC): double-click `update.bat` after `git pull`
-— it runs composer install, migrate, storage:link and npm run build.
+— it runs composer install, migrate, storage:link, the new seeders
+(premium plans + sample blog posts, idempotent) and npm run build.
 
-## Phase 1 covers
+## Phase 2 covers
+
+- **Blog:** posts (Bengali-first + English), categories, admin CRUD
+  with publish/draft, featured image ≤200KB (JPEG/PNG/WebP), public
+  list + post pages with per-post meta, sitemap entries and JSON-LD
+  (BlogPosting). Seed: 2 clearly-marked SAMPLE posts only
+  ("নমুনা লেখা") — generic guides, no invented speaker, event,
+  interview or quote.
+- **Q&A:** logged-in visitors ask a speaker a question; the speaker
+  (or assistant) answers and toggles publication consent; the admin
+  can publish only with an answer AND consent, and can turn a
+  published answer into a blog post (Q&A category). Withdrawing
+  consent unpublishes immediately.
+- **Premium profiles:** plans table with DRAFT prices (৳500 and
+  ৳1,000/month — labelled "খসড়া মূল্য" in code, admin UI and
+  speaker pages; Moin sets real prices before live). Request flow
+  with manual bKash/Nagad TrxID approval by admin (same pattern as
+  MadrasaKhoj). Benefits: top listing, extra video/gallery slots,
+  WhatsApp button only if the speaker opts in, monthly visit/booking
+  report page, no ads on premium profiles. Free verified profile
+  stays free and fully functional.
+- **Booking payments (scaffolding only):** advance-payment record
+  (amount, bKash/Nagad, TrxID, admin approval state), commission
+  field on bookings (draft 5–10%, labelled draft), refund/cancel
+  rules shown on the booking page. Nothing charges anyone — no live
+  gateway, no real money moves through the site.
+- **Video consultation:** on CONFIRMED online bookings only, a
+  meeting-link field (e.g. Google Meet) the speaker/assistant can
+  set; the link is shown only to the two parties of that booking,
+  never publicly. No built-in video system.
+- **Calendar fix:** multi-events-per-day no longer loses the day —
+  when the booking that owns a slot row is cancelled or its hold
+  expires, the slot re-points to the latest still-live booking for
+  that day instead of going free.
+- **AdSense:** no live AdSense code. Disabled ad-slot positions
+  exist (`partials/ad-slot.blade.php`, `config/ads.php` with
+  `enabled => false`); nothing renders, no ad script loads. The
+  Privacy Policy's future-AdSense notice stays accurate.
+- **Admin:** blog + Q&A moderation, premium plans/requests, payment
+  records — all in the admin panel with activity logs.
+- **Tests:** 52 passed (216 assertions) — Phase 1 suite intact
+  plus blog, Q&A consent, premium, payment, meeting-link and
+  multi-event slot tests.
+
+## Phase 3 covers
+
+- **Prospect pipeline (admin only):** the 20 APPROVED candidates
+  from the approved list file, seeded as prospects — name,
+  base/district, topics, public FB/YT/website links, contact-route
+  status (12 found, 4 partial, 4 not found — the 4 missing routes
+  stay not found; search was stopped on Moin's word). Status flow:
+  not contacted → contacted → verification in progress → verified /
+  rejected (rejection needs a written reason). Per-prospect 6-step
+  verification checklist (identity, degree, official link, fee,
+  2-year schedule, contact person), contact log (channel, outcome,
+  note). "Verified" can be set only when the linked speaker is
+  actually verified. **Prospects are never public**: no public page,
+  no verified badge, no search entry, no sitemap entry.
+- **Convert to speaker:** from "verification in progress" only,
+  creates a DRAFT, unverified Speaker (topics mapped where they
+  match, the rest noted — never invented). The draft must still pass
+  the normal 4-step verification centre before it can be published.
+- **Categories:** speakers now have a category — Islamic speaker
+  (launch, default), general advisor, career advisor, business
+  advisor — each with its own topic list (Islamic topics unchanged).
+  Public speaker list + free-on-date filter by category; category
+  shown on profiles and cards; admin can change a speaker's
+  category. No speakers exist in the new categories yet.
+- **Launch-readiness:** full test suite green, live smoke check of
+  all public pages, admin prospect pages redirect guests to login,
+  and a leak check (no prospect name on any public page, no
+  phone/NID/certificate strings in public speaker views).
+- **Tests:** 62 passed (309 assertions) — Phase 1–2 suites intact
+  plus prospect pipeline + category tests.
+
+## Not built yet (deliberate)
+
+- SMS reminders, live payment gateway, live AdSense code, public
+  comments, real speakers in the new categories (no speakers beyond
+  the 20 approved prospects exist yet), the 10 extra prospect slots
+  (30 total — search stopped, names stay open).
+- Multi-events-per-day still shares one slot row: the latest booking
+  owns the slot's booking_id, but cancelling/expiring it now hands
+  the slot to the next live booking (see CalendarService).
 
 - **Speakers:** name/slug, photo, designation, institution, district/
   division, topics (tafsir, hadith, aqidah, seerat, family, youth,
@@ -92,15 +186,6 @@ On Windows (Moin's PC): double-click `update.bat` after `git pull`
   to the two parties of a confirmed booking (and admin).
 - Booked calendar days show only the **district**, never the
   organiser's name.
-
-## Not built yet (deliberate)
-
-- Premium profiles / billing, Google AdSense code, video chat
-  (meeting link after confirmation only), SMS reminders, payments
-  (bKash/Nagad/gateway), public comments, blog.
-- Multi-events-per-day shares one slot row: the latest booking owns
-  the slot's booking_id (see CalendarService). Revisit if speakers
-  use multi-per-day heavily.
 
 ## Security
 

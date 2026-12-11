@@ -14,6 +14,9 @@ echo.
 echo Running new database migrations...
 call php artisan migrate
 echo.
+echo Seeding new data (premium plans + sample blog posts + 20 approved prospects; safe to run again)...
+call php artisan db:seed --class=PremiumPlanSeeder --class=BlogSeeder --class=ProspectSeeder
+echo.
 echo Creating the public storage link (speaker photos need it to show)...
 call php artisan storage:link
 echo.
