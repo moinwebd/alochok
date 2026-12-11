@@ -1,0 +1,70 @@
+@extends('layouts.admin')
+
+@section('title', 'যাচাই — '.$application->speaker->name)
+@section('content')
+<h1 class="text-3xl font-bold text-emerald-950">যাচাই — {{ $application->speaker->name }}</h1>
+<p class="mt-1 text-stone-600">অবস্থা: {{ __('ui.status.'.$application->status) }} · আবেদন: {{ $application->created_at->format('d M Y') }}</p>
+@if($application->duplicate_warning)
+    <p class="mt-3 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-sm text-amber-900">সতর্কতা: এই নামে আরেকজন বক্তা বা আবেদন ইতিমধ্যে আছে। অনুমোদনের আগে মিলিয়ে দেখুন কোনটি আসল।</p>
+@endif
+
+<div class="mt-5 grid gap-6 lg:grid-cols-2">
+    <div class="rounded-lg border border-line bg-white p-5">
+        <h2 class="font-semibold text-emerald-900">প্রোফাইলের তথ্য</h2>
+        <dl class="mt-2 space-y-1 text-sm">
+            <div class="flex justify-between"><dt class="text-stone-500">পদবি</dt><dd>{{ $application->speaker->designation ?? '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-stone-500">প্রতিষ্ঠান</dt><dd>{{ $application->speaker->institution ?? '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-stone-500">বিষয়</dt><dd>{{ implode(', ', $application->speaker->topicLabels()) }}</dd></div>
+            <div class="flex justify-between"><dt class="text-stone-500">ফেসবুক</dt><dd>@if($application->speaker->facebook_url)<a href="{{ $application->speaker->facebook_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline">লিংক</a>@else — @endif</dd></div>
+            <div class="flex justify-between"><dt class="text-stone-500">ইউটিউব</dt><dd>@if($application->speaker->youtube_url)<a href="{{ $application->speaker->youtube_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline">লিংক</a>@else — @endif</dd></div>
+            <div class="flex justify-between"><dt class="text-stone-500">ডেমো ভিডিও</dt><dd>@if($application->speaker->demo_video_url)<a href="{{ $application->speaker->demo_video_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline">লিংক</a>@else — @endif</dd></div>
+        </dl>
+        @if($application->references)
+            <h3 class="mt-4 font-semibold">রেফারেন্স</h3>
+            <ul class="mt-1 list-disc pl-5 text-sm">
+                @foreach($application->references as $ref)
+                    <li>{{ $ref['name'] ?? '' }} @if(!empty($ref['phone'])) — {{ $ref['phone'] }} @endif</li>
+                @endforeach
+            </ul>
+        @endif
+        <p class="mt-4 text-xs text-stone-500">নথি (এনআইডি/সার্টিফিকেট) শুধু অ্যাডমিনের জন্য — এখানে ডাউনলোড লিংক দেখানো হয় না; প্রয়োজনে সার্ভারের private ডিস্ক থেকে দেখুন।</p>
+    </div>
+
+    @if($application->status === 'pending')
+    <form method="POST" action="{{ route('admin.verification.steps', $application) }}" class="rounded-lg border border-line bg-white p-5">
+        @csrf
+        <h2 class="font-semibold text-emerald-900">৪ ধাপ</h2>
+        <div class="mt-3 space-y-2 text-sm">
+            <label class="flex items-center gap-2"><input type="checkbox" name="step_identity" value="1" @checked($application->step_identity)> ধাপ ১ — পরিচয় ও নথি দেখা হয়েছে</label>
+            <label class="flex items-center gap-2"><input type="checkbox" name="step_video_call" value="1" @checked($application->step_video_call)> ধাপ ২ — ভিডিও কলে পরিচয় মিলেছে</label>
+            <label class="flex items-center gap-2"><input type="checkbox" name="step_institution" value="1" @checked($application->step_institution)> ধাপ ৩ — প্রতিষ্ঠান/রেফারেন্স থেকে নিশ্চিত</label>
+            <label class="flex items-center gap-2"><input type="checkbox" name="step_social" value="1" @checked($application->step_social)> ধাপ ৪ — অফিসিয়াল পেজ মিলেছে</label>
+        </div>
+        <div class="mt-3">
+            <label for="video_call_notes" class="text-sm font-semibold">ভিডিও কলের নোট</label>
+            <textarea id="video_call_notes" name="video_call_notes" rows="2" class="mt-1 w-full rounded-md border border-line px-3 py-2">{{ old('video_call_notes', $application->video_call_notes) }}</textarea>
+        </div>
+        <div class="mt-3">
+            <label for="institution_notes" class="text-sm font-semibold">প্রতিষ্ঠান যাচাইয়ের নোট</label>
+            <textarea id="institution_notes" name="institution_notes" rows="2" class="mt-1 w-full rounded-md border border-line px-3 py-2">{{ old('institution_notes', $application->institution_notes) }}</textarea>
+        </div>
+        <button type="submit" class="btn-primary mt-4">ধাপ সংরক্ষণ করুন</button>
+    </form>
+    @endif
+</div>
+
+@if($application->status === 'pending')
+<div class="mt-5 flex flex-wrap gap-3">
+    <form method="POST" action="{{ route('admin.verification.approve', $application) }}" data-confirm="৪ ধাপ সম্পন্ন হয়েছে তো? অনুমোদন করলে প্রোফাইল প্রকাশিত হবে।">
+        @csrf<button type="submit" class="btn-primary">অনুমোদন করুন ও প্রকাশ করুন</button>
+    </form>
+    <form method="POST" action="{{ route('admin.verification.reject', $application) }}" class="flex gap-2">
+        @csrf
+        <input type="text" name="reason" required placeholder="বাতিলের কারণ লিখুন *" class="rounded-md border border-line px-3 py-2">
+        <button type="submit" class="btn-danger">বাতিল করুন</button>
+    </form>
+</div>
+@else
+    <p class="mt-5 text-sm text-stone-600">নিষ্পত্তি হয়েছে: {{ $application->reviewed_at?->format('d M Y H:i') }} @if($application->rejection_reason) — কারণ: {{ $application->rejection_reason }} @endif</p>
+@endif
+@endsection

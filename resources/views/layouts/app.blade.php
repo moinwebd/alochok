@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="{{ app()->getLocale() }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@yield('title', __('ui.seo.site_title'))</title>
+    <meta name="description" content="@yield('meta_description', __('ui.seo.site_desc'))">
+    @hasSection('canonical')
+        <link rel="canonical" href="@yield('canonical')">
+    @endif
+    <meta property="og:type" content="@yield('og_type', 'website')">
+    <meta property="og:title" content="@yield('og_title', trim($__env->yieldContent('title', __('ui.seo.site_title'))))">
+    <meta property="og:description" content="@yield('og_description', trim($__env->yieldContent('meta_description', __('ui.seo.site_desc'))))">
+    <meta property="og:site_name" content="Alochok">
+    <meta name="twitter:card" content="summary">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <meta name="theme-color" content="#174c3c">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('head')
+</head>
+<body class="flex min-h-screen flex-col bg-paper font-sans text-ink">
+    @php
+        $navLinks = [
+            ['route' => 'speakers.index', 'label' => __('ui.nav.speakers'), 'active' => request()->routeIs('speakers.index', 'speakers.show')],
+            ['route' => 'speakers.free_on_date', 'label' => __('ui.nav.free_on_date'), 'active' => request()->routeIs('speakers.free_on_date')],
+            ['route' => 'how_verification_works', 'label' => __('ui.nav.how_verification_works'), 'active' => request()->routeIs('how_verification_works')],
+            ['route' => 'about', 'label' => __('ui.nav.about'), 'active' => request()->routeIs('about')],
+        ];
+        $unreadCount = auth()->check() ? auth()->user()->unreadNotifications()->count() : 0;
+    @endphp
+    <header class="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
+        <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+            <a href="{{ route('home') }}" class="flex items-baseline gap-2">
+                <span class="text-2xl font-bold leading-none text-emerald-900">আলোচক</span>
+                <span class="hidden font-english text-xs font-bold tracking-[0.2em] text-gold sm:inline">ALOCHOK</span>
+            </a>
+            <nav class="hidden items-center gap-1.5 lg:flex" aria-label="{{ __('ui.nav.main') }}">
+                @foreach($navLinks as $link)
+                    <a href="{{ route($link['route']) }}" @class(['nav-link', 'nav-link-active' => $link['active']]) @if($link['active']) aria-current="page" @endif>{{ $link['label'] }}</a>
+                @endforeach
+            </nav>
+            <div class="flex items-center gap-2">
+                <form method="POST" action="{{ route('locale.switch') }}">
+                    @csrf
+                    <input type="hidden" name="locale" value="{{ app()->getLocale() === 'bn' ? 'en' : 'bn' }}">
+                    <button type="submit" class="btn-outline btn-sm">{{ app()->getLocale() === 'bn' ? 'English' : 'বাংলা' }}</button>
+                </form>
+                @auth
+                    <a href="{{ route('notifications.index') }}" class="btn-outline btn-sm" aria-label="{{ __('ui.nav.notifications') }}">
+                        বিজ্ঞপ্তি @if($unreadCount > 0) ({{ $unreadCount }}) @endif
+                    </a>
+                    @if(auth()->user()->isSpeaker() || auth()->user()->isAssistant())
+                        <a href="{{ route('speaker.dashboard') }}" class="btn-outline btn-sm hidden sm:inline-block">{{ __('ui.nav.my_dashboard') }}</a>
+                    @elseif(auth()->user()->isOrganiser())
+                        <a href="{{ route('organiser.dashboard') }}" class="btn-outline btn-sm hidden sm:inline-block">{{ __('ui.nav.my_dashboard') }}</a>
+                    @endif
+                    <form method="POST" action="{{ route('logout') }}" class="inline">
+                        @csrf
+                        <button type="submit" class="btn-outline btn-sm">{{ __('ui.nav.logout') }}</button>
+                    </form>
+                @else
+                    <a href="{{ route('login') }}" class="btn-outline btn-sm">{{ __('ui.nav.login') }}</a>
+                    <a href="{{ route('register') }}" class="btn-primary btn-sm">{{ __('ui.nav.register') }}</a>
+                @endauth
+                <button type="button" data-nav-toggle aria-expanded="false" aria-label="মেনু" class="btn-outline btn-sm lg:hidden">মেনু</button>
+            </div>
+        </div>
+        <div data-mobile-nav class="hidden border-t border-line px-4 py-3 lg:hidden">
+            @foreach($navLinks as $link)
+                <a href="{{ route($link['route']) }}" class="block py-2 font-medium">{{ $link['label'] }}</a>
+            @endforeach
+            @auth
+                <a href="{{ route('chat.index') }}" class="block py-2 font-medium">চ্যাট</a>
+            @endauth
+        </div>
+    </header>
+
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+        @if(session('status'))
+            <div class="mb-5 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900" role="status">{{ session('status') }}</div>
+        @endif
+        @if($errors->any())
+            <div class="mb-5 rounded-md border border-red-100 bg-red-50 px-4 py-3 text-red-800" role="alert">
+                <ul class="list-disc pl-5">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+        @yield('content')
+    </main>
+
+    <footer class="border-t border-line bg-white">
+        <div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3">
+            <div>
+                <p class="text-xl font-bold text-emerald-900">আলোচক</p>
+                <p class="mt-2 text-sm leading-relaxed text-stone-600">{{ __('ui.footer.tagline') }}</p>
+            </div>
+            <div>
+                <p class="font-semibold text-emerald-900">{{ __('ui.footer.explore') }}</p>
+                <ul class="mt-2 space-y-1 text-sm">
+                    <li><a class="hover:underline" href="{{ route('speakers.index') }}">{{ __('ui.nav.speakers') }}</a></li>
+                    <li><a class="hover:underline" href="{{ route('speakers.free_on_date') }}">{{ __('ui.nav.free_on_date') }}</a></li>
+                    <li><a class="hover:underline" href="{{ route('how_verification_works') }}">{{ __('ui.nav.how_verification_works') }}</a></li>
+                    <li><a class="hover:underline" href="{{ route('applications.create') }}">{{ __('ui.nav.apply') }}</a></li>
+                </ul>
+            </div>
+            <div>
+                <p class="font-semibold text-emerald-900">{{ __('ui.footer.contact') }}</p>
+                <ul class="mt-2 space-y-1 text-sm">
+                    <li><a class="hover:underline" href="{{ route('about') }}">{{ __('ui.nav.about') }}</a></li>
+                    <li><a class="hover:underline" href="{{ route('privacy.show') }}">{{ __('ui.nav.privacy_policy') }}</a></li>
+                    <li><a class="hover:underline" href="{{ route('terms.show') }}">{{ __('ui.nav.terms') }}</a></li>
+                    <li><a class="hover:underline" href="{{ route('contact') }}">{{ __('ui.nav.contact') }}</a></li>
+                    <li class="pt-2 text-stone-500">{{ __('ui.footer.coverage') }} · {{ __('ui.footer.started') }}</li>
+                </ul>
+            </div>
+        </div>
+        <div class="border-t border-line py-4 text-center text-xs text-stone-500">
+            আলোচক — যাচাই করা পরিচয়, সৎ শিডিউল। · Alochok
+        </div>
+    </footer>
+</body>
+</html>

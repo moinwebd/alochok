@@ -1,0 +1,298 @@
+<?php
+
+namespace App\Models;
+
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
+
+class Speaker extends Model
+{
+    public const TOPICS = [
+        'tafsir' => 'তাফসির',
+        'hadith' => 'হাদিস',
+        'aqidah' => 'আকিদা',
+        'seerat' => 'সিরাত',
+        'family' => 'পারিবারিক',
+        'youth' => 'যুবসমাজ',
+        'fiqh' => 'ফিকহ',
+        'quran' => 'কুরআন তিলাওয়াত',
+    ];
+
+    public const TOPICS_EN = [
+        'tafsir' => 'Tafsir',
+        'hadith' => 'Hadith',
+        'aqidah' => 'Aqidah',
+        'seerat' => 'Seerat',
+        'family' => 'Family',
+        'youth' => 'Youth',
+        'fiqh' => 'Fiqh',
+        'quran' => 'Quran recitation',
+    ];
+
+    public const FEE_TYPES = [
+        'free' => 'ফ্রি',
+        'fixed' => 'নির্ধারিত ফি',
+        'negotiable' => 'আলোচনাসাপেক্ষ',
+    ];
+
+    /** Roman tokens mapped to Bengali, for Banglish name search. */
+    public const BANGLISH_MAP = [
+        'mufti' => 'মুফতি', 'maulana' => 'মাওলানা', 'moulana' => 'মাওলানা',
+        'hafiz' => 'হাফেজ', 'hafez' => 'হাফেজ', 'qari' => 'কারী',
+        'sheikh' => 'শায়খ', 'shaikh' => 'শায়খ',
+        'mohammad' => 'মোহাম্মদ', 'muhammad' => 'মুহাম্মদ', 'mohammed' => 'মোহাম্মদ',
+        'abdul' => 'আবদুল', 'abdur' => 'আবদুর', 'ahmad' => 'আহমদ', 'ahmed' => 'আহমেদ',
+        'islam' => 'ইসলাম', 'uddin' => 'উদ্দিন', 'rahman' => 'রহমান', 'karim' => 'করিম',
+        'hossain' => 'হোসাইন', 'hossen' => 'হোসেন', 'ali' => 'আলী',
+        'khan' => 'খান', 'chowdhury' => 'চৌধুরী', 'siddique' => 'সিদ্দিক',
+    ];
+
+    protected $fillable = [
+        'user_id', 'assistant_user_id', 'name', 'name_en', 'slug',
+        'photo_path', 'designation', 'designation_en', 'institution',
+        'division_id', 'district_id', 'topics', 'bio', 'bio_en',
+        'education', 'experience_years', 'demo_video_url',
+        'demo_video_url_2', 'demo_audio_url', 'facebook_url', 'youtube_url',
+        'fee_type', 'fee_online', 'fee_inperson', 'online_available',
+        'allow_multiple_per_day', 'verified', 'verified_at',
+        'verified_what', 'reverify_due_at', 'status', 'is_sample',
+        'views_count',
+    ];
+
+    protected $casts = [
+        'topics' => 'array',
+        'education' => 'array',
+        'verified_what' => 'array',
+        'online_available' => 'boolean',
+        'allow_multiple_per_day' => 'boolean',
+        'verified' => 'boolean',
+        'verified_at' => 'datetime',
+        'reverify_due_at' => 'datetime',
+        'is_sample' => 'boolean',
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function assistant(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assistant_user_id');
+    }
+
+    public function division(): BelongsTo
+    {
+        return $this->belongsTo(Division::class);
+    }
+
+    public function district(): BelongsTo
+    {
+        return $this->belongsTo(District::class);
+    }
+
+    public function applications(): HasMany
+    {
+        return $this->hasMany(VerificationApplication::class);
+    }
+
+    public function verificationHistories(): HasMany
+    {
+        return $this->hasMany(VerificationHistory::class);
+    }
+
+    public function slots(): HasMany
+    {
+        return $this->hasMany(ScheduleSlot::class);
+    }
+
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class);
+    }
+
+    public function waitlist(): HasMany
+    {
+        return $this->hasMany(WaitlistEntry::class);
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    public function approvedReviews(): HasMany
+    {
+        return $this->hasMany(Review::class)->where('status', 'approved');
+    }
+
+    public function scopePublished($query)
+    {
+        return $query->where('status', 'published');
+    }
+
+    public function scopeVerified($query)
+    {
+        return $query->where('verified', true);
+    }
+
+    /**
+     * Search by name — Bengali, English, and Banglish. The Banglish
+     * tokens are translated to Bengali and searched as well, so
+     * "mufti abdul" finds "মুফতি আবদুল".
+     */
+    public function scopeSearch($query, ?string $term)
+    {
+        if (! $term) {
+            return $query;
+        }
+
+        $term = trim($term);
+        $tokens = preg_split('/\s+/', mb_strtolower($term));
+        $bengali = [];
+        foreach ($tokens as $token) {
+            $bengali[] = self::BANGLISH_MAP[$token] ?? null;
+        }
+        $bengali = array_values(array_filter($bengali));
+
+        return $query->where(function ($q) use ($term, $bengali) {
+            $q->where('name', 'like', '%'.$term.'%')
+                ->orWhere('name_en', 'like', '%'.$term.'%')
+                ->orWhere('slug', 'like', '%'.Str::slug($term).'%');
+            foreach ($bengali as $word) {
+                $q->orWhere('name', 'like', '%'.$word.'%');
+            }
+        });
+    }
+
+    public function displayName(): string
+    {
+        return $this->name;
+    }
+
+    public function topicLabels(): array
+    {
+        $map = app()->getLocale() === 'en' ? self::TOPICS_EN : self::TOPICS;
+        return array_values(array_filter(array_map(
+            fn ($key) => $map[$key] ?? null,
+            $this->topics ?? []
+        )));
+    }
+
+    public function feeLabel(): string
+    {
+        return match ($this->fee_type) {
+            'free' => app()->getLocale() === 'en' ? 'Free' : 'ফ্রি',
+            'fixed' => app()->getLocale() === 'en' ? 'Fixed fee' : 'নির্ধারিত ফি',
+            default => app()->getLocale() === 'en' ? 'Negotiable' : 'আলোচনাসাপেক্ষ',
+        };
+    }
+
+    /** Status of a date: free | pending | booked | blocked (past = past). */
+    public function statusOn(Carbon $date): string
+    {
+        if ($date->isPast()) {
+            return 'past';
+        }
+        $slot = $this->slots()->whereDate('date', $date->toDateString())->first();
+        return $slot ? $slot->status : 'free';
+    }
+
+    public function isFreeOn(Carbon $date): bool
+    {
+        if ($date->isPast()) {
+            return false;
+        }
+        $slot = $this->slots()->whereDate('date', $date->toDateString())->first();
+        if (! $slot) {
+            return true;
+        }
+        if ($slot->status === 'free') {
+            return true;
+        }
+        // Pending hold: free again only if the speaker allows several
+        // events on one day.
+        return $slot->status === 'pending' && $this->allow_multiple_per_day;
+    }
+
+    /**
+     * 24-month availability map: date string => status. The calendar
+     * never extends beyond 24 months from today.
+     */
+    public function availabilityMap(?Carbon $from = null, int $months = 24): array
+    {
+        $from = ($from ?? today())->startOfDay();
+        $to = $from->copy()->addMonths($months)->endOfMonth();
+        $slots = $this->slots()
+            ->whereDate('date', '>=', $from->toDateString())
+            ->whereDate('date', '<=', $to->toDateString())
+            ->get()->keyBy(fn ($slot) => $slot->date->toDateString());
+
+        $map = [];
+        $day = $from->copy();
+        while ($day->lte($to)) {
+            $key = $day->toDateString();
+            $map[$key] = $slots->has($key) ? $slots->get($key)->status : 'free';
+            $day->addDay();
+        }
+
+        return $map;
+    }
+
+    public function averageRating(): ?float
+    {
+        $avg = $this->approvedReviews()->avg('rating');
+        return $avg === null ? null : round((float) $avg, 1);
+    }
+
+    /**
+     * PUBLIC-SAFE representation. Deliberately excludes everything
+     * private: there is no phone, NID, certificate, email or address
+     * on a Speaker at all, and this method is the only shape the
+     * public API/views should use.
+     */
+    public function publicArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'name_en' => $this->name_en,
+            'slug' => $this->slug,
+            'photo_path' => $this->photo_path,
+            'designation' => $this->designation,
+            'institution' => $this->institution,
+            'district' => $this->district?->label(),
+            'division' => $this->division?->label(),
+            'topics' => $this->topicLabels(),
+            'bio' => $this->bio,
+            'education' => $this->education,
+            'experience_years' => $this->experience_years,
+            'demo_video_url' => $this->demo_video_url,
+            'demo_audio_url' => $this->demo_audio_url,
+            'facebook_url' => $this->facebook_url,
+            'youtube_url' => $this->youtube_url,
+            'fee_type' => $this->fee_type,
+            'fee_online' => $this->fee_online,
+            'fee_inperson' => $this->fee_inperson,
+            'online_available' => $this->online_available,
+            'verified' => $this->verified,
+            'verified_at' => $this->verified_at?->toDateString(),
+            'verified_what' => $this->verified_what,
+            'is_sample' => $this->is_sample,
+            'average_rating' => $this->averageRating(),
+            'reviews_count' => $this->approvedReviews()->count(),
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Speaker $speaker) {
+            if (! $speaker->slug) {
+                $speaker->slug = Str::slug($speaker->name_en ?: $speaker->name) ?: 'bokta-'.Str::random(6);
+            }
+        });
+    }
+}

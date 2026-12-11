@@ -1,0 +1,75 @@
+{{--
+    Month calendar. Expects: $month (Carbon, first of month), $slots (keyed
+    collection date string => ScheduleSlot), $speaker, $linkBooking (bool:
+    free days link to the booking form on the profile page).
+--}}
+@php
+    $start = $month->copy()->startOfMonth();
+    // Week starts Saturday (Bangladesh).
+    $firstDow = $start->dayOfWeek; // 0 Sun .. 6 Sat
+    $offset = ($firstDow + 1) % 7;
+    $daysInMonth = $start->daysInMonth;
+    $prev = $start->copy()->subMonth();
+    $next = $start->copy()->addMonth();
+    $minMonth = today()->startOfMonth();
+    $maxMonth = today()->addMonths(24)->startOfMonth();
+    $statusClass = [
+        'free' => 'bg-emerald-50 text-emerald-900',
+        'pending' => 'bg-amber-100 text-amber-900',
+        'booked' => 'bg-emerald-800 text-white',
+        'blocked' => 'bg-stone-200 text-stone-500',
+        'past' => 'bg-stone-50 text-stone-400',
+    ];
+    $statusLabel = ['free' => 'ফাঁকা', 'pending' => 'ঝুলে আছে', 'booked' => 'বুকড', 'blocked' => 'বন্ধ', 'past' => 'গত'];
+@endphp
+<div class="rounded-lg border border-line bg-white p-4">
+    <div class="mb-3 flex items-center justify-between">
+        @if($prev->greaterThanOrEqualTo($minMonth))
+            <a href="{{ request()->fullUrlWithQuery(['month' => $prev->format('Y-m')]) }}" class="btn-outline btn-sm">← {{ $prev->locale('bn')->isoFormat('MMMM YYYY') }}</a>
+        @else
+            <span></span>
+        @endif
+        <h3 class="text-lg font-semibold">{{ $month->locale('bn')->isoFormat('MMMM YYYY') }}</h3>
+        @if($next->lessThanOrEqualTo($maxMonth))
+            <a href="{{ request()->fullUrlWithQuery(['month' => $next->format('Y-m')]) }}" class="btn-outline btn-sm">{{ $next->locale('bn')->isoFormat('MMMM YYYY') }} →</a>
+        @else
+            <span></span>
+        @endif
+    </div>
+    <div class="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-stone-500">
+        <span>শনি</span><span>রবি</span><span>সোম</span><span>মঙ্গল</span><span>বুধ</span><span>বৃহঃ</span><span>শুক্র</span>
+    </div>
+    <div class="mt-1 grid grid-cols-7 gap-1">
+        @for($i = 0; $i < $offset; $i++)
+            <span></span>
+        @endfor
+        @for($day = 1; $day <= $daysInMonth; $day++)
+            @php
+                $date = $start->copy()->day($day);
+                $key = $date->toDateString();
+                $slot = $slots->get($key);
+                $status = $date->isPast() ? 'past' : ($slot ? $slot->status : 'free');
+                $district = $slot?->district;
+            @endphp
+            @if(($linkBooking ?? false) && $status === 'free')
+                <a href="#booking-form" data-book-date="{{ $key }}" class="{{ $statusClass[$status] }} flex min-h-11 flex-col items-center justify-center rounded-md px-1 py-1 text-sm hover:ring-2 hover:ring-emerald-700" title="{{ $statusLabel[$status] }}">
+                    <span>{{ $day }}</span>
+                </a>
+            @else
+                <span class="{{ $statusClass[$status] }} flex min-h-11 flex-col items-center justify-center rounded-md px-1 py-1 text-sm" title="{{ $statusLabel[$status] }}@if($district) — {{ $district }} @endif">
+                    <span>{{ $day }}</span>
+                    @if($status === 'booked' && $district)
+                        <span class="max-w-full truncate text-[10px] leading-tight">{{ $district }}</span>
+                    @endif
+                </span>
+            @endif
+        @endfor
+    </div>
+    <div class="mt-3 flex flex-wrap gap-3 text-xs text-stone-600">
+        <span><span class="inline-block h-3 w-3 rounded-sm bg-emerald-50 ring-1 ring-emerald-200"></span> ফাঁকা</span>
+        <span><span class="inline-block h-3 w-3 rounded-sm bg-amber-100"></span> অনুরোধ ঝুলে আছে</span>
+        <span><span class="inline-block h-3 w-3 rounded-sm bg-emerald-800"></span> বুকড</span>
+        <span><span class="inline-block h-3 w-3 rounded-sm bg-stone-200"></span> বন্ধ</span>
+    </div>
+    <p class="mt-2 text-xs text-stone-500">ক্যালেন্ডার আজ থেকে আগামী ২৪ মাস পর্যন্ত দেখা যায়। বুকড দিনে শুধু জেলা দেখানো হয় — আয়োজকের নাম কখনো দেখানো হয় না।</p>
+</div>

@@ -1,0 +1,20 @@
+@extends('layouts.app')
+
+@section('title', 'পুরোনো শিডিউল তুলুন | আলোচক')
+@section('content')
+<h1 class="text-3xl font-bold text-emerald-950">পুরোনো শিডিউল তুলুন</h1>
+<p class="mt-2 max-w-2xl leading-relaxed text-stone-600">আপনার ডায়েরিতে লেখা আগামী ২ বছরের বুকড তারিখগুলো এখানে বসিয়ে দিন — প্রতিটি লাইনে একটি তারিখ (YYYY-MM-DD) অথবা কমা দিয়ে আলাদা করুন। প্রথম দিন থেকেই ক্যালেন্ডার সত্যিকারের কাজের হবে।</p>
+<form method="POST" action="{{ route('speaker.import.store') }}" class="mt-5 max-w-xl rounded-lg border border-line bg-white p-6">
+    @csrf
+    <div>
+        <label for="district" class="text-sm font-semibold">জেলা (যদি সব অনুষ্ঠান এক জেলায় হয়)</label>
+        <input id="district" type="text" name="district" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+    </div>
+    <div class="mt-3">
+        <label for="dates" class="text-sm font-semibold">তারিখের তালিকা *</label>
+        <textarea id="dates" name="dates" rows="8" required placeholder="2026-12-20&#10;2026-12-25&#10;2027-01-05" class="mt-1 w-full rounded-md border border-line px-3 py-2 font-mono text-sm"></textarea>
+    </div>
+    <button type="submit" class="btn-primary mt-4">ক্যালেন্ডারে তুলুন</button>
+    <a href="{{ route('speaker.dashboard') }}" class="btn-outline mt-4 inline-block">ফিরুন</a>
+</form>
+@endsection

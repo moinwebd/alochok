@@ -1,0 +1,137 @@
+<?php
+
+use App\Http\Controllers\Admin\ActivityLogController;
+use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\AuthController as AdminAuthController;
+use App\Http\Controllers\Admin\BookingController as AdminBookingController;
+use App\Http\Controllers\Admin\ReportController as AdminReportController;
+use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
+use App\Http\Controllers\Admin\SpeakerController as AdminSpeakerController;
+use App\Http\Controllers\Admin\VerificationController;
+use App\Http\Controllers\ApplicationController;
+use App\Http\Controllers\BookingController;
+use App\Http\Controllers\ChatController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Organiser\DashboardController as OrganiserDashboardController;
+use App\Http\Controllers\PageController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\Speaker\DashboardController as SpeakerDashboardController;
+use App\Http\Controllers\SpeakerController;
+use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
+use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
+use Laravel\Fortify\Http\Controllers\ConfirmedPasswordStatusController;
+use Laravel\Fortify\Http\Controllers\NewPasswordController;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Fortify\Http\Controllers\RegisteredUserController;
+
+Route::get('/', [HomeController::class, 'home'])->name('home');
+
+// Fortify auth routes, registered explicitly (throttled resets).
+Route::get('/login', [AuthenticatedSessionController::class, 'create'])->middleware('guest:web')->name('login');
+Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware(['guest:web', 'throttle:login'])->name('login.store');
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth:web')->name('logout');
+Route::get('/nibondhon', [RegisteredUserController::class, 'create'])->middleware('guest:web')->name('register');
+Route::post('/nibondhon', [RegisteredUserController::class, 'store'])->middleware(['guest:web', 'throttle:10,1'])->name('register.store');
+Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->middleware('guest:web')->name('password.request');
+Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])->middleware(['guest:web', 'throttle:password-reset'])->name('password.email');
+Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])->middleware('guest:web')->name('password.reset');
+Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware(['guest:web', 'throttle:password-reset'])->name('password.update');
+Route::get('/user/confirm-password', [ConfirmablePasswordController::class, 'show'])->middleware('auth:web')->name('password.confirm');
+Route::post('/user/confirm-password', [ConfirmablePasswordController::class, 'store'])->middleware(['auth:web', 'throttle:6,1'])->name('password.confirm.store');
+Route::get('/user/confirmed-password-status', [ConfirmedPasswordStatusController::class, 'show'])->middleware('auth:web')->name('password.confirmation');
+
+Route::post('/locale', [LocaleController::class, 'switch'])->middleware('throttle:30,1')->name('locale.switch');
+
+// Public directory.
+Route::get('/bokta', [SpeakerController::class, 'index'])->name('speakers.index');
+Route::get('/bokta/{speaker:slug}', [SpeakerController::class, 'show'])->name('speakers.show');
+Route::get('/faka-tarik', [SpeakerController::class, 'freeOnDate'])->name('speakers.free_on_date');
+Route::get('/jachaikivabe', [PageController::class, 'how'])->name('how_verification_works');
+Route::get('/amader-somporke', [PageController::class, 'about'])->name('about');
+Route::get('/privacy-policy', [PageController::class, 'privacy'])->name('privacy.show');
+Route::get('/shortaboli', [PageController::class, 'terms'])->name('terms.show');
+Route::get('/jogajog', [PageController::class, 'contact'])->name('contact');
+Route::post('/jogajog', [PageController::class, 'contactStore'])->middleware('throttle:5,1')->name('contact.store');
+Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+
+// Speaker application (speaker accounts only).
+Route::middleware('auth:web')->group(function () {
+    Route::get('/abedon', [ApplicationController::class, 'create'])->name('applications.create');
+    Route::post('/abedon', [ApplicationController::class, 'store'])->middleware('throttle:5,1')->name('applications.store');
+
+    // Booking + waitlist + review + report.
+    Route::post('/bokta/{speaker:slug}/booking', [BookingController::class, 'store'])->middleware('throttle:10,1')->name('bookings.store');
+    Route::get('/booking/{booking}', [BookingController::class, 'show'])->name('bookings.show');
+    Route::post('/booking/{booking}/batil', [BookingController::class, 'cancel'])->name('bookings.cancel');
+    Route::post('/bokta/{speaker:slug}/opekkha', [BookingController::class, 'waitlist'])->middleware('throttle:10,1')->name('bookings.waitlist');
+    Route::post('/opekkha/{entry}/grohon', [BookingController::class, 'acceptOffer'])->name('waitlist.accept');
+    Route::post('/booking/{booking}/review', [ReviewController::class, 'store'])->middleware('throttle:5,1')->name('reviews.store');
+    Route::post('/bokta/{speaker:slug}/report', [ReportController::class, 'store'])->middleware('throttle:5,1')->name('reports.store');
+
+    // Chat (10 messages / minute per user).
+    Route::get('/chat', [ChatController::class, 'index'])->name('chat.index');
+    Route::get('/chat/{thread}', [ChatController::class, 'show'])->name('chat.show');
+    Route::post('/chat/{thread}', [ChatController::class, 'store'])->middleware('throttle:10,1')->name('chat.store');
+
+    // Notifications.
+    Route::get('/biggopti', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/biggopti/{id}/pora', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::post('/biggopti/sob-pora', [NotificationController::class, 'readAll'])->name('notifications.read_all');
+
+    // Speaker / assistant dashboard.
+    Route::get('/bokta/dashboard', [SpeakerDashboardController::class, 'index'])->name('speaker.dashboard');
+    Route::post('/booking/{booking}/nischit', [SpeakerDashboardController::class, 'confirm'])->name('speaker.bookings.confirm');
+    Route::get('/bokta/profile', [SpeakerDashboardController::class, 'editProfile'])->name('speaker.profile.edit');
+    Route::post('/bokta/profile', [SpeakerDashboardController::class, 'updateProfile'])->name('speaker.profile.update');
+    Route::post('/bokta/block', [SpeakerDashboardController::class, 'blockDay'])->name('speaker.block');
+    Route::get('/bokta/import', [SpeakerDashboardController::class, 'importForm'])->name('speaker.import');
+    Route::post('/bokta/import', [SpeakerDashboardController::class, 'importStore'])->name('speaker.import.store');
+
+    // Organiser dashboard.
+    Route::get('/ayojok/dashboard', [OrganiserDashboardController::class, 'index'])->name('organiser.dashboard');
+});
+
+// Admin panel — hidden slug from ADMIN_PATH, never /admin.
+$admin = config('admin.path');
+Route::prefix($admin)->group(function () {
+    Route::get('/login', [AdminAuthController::class, 'showLogin'])->middleware('guest:web')->name('admin.login');
+    Route::post('/login', [AdminAuthController::class, 'login'])->middleware(['guest:web', 'throttle:login'])->name('admin.login.store');
+
+    Route::middleware(['auth:web', 'admin'])->group(function () {
+        Route::post('/logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
+        Route::get('/', [AdminController::class, 'dashboard'])->name('admin.dashboard');
+
+        Route::get('/jachaikendro', [VerificationController::class, 'index'])->name('admin.verification.index');
+        Route::get('/jachaikendro/{application}', [VerificationController::class, 'show'])->name('admin.verification.show');
+        Route::post('/jachaikendro/{application}/dhap', [VerificationController::class, 'updateSteps'])->name('admin.verification.steps');
+        Route::post('/jachaikendro/{application}/onumodon', [VerificationController::class, 'approve'])->name('admin.verification.approve');
+        Route::post('/jachaikendro/{application}/batil', [VerificationController::class, 'reject'])->name('admin.verification.reject');
+
+        Route::get('/bokta', [AdminSpeakerController::class, 'index'])->name('admin.speakers.index');
+        Route::get('/bokta/{speaker}', [AdminSpeakerController::class, 'show'])->name('admin.speakers.show');
+        Route::post('/bokta/{speaker}/oprokaashito', [AdminSpeakerController::class, 'unpublish'])->name('admin.speakers.unpublish');
+        Route::post('/bokta/{speaker}/sohokari', [AdminSpeakerController::class, 'setAssistant'])->name('admin.speakers.assistant');
+        Route::post('/bokta/{speaker}/booking', [AdminSpeakerController::class, 'bookOnBehalf'])->name('admin.speakers.book');
+        Route::post('/bokta/{speaker}/import', [AdminSpeakerController::class, 'importDates'])->name('admin.speakers.import');
+
+        Route::get('/booking', [AdminBookingController::class, 'index'])->name('admin.bookings.index');
+        Route::post('/booking/{booking}/nischit', [AdminBookingController::class, 'confirm'])->name('admin.bookings.confirm');
+        Route::post('/booking/{booking}/batil', [AdminBookingController::class, 'cancel'])->name('admin.bookings.cancel');
+        Route::post('/booking/{booking}/sompurno', [AdminBookingController::class, 'complete'])->name('admin.bookings.complete');
+
+        Route::get('/review', [AdminReviewController::class, 'index'])->name('admin.reviews.index');
+        Route::post('/review/{review}/onumodon', [AdminReviewController::class, 'approve'])->name('admin.reviews.approve');
+        Route::post('/review/{review}/batil', [AdminReviewController::class, 'reject'])->name('admin.reviews.reject');
+
+        Route::get('/report', [AdminReportController::class, 'index'])->name('admin.reports.index');
+        Route::post('/report/{report}/nishpotti', [AdminReportController::class, 'resolve'])->name('admin.reports.resolve');
+        Route::post('/report/{report}/kharij', [AdminReportController::class, 'dismiss'])->name('admin.reports.dismiss');
+
+        Route::get('/log', [ActivityLogController::class, 'index'])->name('admin.activity.index');
+    });
+});

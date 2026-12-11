@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Providers;
+
+use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Responses\LoginResponse;
+use App\Http\Responses\PasswordResetLinkResponse;
+use App\Models\User;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse as FailedContract;
+use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse as SuccessfulContract;
+use Laravel\Fortify\Fortify;
+use Laravel\Fortify\LoginRateLimiter;
+
+/**
+ * Fortify — public login + forgot password.
+ *
+ * Registration lives in Fortify too (organiser / speaker accounts),
+ * but the speaker PROFILE is created only through the verification
+ * application flow — registering an account never makes anyone
+ * "verified". No two-factor, no passkeys.
+ *
+ * Fortify's own routes are NOT used: Fortify::ignoreRoutes() runs
+ * here and routes/web.php registers the auth routes explicitly
+ * (with throttles on the reset routes, which Fortify ships without).
+ *
+ * Admins are REJECTED at /login: the admin logs in only at the
+ * dedicated admin page under the ADMIN_PATH slug.
+ */
+class FortifyServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        Fortify::ignoreRoutes();
+
+        $this->app->singleton(LoginResponseContract::class, LoginResponse::class);
+        $this->app->singleton(SuccessfulContract::class, PasswordResetLinkResponse::class);
+        $this->app->singleton(FailedContract::class, PasswordResetLinkResponse::class);
+    }
+
+    public function boot(): void
+    {
+        Fortify::loginView(fn () => view('auth.login'));
+        Fortify::registerView(fn () => view('auth.register'));
+        Fortify::requestPasswordResetLinkView('auth.forgot-password');
+        Fortify::resetPasswordView('auth.reset-password');
+
+        Fortify::authenticateUsing(function (Request $request) {
+            $user = User::where('email', $request->input('email'))->first();
+
+            if (! $user || ! Hash::check((string) $request->input('password'), $user->password)) {
+                return null;
+            }
+
+            if ($user->isAdmin()) {
+                throw ValidationException::withMessages([
+                    'email' => __('ui.auth.admin_separate_login'),
+                ]);
+            }
+
+            return $user;
+        });
+
+        Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+
+        RateLimiter::for('login', function (Request $request) {
+            return Limit::perMinute(5)->by(app(LoginRateLimiter::class)->throttleKeyFor($request));
+        });
+
+        RateLimiter::for('password-reset', function (Request $request) {
+            return Limit::perMinute(5)->by(app(LoginRateLimiter::class)->throttleKeyFor($request));
+        });
+    }
+}

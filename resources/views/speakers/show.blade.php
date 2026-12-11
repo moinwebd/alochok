@@ -1,0 +1,229 @@
+@extends('layouts.app')
+
+@section('title', $speaker->name.' | আলোচক')
+@section('meta_description', $speaker->designation.' — '.$speaker->name.'. যাচাইকৃত প্রোফাইল, ডেমো ভিডিও ও ২ বছরের শিডিউল।')
+@section('canonical', route('speakers.show', $speaker->slug))
+@section('og_type', 'profile')
+@push('head')
+<script type="application/ld+json">
+{!! json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'Person',
+    'name' => $speaker->name,
+    'jobTitle' => $speaker->designation,
+    'description' => $speaker->bio,
+    'url' => route('speakers.show', $speaker->slug),
+], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}
+</script>
+@endpush
+@section('content')
+@php
+    $embed = null;
+    if ($speaker->demo_video_url && str_contains($speaker->demo_video_url, 'youtube.com')) {
+        parse_str(parse_url($speaker->demo_video_url, PHP_URL_QUERY) ?? '', $qs);
+        if (!empty($qs['v'])) { $embed = 'https://www.youtube-nocookie.com/embed/'.$qs['v']; }
+    } elseif ($speaker->demo_video_url && str_contains($speaker->demo_video_url, 'youtu.be')) {
+        $embed = 'https://www.youtube-nocookie.com/embed/'.trim(parse_url($speaker->demo_video_url, PHP_URL_PATH), '/');
+    }
+    $canReview = auth()->check() ? \App\Models\Booking::where('speaker_id', $speaker->id)->where('organiser_id', auth()->id())->where('status', 'completed')->whereDoesntHave('review')->first() : null;
+@endphp
+
+<div class="rounded-lg border border-line bg-white p-6">
+    <div class="flex flex-col gap-5 sm:flex-row">
+        @if($speaker->photo_path)
+            <img src="{{ Storage::url($speaker->photo_path) }}" alt="{{ $speaker->name }}" class="h-28 w-28 rounded-full object-cover">
+        @else
+            <span class="flex h-28 w-28 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-4xl font-bold text-emerald-900" aria-hidden="true">{{ mb_substr($speaker->name, 0, 1) }}</span>
+        @endif
+        <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-3xl font-bold text-emerald-950">{{ $speaker->name }}</h1>
+                @include('partials.verified-badge', ['speaker' => $speaker])
+            </div>
+            @if($speaker->designation)<p class="mt-1 text-lg text-stone-600">{{ $speaker->designation }}</p>@endif
+            <p class="text-stone-600">{{ $speaker->institution ?? '' }} @if($speaker->district) · {{ $speaker->district->label() }}@if($speaker->division), {{ $speaker->division->label() }} @endif @endif</p>
+            @if($speaker->verified)
+                <p class="mt-2 text-sm text-stone-600">
+                    যাচাই হয়েছে: <strong>{{ $speaker->verified_at?->format('d M Y') }}</strong>
+                    @if($speaker->verified_what)
+                        · যা যাচাই হয়েছে: {{ implode(', ', array_map(fn ($w) => ['identity' => 'পরিচয়', 'degree' => 'ডিগ্রি', 'institution' => 'প্রতিষ্ঠান', 'social' => 'অফিসিয়াল পেজ'][$w] ?? $w, $speaker->verified_what)) }}
+                    @endif
+                    <a href="{{ route('how_verification_works') }}" class="text-emerald-800 underline">যাচাই কীভাবে হয়</a>
+                </p>
+            @endif
+            <div class="mt-3 flex flex-wrap gap-1.5">
+                @foreach($speaker->topicLabels() as $topic)
+                    <span class="badge-soft">{{ $topic }}</span>
+                @endforeach
+                <span class="badge-soft">ফি: {{ $speaker->feeLabel() }}</span>
+                @if($speaker->online_available)<span class="badge-soft">অনলাইনে আলোচনা করেন</span>@endif
+                @if($speaker->averageRating())<span class="badge-soft">গড় রেটিং {{ $speaker->averageRating() }} / ৫</span>@endif
+            </div>
+            <div class="mt-3 flex flex-wrap gap-2 text-sm">
+                @if($speaker->facebook_url)<a href="{{ $speaker->facebook_url }}" target="_blank" rel="noopener" class="btn-outline btn-sm">ফেসবুক পেজ</a>@endif
+                @if($speaker->youtube_url)<a href="{{ $speaker->youtube_url }}" target="_blank" rel="noopener" class="btn-outline btn-sm">ইউটিউব চ্যানেল</a>@endif
+            </div>
+        </div>
+    </div>
+
+    @if($speaker->bio)
+        <div class="mt-6 border-t border-line pt-5">
+            <h2 class="font-semibold text-emerald-900">পরিচিতি</h2>
+            <p class="mt-1 whitespace-pre-line leading-relaxed text-stone-700">{{ $speaker->bio }}</p>
+        </div>
+    @endif
+
+    @if($speaker->education)
+        <div class="mt-5">
+            <h2 class="font-semibold text-emerald-900">শিক্ষাগত যোগ্যতা</h2>
+            <ul class="mt-2 space-y-1 text-stone-700">
+                @foreach($speaker->education as $edu)
+                    <li>• {{ $edu['degree'] ?? '' }} @if(!empty($edu['institution'])) — {{ $edu['institution'] }} @endif @if(!empty($edu['year'])) ({{ $edu['year'] }}) @endif</li>
+                @endforeach
+            </ul>
+            <p class="mt-1 text-xs text-stone-500">ডিগ্রির কাগজ যাচাই করা হয়েছে, তবে কাগজের ছবি কখনো প্রকাশ করা হয় না।</p>
+        </div>
+    @endif
+
+    @if($embed || $speaker->demo_video_url || $speaker->demo_audio_url)
+        <div class="mt-5">
+            <h2 class="font-semibold text-emerald-900">আলোচনার ডেমো</h2>
+            @if($embed)
+                <div class="mt-2 aspect-video w-full max-w-2xl overflow-hidden rounded-lg border border-line">
+                    <iframe src="{{ $embed }}" title="ডেমো ভিডিও" class="h-full w-full" allowfullscreen loading="lazy"></iframe>
+                </div>
+            @elseif($speaker->demo_video_url)
+                <p class="mt-2"><a href="{{ $speaker->demo_video_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline">ডেমো ভিডিও দেখুন</a></p>
+            @endif
+            @if($speaker->demo_audio_url)
+                <p class="mt-2"><a href="{{ $speaker->demo_audio_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline">ডেমো অডিও শুনুন</a></p>
+            @endif
+        </div>
+    @endif
+</div>
+
+<div class="mt-6 grid gap-6 lg:grid-cols-5">
+    <div class="lg:col-span-3">
+        <h2 class="text-xl font-bold text-emerald-950">শিডিউল ক্যালেন্ডার — আগামী ২৪ মাস</h2>
+        <div class="mt-3">@include('partials.calendar', ['month' => $month, 'slots' => $slots, 'speaker' => $speaker, 'linkBooking' => true])</div>
+    </div>
+    <div class="lg:col-span-2" id="booking-form">
+        <h2 class="text-xl font-bold text-emerald-950">বুকিং অনুরোধ</h2>
+        @auth
+            <form method="POST" action="{{ route('bookings.store', $speaker->slug) }}" class="mt-3 rounded-lg border border-line bg-white p-5">
+                @csrf
+                <div class="space-y-3">
+                    <div>
+                        <label for="date" class="text-sm font-semibold">তারিখ *</label>
+                        <input id="date" type="date" name="date" required min="{{ today()->toDateString() }}" max="{{ today()->addMonths(24)->toDateString() }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+                        <p class="mt-1 text-xs text-stone-500">ফাঁকা দিন বাছুন। অনুরোধ পাঠালে তারিখটি ৭২ ঘণ্টা ধরে রাখা হবে।</p>
+                    </div>
+                    <div>
+                        <label for="event_type" class="text-sm font-semibold">অনুষ্ঠানের ধরন</label>
+                        <select id="event_type" name="event_type" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+                            <option value="">বেছে নিন</option>
+                            <option>মাহফিল</option>
+                            <option>সেমিনার</option>
+                            <option>অনলাইন আলোচনা</option>
+                            <option>অন্যান্য</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="district" class="text-sm font-semibold">জেলা</label>
+                        <input id="district" type="text" name="district" class="mt-1 w-full rounded-md border border-line px-3 py-2" placeholder="যেমন: ময়মনসিংহ">
+                    </div>
+                    <div>
+                        <label for="venue" class="text-sm font-semibold">স্থান</label>
+                        <input id="venue" type="text" name="venue" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+                    </div>
+                    <div>
+                        <label for="details" class="text-sm font-semibold">বিবরণ</label>
+                        <textarea id="details" name="details" rows="3" class="mt-1 w-full rounded-md border border-line px-3 py-2"></textarea>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="contact_phone" class="text-sm font-semibold">ফোন</label>
+                            <input id="contact_phone" type="text" name="contact_phone" value="{{ auth()->user()->phone }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+                        </div>
+                        <div>
+                            <label for="contact_email" class="text-sm font-semibold">ইমেইল</label>
+                            <input id="contact_email" type="email" name="contact_email" value="{{ auth()->user()->email }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+                        </div>
+                    </div>
+                    <p class="text-xs text-stone-500">আপনার ফোন ও ইমেইল শুধু বক্তা ও অ্যাডমিন দেখবেন — প্রকাশ্যে নয়।</p>
+                    <button type="submit" class="btn-primary w-full py-3">বুকিং অনুরোধ পাঠান</button>
+                </div>
+            </form>
+            <form method="POST" action="{{ route('bookings.waitlist', $speaker->slug) }}" class="mt-3 rounded-lg border border-line bg-white p-4">
+                @csrf
+                <p class="text-sm font-semibold">পছন্দের তারিখ বুকড থাকলে</p>
+                <p class="text-xs text-stone-500">অপেক্ষমাণ তালিকায় নাম রাখুন — কেউ বাতিল করলে আগে জানানো হবে।</p>
+                <div class="mt-2 flex gap-2">
+                    <input type="date" name="date" required min="{{ today()->toDateString() }}" class="min-w-0 flex-1 rounded-md border border-line px-3 py-2">
+                    <button type="submit" class="btn-outline">অপেক্ষায় থাকুন</button>
+                </div>
+            </form>
+        @else
+            <div class="mt-3 rounded-lg border border-line bg-white p-5">
+                <p class="text-stone-600">বুকিং অনুরোধ পাঠাতে লগইন করুন — বেনামি অনুরোধ নেওয়া হয় না, যাতে হয়রানি বন্ধ থাকে।</p>
+                <a href="{{ route('login') }}" class="btn-primary mt-3 inline-block">লগইন করুন</a>
+                <a href="{{ route('register') }}" class="btn-outline mt-3 inline-block">নিবন্ধন করুন</a>
+            </div>
+        @endauth
+    </div>
+</div>
+
+<div class="mt-8 grid gap-6 lg:grid-cols-2">
+    <div>
+        <h2 class="text-xl font-bold text-emerald-950">রিভিউ</h2>
+        @if($reviews->isEmpty())
+            <p class="mt-2 text-stone-600">এখনো কোনো রিভিউ প্রকাশিত হয়নি। রিভিউ দিতে পারেন শুধু যাঁর বুকিং সত্যিই হয়েছে।</p>
+        @else
+            <ul class="mt-3 space-y-3">
+                @foreach($reviews as $review)
+                    <li class="rounded-lg border border-line bg-white p-4">
+                        <p class="text-sm font-semibold">{{ $review->organiser->name }} · {{ $review->rating }} / ৫</p>
+                        @if($review->body)<p class="mt-1 text-sm leading-relaxed text-stone-700">{{ $review->body }}</p>@endif
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+        @if($canReview)
+            <form method="POST" action="{{ route('reviews.store', $canReview->id) }}" class="mt-4 rounded-lg border border-line bg-white p-4">
+                @csrf
+                <h3 class="font-semibold">আপনার অভিজ্ঞতা জানান</h3>
+                <div class="mt-2 flex gap-3">
+                    <div>
+                        <label for="rating" class="text-sm">রেটিং *</label>
+                        <select id="rating" name="rating" required class="mt-1 rounded-md border border-line px-3 py-2">
+                            <option value="5">৫ — খুব ভালো</option>
+                            <option value="4">৪ — ভালো</option>
+                            <option value="3">৩ — মোটামুটি</option>
+                            <option value="2">২ — খারাপ</option>
+                            <option value="1">১ — খুব খারাপ</option>
+                        </select>
+                    </div>
+                    <div class="flex-1">
+                        <label for="body" class="text-sm">মন্তব্য</label>
+                        <textarea id="body" name="body" rows="2" class="mt-1 w-full rounded-md border border-line px-3 py-2"></textarea>
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary mt-3">রিভিউ জমা দিন</button>
+                <p class="mt-1 text-xs text-stone-500">রিভিউ অনুমোদনের পর প্রকাশিত হবে।</p>
+            </form>
+        @endif
+    </div>
+    <div>
+        <h2 class="text-xl font-bold text-emerald-950">এই প্রোফাইল নিয়ে সমস্যা?</h2>
+        <p class="mt-2 text-sm text-stone-600">প্রোফাইলটি ভুয়া মনে হলে, তথ্য ভুল থাকলে বা হয়রানির অভিযোগ থাকলে জানান — অ্যাডমিন যাচাই করে দেখবেন।</p>
+        <form method="POST" action="{{ route('reports.store', $speaker->slug) }}" class="mt-3 rounded-lg border border-line bg-white p-4">
+            @csrf
+            <label for="reason" class="text-sm font-semibold">কারণ *</label>
+            <input id="reason" type="text" name="reason" required class="mt-1 w-full rounded-md border border-line px-3 py-2" placeholder="যেমন: এই নম্বরটি বক্তার নয়">
+            <label for="details" class="mt-2 block text-sm font-semibold">বিস্তারিত</label>
+            <textarea id="details" name="details" rows="2" class="mt-1 w-full rounded-md border border-line px-3 py-2"></textarea>
+            <button type="submit" class="btn-outline btn-sm mt-3">রিপোর্ট করুন</button>
+        </form>
+    </div>
+</div>
+@endsection

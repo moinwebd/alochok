@@ -1,0 +1,44 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\Reminder;
+use App\Services\CalendarService;
+
+class ReminderCommandTest extends AlochokTestCase
+{
+    public function test_send_reminders_sends_due_ones_and_marks_them_sent(): void
+    {
+        $speaker = $this->publishedSpeaker();
+        $calendar = app(CalendarService::class);
+        $booking = $calendar->requestBooking($speaker, $this->organiser(), [
+            'date' => now()->addDays(60)->toDateString(), 'district' => 'ঢাকা',
+        ]);
+        $calendar->confirmBooking($booking, $this->admin());
+
+        // Make the confirmation reminder due, leave the others future.
+        $reminder = Reminder::where('booking_id', $booking->id)->where('type', 'confirmed')->first();
+        $this->assertNotNull($reminder);
+        $this->assertNull($reminder->sent_at);
+
+        $this->artisan('reminders:send')->assertOk();
+
+        $this->assertNotNull($reminder->fresh()->sent_at);
+        // The other 4 are still in the future and unsent.
+        $this->assertSame(4, Reminder::where('booking_id', $booking->id)->whereNull('sent_at')->count());
+    }
+
+    public function test_reminders_for_non_confirmed_bookings_are_dropped(): void
+    {
+        $speaker = $this->publishedSpeaker();
+        $booking = Booking::create([
+            'speaker_id' => $speaker->id, 'organiser_id' => $this->organiser()->id,
+            'date' => now()->addDays(30)->toDateString(), 'status' => 'cancelled',
+        ]);
+        Reminder::create(['booking_id' => $booking->id, 'type' => '7d', 'remind_at' => now()->subHour()]);
+
+        $this->artisan('reminders:send')->assertOk();
+        $this->assertSame(0, Reminder::count());
+    }
+}

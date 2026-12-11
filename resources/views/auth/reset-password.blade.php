@@ -1,0 +1,27 @@
+@extends('layouts.app')
+
+@section('title', 'পাসওয়ার্ড রিসেট | আলোচক')
+@section('content')
+<div class="mx-auto max-w-md rounded-lg border border-line bg-white p-6">
+    <h1 class="text-2xl font-bold text-emerald-950">নতুন পাসওয়ার্ড দিন</h1>
+    
+    <form method="POST" action="{{ route('password.update') }}" class="mt-4 space-y-3">
+        @csrf
+        <input type="hidden" name="token" value="{{ $request->route('token') }}">
+        <div>
+            <label for="email" class="text-sm font-semibold">ইমেইল *</label>
+            <input id="email" type="email" name="email" required value="{{ old('email', $request->email) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <div>
+            <label for="password" class="text-sm font-semibold">নতুন পাসওয়ার্ড * (কমপক্ষে ৮ অক্ষর)</label>
+            <input id="password" type="password" name="password" required class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <div>
+            <label for="password_confirmation" class="text-sm font-semibold">পাসওয়ার্ড আবার লিখুন *</label>
+            <input id="password_confirmation" type="password" name="password_confirmation" required class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <button type="submit" class="btn-primary w-full py-3">পাসওয়ার্ড বদলান</button>
+    </form>
+
+</div>
+@endsection

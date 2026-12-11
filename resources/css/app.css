@@ -1,0 +1,705 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+/*
+ * Alochok design system (same warm paper direction as MadrasaKhoj).
+ *
+ * Direction: calm, warm, easy on the eyes — a soft printed page, not
+ * a harsh screen. Warm paper background, warm-white cards, muted sage
+ * emerald (never saturated), muted gold, soft warm-gray borders and
+ * secondary text. No pure black anywhere: the darkest text is a soft
+ * deep green, and solid saturated pills are replaced by gentle tints.
+ *
+ * The palette is set here in @theme so it flows to every page: the
+ * default emerald / stone / amber / sky / red scales are overridden
+ * with muted, slightly warmer values, and --color-white itself is a
+ * warm white — so every bg-white card, chip, header, footer and form
+ * field is warm without touching each view. No gradients, no
+ * decorative animation.
+ *
+ * Type: Hind Siliguri (Bengali + Latin) with Noto Sans Bengali as
+ * fallback, loaded from Google Fonts in layouts/app.blade.php.
+ * Manrope carries the Latin brand line (alochok.com) via the
+ * .logo-english class. Bengali text needs generous line-height —
+ * 1.7 on body, 1.35 on headings — so it never feels cramped.
+ * Headings are semibold (600), not bold — 600 reads calmer at
+ * Bengali display sizes.
+ */
+@theme {
+    --font-sans: 'Hind Siliguri', 'Noto Sans Bengali', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    /* Manrope for Latin/English strings (emails, URLs, English
+       names) via the font-english utility — Manrope has no Bengali
+       glyphs, so Hind Siliguri follows it as fallback. */
+    --font-english: 'Manrope', 'Hind Siliguri', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+    /* Warm white everywhere (cards, header, footer, fields, chips). */
+    --color-white: #fdfcf7;
+
+    /* Muted sage emerald — the brand, softened and a touch warmer. */
+    --color-emerald-50: #edf3ec;
+    --color-emerald-100: #dfece2;
+    --color-emerald-200: #c2d8c8;
+    --color-emerald-300: #9dbfa8;
+    --color-emerald-600: #4a8a70;
+    --color-emerald-700: #3a7d63;
+    --color-emerald-800: #2f6b52;
+    --color-emerald-900: #24503f;
+    --color-emerald-950: #1d3a2d;
+
+    /* Warm stone — secondary text and borders, never cold gray. */
+    --color-stone-50: #f5f2e9;
+    --color-stone-100: #ece9dd;
+    --color-stone-200: #e2ddd0;
+    --color-stone-300: #d3cdbb;
+    --color-stone-400: #9d9684;
+    --color-stone-500: #6a6355;
+    --color-stone-600: #5d5646;
+    --color-stone-700: #57503f;
+    --color-stone-900: #2e2a22;
+
+    /* Muted gold — soft accent, never glaring. */
+    --color-amber-100: #f7ecd2;
+    --color-amber-200: #f0dcab;
+    --color-amber-300: #e3c07e;
+    --color-amber-400: #d9a94e;
+    --color-amber-600: #a97f2e;
+    --color-amber-900: #6d4f16;
+    --color-amber-950: #4a3208;
+
+    /* Dusty teal (was cool sky blue) — gender / review badges. */
+    --color-sky-100: #e0e9e4;
+    --color-sky-900: #33584a;
+
+    /* Muted reds — functional errors / danger only. */
+    --color-red-50: #fdf3ef;
+    --color-red-100: #f9e9e3;
+    --color-red-600: #c0432f;
+    --color-red-700: #a83a28;
+    --color-red-800: #8f3222;
+    --color-red-900: #7a2c1e;
+
+    --color-paper: #f7f5ee;
+    --color-ink: #33413a;
+    --color-line: #e4dfd0;
+    --color-gold: #c08a2d;
+}
+
+@layer base {
+    body {
+        @apply bg-paper font-sans text-ink antialiased;
+        line-height: 1.7;
+    }
+
+    h1, h2, h3, h4 {
+        line-height: 1.35;
+    }
+
+    ::selection {
+        background: #d9e8d2;
+    }
+
+    :focus-visible {
+        outline: 2px solid #3a7d63;
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
+}
+
+@layer components {
+    /* ---------- Buttons (44px touch targets) ----------
+       Note: Tailwind v4 @apply cannot reference another custom
+       component class, so the shared base is repeated in each
+       variant instead of a .btn helper. */
+    .btn-primary {
+        @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-emerald-900;
+    }
+
+    .btn-gold {
+        @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-[15px] font-semibold text-emerald-950 transition-colors duration-200 hover:bg-amber-300;
+    }
+
+    .btn-outline {
+        @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-[15px] font-semibold text-emerald-900 ring-1 ring-emerald-800/30 transition-colors duration-200 hover:bg-emerald-50 hover:ring-emerald-800;
+    }
+
+    .btn-danger {
+        @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-red-700;
+    }
+
+    .btn-outline-danger {
+        @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-[15px] font-semibold text-red-700 ring-1 ring-red-300 transition-colors duration-200 hover:bg-red-50;
+    }
+
+    .btn-sm {
+        @apply min-h-9 px-3 py-1.5 text-sm;
+    }
+
+    /* ---------- Cards ----------
+       Warm-white surface, soft warm border, one diffused soft shadow
+       (never a hard drop shadow), slightly larger radius. */
+    .card {
+        @apply rounded-[1.25rem] bg-white shadow-[0_1px_3px_rgba(58,69,60,0.05),0_10px_28px_rgba(58,69,60,0.05)] ring-1 ring-line;
+    }
+
+    .card-hover {
+        @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(58,69,60,0.06),0_16px_36px_rgba(58,69,60,0.09)] hover:ring-emerald-800/25;
+    }
+
+    /* Flat card — the same warm surface as .card but without the
+       shadow: calmer, less visual noise. Used on the representative
+       profile pages (view / edit / branding). */
+    .card-flat {
+        @apply rounded-2xl bg-white ring-1 ring-line;
+    }
+
+    /* Small section heading inside cards and form groups — one step
+       below .section-title, so a page has a clear hierarchy. */
+    .group-title {
+        @apply text-base font-semibold text-emerald-950;
+    }
+
+    /* Dashed upload area for logo/cover: the file input and its
+       button sit inside a clearly marked box, with the preview
+       above it. */
+    .upload-box {
+        @apply rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50/60 p-4 transition-colors hover:border-emerald-700/50 hover:bg-emerald-50/40;
+    }
+
+    /* ---------- Forms ---------- */
+    .field {
+        @apply w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-[15px] placeholder:text-stone-600 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 focus:outline-none;
+    }
+
+    select.field {
+        @apply pr-8;
+    }
+
+    .field-label {
+        @apply mb-1 block text-sm font-semibold text-stone-700;
+    }
+
+    .field-hint {
+        @apply mt-1 text-xs text-stone-500;
+    }
+
+    .field-error {
+        @apply mt-1 text-sm text-red-600;
+    }
+
+    /* ---------- Job description editor (Moin, 10 Dec 2026) ----------
+       Hand-rolled contenteditable toolbar: bold / italic / underline /
+       lists / link only — no image button. Sage + warm stone tokens,
+       same as the rest of the form. */
+    .editor-toolbar {
+        @apply mb-2 flex flex-wrap gap-1;
+    }
+
+    .editor-button {
+        @apply min-h-9 min-w-9 cursor-pointer rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-sm font-semibold text-stone-700 transition-colors hover:border-emerald-700 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700/20;
+    }
+
+    .editor-button[aria-pressed="true"] {
+        @apply border-emerald-700 bg-emerald-100 text-emerald-800;
+    }
+
+    .editor-body {
+        @apply min-h-32;
+    }
+
+    /* ---------- Sanitized rich text (job descriptions) ----------
+       The sanitizer only ever emits b / strong / i / em / u / ul /
+       ol / li / p / br / a, but Tailwind's preflight strips list
+       markers and paragraph spacing, so they are restored here. */
+    .rich-text ul {
+        @apply my-2 list-disc pl-5;
+    }
+
+    .rich-text ol {
+        @apply my-2 list-decimal pl-5;
+    }
+
+    .rich-text li {
+        @apply my-0.5;
+    }
+
+    .rich-text p {
+        @apply my-2;
+    }
+
+    .rich-text p:first-child {
+        @apply mt-0;
+    }
+
+    .rich-text a {
+        @apply font-semibold text-emerald-800 underline decoration-emerald-700/40 underline-offset-2 hover:text-emerald-900;
+    }
+
+    /* ---------- Badges & chips ----------
+       No solid saturated pills: every badge is a soft tint with muted
+       text and a hairline ring, clearly readable but never shouting.
+       Type/verified share the sage family (verified adds the check
+       icon); level/admission share the pale-gold family; premium keeps
+       a muted gold fill so it stays distinguishable. */
+    /* Badge base is repeated per variant: Tailwind v4 @apply cannot
+       reference another custom component class. */
+    .badge-type {
+        @apply inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-emerald-800 ring-1 ring-emerald-800/15;
+    }
+
+    .badge-level {
+        @apply inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-amber-900 ring-1 ring-amber-700/20;
+    }
+
+    .badge-gender {
+        @apply inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-sky-900 ring-1 ring-sky-900/15;
+    }
+
+    .badge-premium {
+        @apply inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-amber-950 ring-1 ring-amber-600/30;
+    }
+
+    .badge-verified {
+        @apply inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-emerald-800 ring-1 ring-emerald-800/20;
+    }
+
+    .badge-admission {
+        @apply inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-amber-900 ring-1 ring-amber-700/20;
+    }
+
+    .badge-soft {
+        @apply inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-stone-700 ring-1 ring-stone-300/60;
+    }
+
+    .chip {
+        @apply inline-flex items-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-emerald-900 shadow-sm ring-1 ring-line transition hover:text-emerald-800 hover:ring-emerald-700;
+    }
+
+    /* ---------- Headings ---------- */
+    .eyebrow {
+        @apply text-xs font-bold tracking-[0.14em] text-emerald-800 uppercase;
+    }
+
+    .section-title {
+        @apply text-xl font-semibold text-emerald-950;
+    }
+
+    .page-sub {
+        @apply mt-1 text-sm text-stone-500;
+    }
+
+    .link {
+        @apply font-semibold text-emerald-800 underline decoration-emerald-800/30 underline-offset-2 hover:decoration-emerald-800;
+    }
+
+    /* Footer links: quiet stone, forest on hover, smooth colour
+       change — no underline, the footer stays calm. */
+    .footer-link {
+        @apply text-stone-600 transition-colors duration-200 hover:text-emerald-900;
+    }
+
+    /* ---------- Brand lockup (header, footer, admin sidebar) ----------
+       Bengali brand name primary, English domain secondary. Plain CSS
+       (not @apply): the exact sizes/weights are the brand spec.
+       Fallbacks: Noto Sans Bengali covers Bengali if Hind Siliguri
+       fails; Manrope has no Bengali glyphs, so .logo-english falls
+       back to Hind Siliguri/system Latin for any non-Latin text.
+       On the dark admin sidebar the color is overridden with the
+       text-white utility (utilities beat @layer components). */
+    .logo-bengali {
+        font-family: 'Hind Siliguri', 'Noto Sans Bengali', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-size: 25px;
+        font-weight: 700;
+        line-height: 1.3;
+        letter-spacing: -0.4px;
+        color: #20503c;
+    }
+
+    .logo-english {
+        font-family: 'Manrope', 'Hind Siliguri', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.4;
+        letter-spacing: 0.15px;
+        color: #2f6b52;
+    }
+
+    /* ---------- Header navigation ---------- */
+    .nav-link {
+        @apply rounded-lg px-3 py-2 text-[15px] font-semibold text-emerald-950/75 transition hover:bg-emerald-50 hover:text-emerald-900;
+    }
+
+    .nav-link-active {
+        @apply bg-emerald-800 text-white hover:bg-emerald-800 hover:text-white;
+    }
+
+    /* ---------- Tables (admin) ---------- */
+    .tbl-wrap {
+        @apply overflow-x-auto rounded-[1.25rem] bg-white shadow-[0_1px_3px_rgba(58,69,60,0.05),0_10px_28px_rgba(58,69,60,0.05)] ring-1 ring-line;
+    }
+
+    .tbl {
+        @apply w-full text-left text-sm;
+    }
+
+    .tbl thead th {
+        @apply bg-emerald-50/70 px-4 py-3 text-xs font-bold tracking-wide text-stone-500 uppercase;
+    }
+
+    .tbl tbody td {
+        @apply border-t border-stone-100 px-4 py-3 align-top;
+    }
+
+    .tbl tbody tr {
+        @apply transition hover:bg-emerald-50/40;
+    }
+
+    /* ---------- Flash messages ---------- */
+    .flash-success {
+        @apply mb-5 rounded-xl bg-emerald-100 px-4 py-3 font-semibold text-emerald-900 ring-1 ring-emerald-200;
+    }
+
+    .flash-error {
+        @apply mb-5 rounded-xl bg-red-100 px-4 py-3 font-semibold text-red-900 ring-1 ring-red-200;
+    }
+
+    /* ---------- Listing filters: extra filters collapse on mobile,
+       always visible on md and up. Toggled by JS (resources/js/app.js)
+       with aria-expanded on the button. ---------- */
+    .filter-more {
+        display: none;
+    }
+
+    .filter-more.is-open {
+        display: grid;
+    }
+
+    @media (min-width: 768px) {
+        .filter-more {
+            display: grid;
+        }
+    }
+
+    /* ---------- Admin dashboard ----------
+       SaaS-style admin on the same tokens: deep emerald sidebar,
+       paper content background, white cards. Sidebar is fixed on
+       desktop (lg) and off-canvas on smaller screens, opened with
+       the header toggle (resources/js/app.js, data-admin-sidebar).
+       No gradients, no emoji, no extra dependencies. */
+    .admin-sidebar {
+        @apply fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-emerald-950 text-emerald-50 transition-transform duration-200;
+        transform: translateX(-100%);
+    }
+
+    .admin-sidebar.is-open {
+        transform: translateX(0);
+    }
+
+    @media (min-width: 1024px) {
+        .admin-sidebar {
+            transform: translateX(0);
+        }
+    }
+
+    .admin-overlay {
+        @apply fixed inset-0 z-40 bg-emerald-950/50;
+    }
+
+    .admin-group {
+        @apply mt-5 px-3 text-[11px] font-bold tracking-[0.14em] text-emerald-300 uppercase;
+    }
+
+    .admin-link {
+        @apply flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-[15px] font-semibold text-emerald-100/80 transition hover:bg-emerald-900 hover:text-white;
+    }
+
+    .admin-link-active {
+        @apply bg-emerald-800 font-bold text-white hover:bg-emerald-800;
+    }
+
+    .admin-link svg {
+        @apply h-5 w-5 shrink-0 opacity-80;
+    }
+
+    .admin-link-count {
+        @apply ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-xs font-bold text-emerald-950;
+    }
+
+    /* Expandable sidebar submenus (<details>, no JS). The summary
+       looks like a normal .admin-link; nested links are indented
+       under a thin rail. The chevron rotates when open. */
+    .admin-submenu summary {
+        list-style: none;
+        cursor: pointer;
+    }
+
+    .admin-submenu summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .admin-submenu .admin-chevron {
+        transition: transform 0.2s;
+    }
+
+    .admin-submenu[open ] .admin-chevron {
+        transform: rotate(180deg);
+    }
+
+    .admin-sub {
+        @apply ml-4 mt-1 border-l border-emerald-800 pl-2;
+    }
+
+    .admin-sub .admin-link {
+        @apply min-h-9 py-1.5 text-sm;
+    }
+
+    /* ---------- Status badges (admin) ---------- */
+    .badge-pending {
+        @apply inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-amber-900 ring-1 ring-amber-700/20;
+    }
+
+    .badge-approved {
+        @apply inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-emerald-800 ring-1 ring-emerald-800/20;
+    }
+
+    .badge-rejected {
+        @apply inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-red-800 ring-1 ring-red-700/20;
+    }
+
+    .badge-review {
+        @apply inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-sky-900 ring-1 ring-sky-900/15;
+    }
+
+    /* ---------- Dashboard stat cards ---------- */
+    .stat-card {
+        /* Card base inlined: Tailwind v4 @apply cannot reference
+           another custom component class (.card). */
+        @apply block rounded-[1.25rem] bg-white p-4 shadow-[0_1px_3px_rgba(58,69,60,0.05),0_10px_28px_rgba(58,69,60,0.05)] ring-1 ring-line transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(58,69,60,0.06),0_16px_36px_rgba(58,69,60,0.09)] hover:ring-emerald-800/25;
+    }
+
+    .stat-icon {
+        @apply flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-800/10 text-emerald-800;
+    }
+
+    .stat-icon svg {
+        @apply h-5 w-5;
+    }
+
+    /* ---------- CSS bars (analytics, no chart library) ---------- */
+    .bar-row {
+        @apply flex items-center gap-3 text-sm;
+    }
+
+    .bar-label {
+        @apply w-28 shrink-0 truncate font-semibold text-stone-700;
+    }
+
+    .bar-track {
+        @apply h-2.5 flex-1 overflow-hidden rounded-full bg-stone-100;
+    }
+
+    .bar-fill {
+        @apply h-full rounded-full bg-emerald-700;
+    }
+
+    .bar-value {
+        @apply w-10 shrink-0 text-right font-bold text-emerald-950;
+    }
+
+    /* ---------- Activity timeline ---------- */
+    .timeline {
+        @apply relative space-y-4 pl-6;
+    }
+
+    .timeline::before {
+        @apply absolute top-1 bottom-1 left-[7px] w-px bg-line content-[''];
+    }
+
+    .timeline-item {
+        @apply relative;
+    }
+
+    .timeline-item::before {
+        @apply absolute top-1.5 -left-6 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-700 shadow-sm content-[''];
+    }
+
+    /* ---------- Empty state ---------- */
+    .empty-state {
+        /* Card base inlined: see .stat-card above. */
+        @apply flex flex-col items-center gap-2 rounded-[1.25rem] bg-white px-6 py-10 text-center shadow-[0_1px_3px_rgba(58,69,60,0.05),0_10px_28px_rgba(58,69,60,0.05)] ring-1 ring-line;
+    }
+
+    .empty-state svg {
+        @apply h-8 w-8 text-stone-300;
+    }
+
+    /* ---------- Scroll reveal (staggered, subtle) ----------
+       Elements opt in with data-reveal; JS adds .reveal-ready to
+       <html> first, so content is never hidden when JS is off or
+       fails. Stagger comes from inline transition-delay. The
+       reduced-motion rule in @layer base shortens the transition. */
+    .reveal-ready [data-reveal] {
+        opacity: 0;
+        transform: translateY(10px);
+        transition:
+            opacity 0.5s ease,
+            transform 0.5s ease;
+    }
+
+    .reveal-ready [data-reveal].is-visible {
+        opacity: 1;
+        transform: none;
+    }
+
+    /* ---------- Leaflet map: inherit the site font, rounded popups. ---------- */
+    .leaflet-container {
+        font-family: inherit;
+        background: #e9ece1;
+    }
+
+    /* Brand map pin: muted sage dot with a white ring. The divIcon
+       wrapper itself is transparent — only the inner span is drawn. */
+    .map-pin {
+        background: transparent;
+        border: none;
+    }
+
+    .map-pin span {
+        display: block;
+        width: 14px;
+        height: 14px;
+        margin: 2px;
+        border-radius: 9999px;
+        background: #3a7d63;
+        border: 2.5px solid #ffffff;
+        box-shadow: 0 1px 5px rgba(46, 61, 53, 0.35);
+    }
+
+    .leaflet-popup-content-wrapper {
+        border-radius: 14px;
+        box-shadow: 0 8px 24px rgba(46, 61, 53, 0.16);
+    }
+
+    .leaflet-popup-content {
+        margin: 12px 16px;
+        font-size: 14px;
+        line-height: 1.55;
+    }
+
+    .leaflet-popup-content a {
+        font-weight: 700;
+        color: #2f6b52;
+    }
+
+    .leaflet-popup-content .map-popup-meta {
+        margin-top: 2px;
+        font-size: 12px;
+        color: #6a6355;
+    }
+
+    /* ---------- About page (Moin, 11 Dec 2026) ----------
+       Page-scoped tokens from the brief — deep forest #174C3C, soft
+       sage #E8F0E9, warm off-white #FAFAF6, muted gold #C5A46D, dark
+       charcoal #26332D — scoped under .about-page so the rest of the
+       site keeps its own tokens. No gradients: the decoration is a
+       low-opacity eight-point-star (khatam) lattice, an inline SVG.
+       Gold is used only for rules, rings and borders, never for
+       text — #C5A46D on cream fails AA contrast; the eyebrow and
+       numbers use forest green instead. */
+    .about-page {
+        --about-forest: #174c3c;
+        --about-sage: #e8f0e9;
+        --about-cream: #fafaf6;
+        --about-gold: #c5a46d;
+        --about-ink: #26332d;
+    }
+
+    .about-hero {
+        background-color: var(--about-cream);
+    }
+
+    .about-motif {
+        background-color: var(--about-sage);
+        background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='72'%20height='72'%20viewBox='0%200%2072%2072'%3E%3Cg%20fill='none'%20stroke='%23174c3c'%20stroke-opacity='0.12'%3E%3Crect%20x='22'%20y='22'%20width='28'%20height='28'/%3E%3Crect%20x='22'%20y='22'%20width='28'%20height='28'%20transform='rotate(45%2036%2036)'/%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    .about-h2 {
+        color: var(--about-forest);
+    }
+
+    .about-h2::before {
+        content: '';
+        display: block;
+        width: 2rem;
+        height: 2px;
+        background: var(--about-gold);
+        margin-bottom: 0.75rem;
+    }
+
+    .about-stat-num {
+        color: var(--about-forest);
+    }
+
+    /* Verification steps: numbered circles on a sage rail. */
+    .about-step {
+        position: relative;
+        padding-left: 3.5rem;
+        padding-bottom: 2rem;
+    }
+
+    .about-step:last-child {
+        padding-bottom: 0;
+    }
+
+    .about-step::before {
+        content: '';
+        position: absolute;
+        left: 1.25rem;
+        top: 2.75rem;
+        bottom: 0.25rem;
+        width: 2px;
+        background: var(--about-sage);
+    }
+
+    .about-step:last-child::before {
+        display: none;
+    }
+
+    .about-step-num {
+        position: absolute;
+        left: 0;
+        top: 0;
+        display: flex;
+        height: 2.5rem;
+        width: 2.5rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9999px;
+        background: #fdfcf7;
+        color: var(--about-forest);
+        font-weight: 700;
+        font-size: 1rem;
+        box-shadow: 0 0 0 2px var(--about-gold);
+    }
+
+    /* Feature cards: the arrow slides a little on hover. */
+    .about-feature .about-arrow {
+        transition: transform 0.2s ease;
+    }
+
+    .about-feature:hover .about-arrow,
+    .about-feature:focus-within .about-arrow {
+        transform: translateX(4px);
+    }
+}
