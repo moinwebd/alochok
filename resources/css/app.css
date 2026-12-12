@@ -23,18 +23,19 @@
  *
  * Type: Hind Siliguri (Bengali + Latin) with Noto Sans Bengali as
  * fallback, loaded from Google Fonts in layouts/app.blade.php.
- * Manrope carries the Latin brand line (alochok.com) via the
- * .logo-english class. Bengali text needs generous line-height —
+ * Inter carries the Latin brand line (alochok.com) via the
+ * .logo-english class and the font-english utility. Bengali text
+ * needs generous line-height —
  * 1.7 on body, 1.35 on headings — so it never feels cramped.
  * Headings are semibold (600), not bold — 600 reads calmer at
  * Bengali display sizes.
  */
 @theme {
     --font-sans: 'Hind Siliguri', 'Noto Sans Bengali', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    /* Manrope for Latin/English strings (emails, URLs, English
-       names) via the font-english utility — Manrope has no Bengali
+    /* Inter for Latin/English strings (emails, URLs, English
+       names) via the font-english utility — Inter has no Bengali
        glyphs, so Hind Siliguri follows it as fallback. */
-    --font-english: 'Manrope', 'Hind Siliguri', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-english: 'Inter', 'Hind Siliguri', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
     /* Warm white everywhere (cards, header, footer, fields, chips). */
     --color-white: #fdfcf7;
@@ -313,7 +314,7 @@
        Bengali brand name primary, English domain secondary. Plain CSS
        (not @apply): the exact sizes/weights are the brand spec.
        Fallbacks: Noto Sans Bengali covers Bengali if Hind Siliguri
-       fails; Manrope has no Bengali glyphs, so .logo-english falls
+       fails; Inter has no Bengali glyphs, so .logo-english falls
        back to Hind Siliguri/system Latin for any non-Latin text.
        On the dark admin sidebar the color is overridden with the
        text-white utility (utilities beat @layer components). */
@@ -327,7 +328,7 @@
     }
 
     .logo-english {
-        font-family: 'Manrope', 'Hind Siliguri', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-family: 'Inter', 'Hind Siliguri', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
         font-size: 13px;
         font-weight: 600;
         line-height: 1.4;
