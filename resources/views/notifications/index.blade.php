@@ -1,7 +1,6 @@
-@extends('layouts.dashboard')
+@extends('layouts.app')
 
 @section('title', 'বিজ্ঞপ্তি | আলোচক')
-@section('page_title', 'বিজ্ঞপ্তি')
 @section('content')
 @php
     $labels = [

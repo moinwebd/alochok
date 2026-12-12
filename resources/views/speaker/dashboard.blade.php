@@ -1,8 +1,6 @@
-@extends('layouts.dashboard')
+@extends('layouts.app')
 
 @section('title', 'বক্তা ড্যাশবোর্ড | আলোচক')
-@section('page_title', 'ড্যাশবোর্ড')
-@section('dashboard_area', 'speaker')
 @section('content')
 <div class="flex flex-wrap items-start justify-between gap-4">
     <div class="min-w-0">
@@ -40,6 +38,15 @@
     <div class="mt-4 rounded-xl border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900" role="status">
         আপনার প্রোফাইল যাচাইকৃত, কিন্তু এই মুহূর্তে প্রকাশিত নয় — তাই তালিকায় দেখা যাচ্ছে না এবং নতুন বুকিং আসবে না।
         কারণ জানতে অ্যাডমিনের সঙ্গে <a href="{{ route('contact') }}" class="font-semibold underline">যোগাযোগ করুন</a>।
+    </div>
+@endif
+
+@if(! empty($premiumBasicsMissing))
+    <div class="mt-4 rounded-xl border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900" role="status">
+        আপনার প্রিমিয়াম সক্রিয় আছে, কিন্তু ডিরেক্টরির “প্রিমিয়াম বক্তা” সেকশনে জায়গা পেতে প্রোফাইলে এই তথ্যগুলো বাকি:
+        <strong>{{ implode(', ', $premiumBasicsMissing) }}</strong>।
+        এগুলো দিলেই পুরো মেয়াদজুড়ে সেকশনে নিশ্চিত জায়গা পাবেন।
+        <a href="{{ route('speaker.profile.edit') }}" class="font-semibold underline">প্রোফাইল সম্পূর্ণ করুন</a>
     </div>
 @endif
 

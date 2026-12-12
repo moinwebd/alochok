@@ -1,8 +1,6 @@
-@extends('layouts.dashboard')
+@extends('layouts.app')
 
 @section('title', 'মাসের রিপোর্ট | আলোচক')
-@section('page_title', 'মাসের রিপোর্ট')
-@section('dashboard_area', 'speaker')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">মাসের ভিজিট ও বুকিং রিপোর্ট</h1>
 <p class="mt-1 text-stone-600">{{ $speaker->name }} · {{ $stats['month']->format('F Y') }}</p>

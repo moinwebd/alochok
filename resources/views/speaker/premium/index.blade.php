@@ -1,18 +1,24 @@
-@extends('layouts.dashboard')
+@extends('layouts.app')
 
 @section('title', 'প্রিমিয়াম প্রোফাইল | আলোচক')
-@section('page_title', 'প্রিমিয়াম ও পেমেন্ট')
-@section('dashboard_area', 'speaker')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">প্রিমিয়াম প্রোফাইল</h1>
 
 @if($active)
     <p class="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">আপনার প্রোফাইল এখন <strong>প্রিমিয়াম</strong> — {{ $active->plan->name }} · মেয়াদ {{ $active->expires_at?->format('d M Y') }} পর্যন্ত। এখন নবায়ন করলে মেয়াদ বর্তমান মেয়াদের পর থেকে বাড়বে।</p>
 @endif
+@if(! empty($premiumBasicsMissing))
+    <div class="mt-4 rounded-xl border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900" role="status">
+        আপনার প্রিমিয়াম সক্রিয় আছে, কিন্তু ডিরেক্টরির “প্রিমিয়াম বক্তা” সেকশনে জায়গা পেতে প্রোফাইলে এই তথ্যগুলো বাকি:
+        <strong>{{ implode(', ', $premiumBasicsMissing) }}</strong>।
+        এগুলো দিলেই পুরো মেয়াদজুড়ে সেকশনে নিশ্চিত জায়গা পাবেন।
+        <a href="{{ route('speaker.profile.edit') }}" class="font-semibold underline">প্রোফাইল সম্পূর্ণ করুন</a>
+    </div>
+@endif
 @if(! $speaker->verified)
     <p class="mt-3 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900">প্রিমিয়াম অনুরোধ করতে হলে আগে প্রোফাইল যাচাই হতে হবে।</p>
 @else
-    <p class="mt-3 text-stone-600">ফ্রি যাচাইকৃত প্রোফাইল সম্পূর্ণ কার্যকর থাকে। প্রিমিয়ামে বাড়তি সুবিধা মেলে — তালিকায় উপরে থাকা, বাড়তি ভিডিও-গ্যালারি, হোয়াটসঅ্যাপ বাটন (আপনি চাইলে), মাসের রিপোর্ট, আর প্রোফাইলে বিজ্ঞাপন নয়।</p>
+    <p class="mt-3 text-stone-600">ফ্রি যাচাইকৃত প্রোফাইল সম্পূর্ণ কার্যকর থাকে। প্রিমিয়ামে বাড়তি সুবিধা মেলে — ডিরেক্টরির উপরে “প্রিমিয়াম বক্তা” সেকশনে নিশ্চিত জায়গা (প্রোফাইলে ছবি, জীবনী, বিষয় ও ফি দেওয়া থাকলে, পুরো মেয়াদজুড়ে), বাড়তি ভিডিও-গ্যালারি, হোয়াটসঅ্যাপ বাটন (আপনি চাইলে), মাসের রিপোর্ট, আর প্রোফাইলে বিজ্ঞাপন নয়। মূল তালিকার ক্রম সবার জন্য একই নিয়মে হয় — প্রোফাইল সম্পূর্ণ ও সক্রিয় থাকলেই উপরে ওঠা যায়।</p>
     <p class="mt-2 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-sm text-amber-900">নিচের মূল্যগুলো <strong>খসড়া মূল্য</strong> — Moin লাইভের আগে আসল মূল্য চূড়ান্ত করবেন।</p>
 
     <div class="mt-5 grid gap-4 sm:grid-cols-2">

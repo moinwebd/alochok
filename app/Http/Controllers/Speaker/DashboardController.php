@@ -15,6 +15,7 @@ use App\Services\CalendarService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use App\Support\DirectoryRanking;
 
 class DashboardController extends Controller
 {
@@ -72,8 +73,13 @@ class DashboardController extends Controller
         $summary = $this->dashboardSummary($speaker);
         $completion = $speaker->profileCompletion();
         $activities = $this->recentActivity($user, $speaker);
+        // Premium strip placement is guaranteed once the basic
+        // quality gate is met; show exactly what is missing.
+        $premiumBasicsMissing = $speaker->isPremium()
+            ? DirectoryRanking::premiumBasicsMissing($speaker)
+            : [];
 
-        return view('speaker.dashboard', compact('user', 'speaker', 'application', 'month', 'slots', 'requests', 'upcoming', 'questions', 'publishedQuestions', 'managedSpeakers', 'importedSlots', 'summary', 'completion', 'activities'));
+        return view('speaker.dashboard', compact('user', 'speaker', 'application', 'month', 'slots', 'requests', 'upcoming', 'questions', 'publishedQuestions', 'managedSpeakers', 'importedSlots', 'summary', 'completion', 'activities', 'premiumBasicsMissing'));
     }
 
     /**

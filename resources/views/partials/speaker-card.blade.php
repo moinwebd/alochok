@@ -1,4 +1,4 @@
-<article class="speaker-card" data-reveal @isset($delay) data-reveal-delay="{{ $delay }}" @endisset>
+<article class="speaker-card @if($speaker->isPremium()) speaker-card-premium @endif" data-reveal @isset($delay) data-reveal-delay="{{ $delay }}" @endisset>
     <div class="flex items-start gap-4">
         @if($speaker->photo_path)
             <span class="speaker-avatar">

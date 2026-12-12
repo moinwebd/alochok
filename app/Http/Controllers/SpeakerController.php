@@ -6,7 +6,9 @@ use App\Models\District;
 use App\Models\Division;
 use App\Models\Review;
 use App\Models\Speaker;
+use App\Support\DirectoryRanking;
 use Carbon\Carbon;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -104,12 +106,24 @@ class SpeakerController extends Controller
             });
         }
 
-        // Premium first, then by name — premium is a paid benefit.
-        $speakers = $query
-            ->orderByDesc('active_premium_requests_count')
-            ->orderBy('name')
-            ->paginate(12)
-            ->appends($filterQuery);
+        // Fair requirements-based ranking (see DirectoryRanking):
+        // nobody is pinned at the top — completeness, recent
+        // activity, genuine engagement and availability decide, and
+        // equals rotate daily. Premium buys no main-list points; its
+        // paid placement is the labelled premium strip below.
+        // The matching set is scored in PHP (profile completeness
+        // reuses the exact dashboard logic), then paginated manually;
+        // the order is stable within a day across pages.
+        $ranked = DirectoryRanking::sort($query->get());
+        $speakers = $this->paginateRanked($ranked, $request, $filterQuery);
+
+        // Premium strip: guaranteed labelled placement at the top of
+        // the directory for the whole paid period, gated only by the
+        // basic quality gate (published + verified + photo/bio/
+        // topics/fee filled). Order inside the strip rotates daily.
+        $premiumSpeakers = DirectoryRanking::sortPremiumStrip(
+            $ranked->filter(fn (Speaker $speaker) => DirectoryRanking::premiumStripEligible($speaker))
+        )->take(4);
 
         $topicGroups = [];
         foreach (array_keys(Speaker::CATEGORIES) as $categoryKey) {
@@ -137,7 +151,6 @@ class SpeakerController extends Controller
         // empty, so the Blade sections are not rendered at all.
         $popularSpeakers = $this->directorySpeakerQuery()
             ->where('is_sample', false)
-            ->withCount(['bookings as confirmed_bookings_count' => fn (Builder $q) => $q->whereIn('status', ['confirmed', 'completed'])])
             ->where(function (Builder $q) {
                 $q->where('views_count', '>', 0)
                     ->orWhereHas('bookings', fn (Builder $bookingQuery) => $bookingQuery->whereIn('status', ['confirmed', 'completed']));
@@ -177,6 +190,7 @@ class SpeakerController extends Controller
             'activeFilterCount' => count($activeChips),
             'categoryCounts' => $categoryCounts,
             'stats' => $stats,
+            'premiumSpeakers' => $premiumSpeakers,
             'popularSpeakers' => $popularSpeakers,
             'recentSpeakers' => $recentSpeakers,
             'directoryReviews' => $directoryReviews,
@@ -226,7 +240,9 @@ class SpeakerController extends Controller
         if (! is_string($category) || ! isset(Speaker::CATEGORIES[$category])) {
             $category = null;
         }
-        $speakers = Speaker::published()->verified()
+        $query = DirectoryRanking::withRankingData(
+            Speaker::published()->verified()->with(['district', 'division'])
+        )
             ->when($category, fn ($q) => $q->where('category', $category))
             ->whereDoesntHave('slots', function ($q) use ($date) {
                 $q->whereDate('date', $date->toDateString())
@@ -237,12 +253,18 @@ class SpeakerController extends Controller
                                     ->whereHas('speaker', fn ($s) => $s->where('allow_multiple_per_day', false));
                             });
                     });
-            })
-            ->orderByRaw(
-                '(select count(*) from premium_requests where premium_requests.speaker_id = speakers.id and premium_requests.status = ? and premium_requests.expires_at > ?) desc',
-                ['approved', now()]
-            )
-            ->orderBy('name')->paginate(12)->withQueryString();
+            });
+
+        // Same fair ranking as the directory: requirements decide,
+        // equals rotate daily, premium buys no position here.
+        $speakers = $this->paginateRanked(
+            DirectoryRanking::sort($query->get()),
+            $request,
+            array_filter([
+                'date' => $date->toDateString(),
+                'category' => $category,
+            ])
+        );
 
         $categories = Speaker::CATEGORIES;
 
@@ -255,15 +277,26 @@ class SpeakerController extends Controller
      */
     private function directorySpeakerQuery(): Builder
     {
-        return Speaker::published()->verified()
-            ->with(['district', 'division'])
-            ->withCount([
-                'approvedReviews',
-                'premiumRequests as active_premium_requests_count' => fn (Builder $q) => $q
-                    ->where('status', 'approved')
-                    ->where('expires_at', '>', now()),
-            ])
-            ->withAvg('approvedReviews', 'rating');
+        return DirectoryRanking::withRankingData(
+            Speaker::published()->verified()->with(['district', 'division'])
+        );
+    }
+
+    /**
+     * Paginate an already-ranked collection (12 per page), preserving
+     * the active filters in the page links.
+     */
+    private function paginateRanked($ranked, Request $request, array $filterQuery): LengthAwarePaginator
+    {
+        $page = max(1, (int) $request->input('page', 1));
+
+        return (new LengthAwarePaginator(
+            $ranked->forPage($page, 12)->values(),
+            $ranked->count(),
+            12,
+            $page,
+            ['path' => $request->url()]
+        ))->appends($filterQuery);
     }
 
     /** Normalise a scalar-or-array filter to known string values. */

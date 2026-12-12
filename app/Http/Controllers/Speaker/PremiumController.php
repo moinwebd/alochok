@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\Booking;
 use App\Models\PremiumPlan;
 use App\Models\PremiumRequest;
+use App\Support\DirectoryRanking;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -31,8 +32,11 @@ class PremiumController extends Controller
         $plans = PremiumPlan::active()->orderBy('price_bdt')->get();
         $requests = $speaker->premiumRequests()->with('plan')->latest()->paginate(10);
         $active = $speaker->activePremiumRequest();
+        $premiumBasicsMissing = $active
+            ? DirectoryRanking::premiumBasicsMissing($speaker)
+            : [];
 
-        return view('speaker.premium.index', compact('speaker', 'plans', 'requests', 'active'));
+        return view('speaker.premium.index', compact('speaker', 'plans', 'requests', 'active', 'premiumBasicsMissing'));
     }
 
     public function store(Request $request)

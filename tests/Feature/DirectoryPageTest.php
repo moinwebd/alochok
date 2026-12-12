@@ -132,17 +132,34 @@ class DirectoryPageTest extends AlochokTestCase
             ->assertSee('মোট <strong class="font-bold text-emerald-950">13</strong> জন বক্তা', false)
             ->assertDontSee('পৃষ্ঠার বাইরের বক্তা');
 
+        // Page links preserve the multi-value filters.
         $this->assertStringContainsString('category%5B0%5D=islamic', $response->getContent());
         $this->assertStringContainsString('topic%5B0%5D=tafsir', $response->getContent());
         $this->assertStringContainsString('page=2', $response->getContent());
 
-        $this->get(route('speakers.index', [
+        // Fair ranking rotates equals daily, so assert set-wise:
+        // page 1 (12) + page 2 (1) = all 13, no repeats, stable today.
+        $pageOne = $response->viewData('speakers');
+        $this->assertSame(13, $pageOne->total());
+        $this->assertCount(12, $pageOne->items());
+
+        $pageTwoResponse = $this->get(route('speakers.index', [
             'category' => ['islamic'],
             'topic' => ['tafsir'],
             'page' => 2,
         ]))->assertOk()
-            ->assertSee('পৃষ্ঠা বক্তা 13')
             ->assertDontSee('পৃষ্ঠার বাইরের বক্তা');
+
+        $pageTwo = $pageTwoResponse->viewData('speakers');
+        $this->assertCount(1, $pageTwo->items());
+
+        $names = collect($pageOne->items())->merge($pageTwo->items())
+            ->map(fn ($speaker) => $speaker->name);
+        $this->assertCount(13, $names->unique());
+        $this->assertEqualsCanonicalizing(
+            collect(range(1, 13))->map(fn ($i) => sprintf('পৃষ্ঠা বক্তা %02d', $i))->all(),
+            $names->all()
+        );
     }
 
     public function test_invalid_filter_input_is_ignored_safely(): void

@@ -27,6 +27,28 @@
 
 @include('partials.ad-slot', ['slot' => 'speaker-list-top'])
 
+{{-- Premium strip: guaranteed labelled placement at the top of the
+     directory for the whole paid period (basic quality gate only:
+     published + verified + photo/bio/topics/fee filled). Order
+     inside rotates daily. The main list below stays fair for
+     everyone — premium buys no position there. --}}
+@if($showDiscoverySections && $premiumSpeakers->isNotEmpty())
+    <section class="mt-8" aria-labelledby="premium-speakers-title">
+        <div class="section-head">
+            <div>
+                <p class="eyebrow">প্রিমিয়াম প্রোফাইল</p>
+                <h2 id="premium-speakers-title" class="mt-1 text-2xl font-bold text-emerald-950 sm:text-3xl">প্রিমিয়াম বক্তা</h2>
+            </div>
+            <p class="max-w-sm text-sm leading-relaxed text-stone-600">প্রিমিয়াম বক্তাদের জন্য নির্ধারিত জায়গা — সবাই যাচাইকৃত ও সম্পূর্ণ প্রোফাইলসহ। মূল তালিকার ক্রম সবার জন্য একই নিয়মে হয়।</p>
+        </div>
+        <div class="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            @foreach($premiumSpeakers as $speaker)
+                @include('partials.speaker-card', ['speaker' => $speaker, 'delay' => $loop->index * 60])
+            @endforeach
+        </div>
+    </section>
+@endif
+
 <form method="GET" action="{{ route('speakers.index') }}" class="mt-6" data-directory-filters aria-label="বক্তা খোঁজা ও ছাঁকনি">
     {{-- Prominent quick search. Category and subject deliberately
          live only in the sidebar; district, fee and date mirror the

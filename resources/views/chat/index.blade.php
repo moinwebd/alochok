@@ -1,7 +1,6 @@
-@extends('layouts.dashboard')
+@extends('layouts.app')
 
 @section('title', 'চ্যাট | আলোচক')
-@section('page_title', 'চ্যাট')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">চ্যাট</h1>
 @if($threads->isEmpty())
