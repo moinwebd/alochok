@@ -101,15 +101,17 @@ trait ResolvesSpeakerProfile
             ->latest('id')->first();
     }
 
-    /** Parse a ?month= value; invalid input falls back to this month. */
+    /**
+     * Parse a ?month= value strictly as YYYY-MM; anything else
+     * (relative strings like "next month", impossible months,
+     * full dates that would roll over) falls back to this month.
+     */
     protected function parseMonth($value): \Carbon\Carbon
     {
-        if (is_string($value) && trim($value) !== '') {
-            try {
-                return \Carbon\Carbon::parse($value)->startOfMonth();
-            } catch (\Throwable) {
-                // fall through to current month
-            }
+        if (is_string($value)
+            && preg_match('/^(\d{4})-(\d{2})$/', trim($value), $m)
+            && checkdate((int) $m[2], 1, (int) $m[1])) {
+            return \Carbon\Carbon::createFromFormat('!Y-m', trim($value))->startOfMonth();
         }
 
         return today()->startOfMonth();

@@ -5,7 +5,7 @@
 @section('dashboard_area', 'speaker')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">মাসের ভিজিট ও বুকিং রিপোর্ট</h1>
-<p class="mt-1 text-stone-600">{{ $speaker->name }} · {{ $stats['month']->format('F Y') }}</p>
+<p class="mt-1 text-stone-600">{{ $speaker->name }} · {{ $stats['month_label'] ?? $stats['month']->format('F Y') }}</p>
 @include('speaker.partials.profile-selector')
 @if(! $stats['is_premium'])
     <p class="mt-3 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-sm text-amber-900">মাসের রিপোর্ট প্রিমিয়াম সুবিধা হিসেবে দেওয়া হয় — তবে এই মাসের সংখ্যাগুলো এখানে দেখা যাচ্ছে। রিপোর্ট আলাদা করে সংরক্ষণ করা হয় না; যেকোনো মাস বেছে নিলে সেই মাসের সংখ্যা বুকিং রেকর্ড থেকে হিসাব করে দেখানো হয়।</p>
@@ -37,10 +37,13 @@
     <h2 class="font-semibold text-emerald-900">এই মাসের বুকিং</h2>
     <ul class="mt-3 space-y-2 text-sm">
         @forelse($bookings as $booking)
-            <li class="flex justify-between gap-2 border-b border-line pb-2"><span>{{ $booking->date->format('d M Y') }} · {{ $booking->district ?? '—' }} · {{ $booking->event_type ?? '' }}</span><span>{{ __('ui.status.'.$booking->status) }}</span></li>
+            <li class="flex min-w-0 justify-between gap-2 border-b border-line pb-2"><span class="min-w-0 break-words">{{ $booking->date->format('d M Y') }} · {{ $booking->district ?? '—' }} · {{ $booking->event_type ?? '' }}</span><span class="shrink-0">{{ __('ui.status.'.$booking->status) }}</span></li>
         @empty
             <li class="text-stone-500">এই মাসে কোনো বুকিং নেই।</li>
         @endforelse
     </ul>
+    @if($stats['total'] > $bookings->count())
+        <p class="mt-3 text-sm text-stone-600">এই মাসে মোট {{ $stats['total'] }}টি বুকিং — তালিকায় প্রথম {{ $bookings->count() }}টি দেখানো হচ্ছে। উপরের সংখ্যাগুলো সব বুকিং নিয়েই হিসাব করা।</p>
+    @endif
 </section>
 @endsection

@@ -48,7 +48,10 @@
                 $date = $start->copy()->day($day);
                 $key = $date->toDateString();
                 $slot = $slots->get($key);
-                $status = $date->isPast() ? 'past' : ($slot ? $slot->status : 'free');
+                // Compare by calendar day: today at midnight is already
+                // "past" for isPast(), which hid today's booked/blocked
+                // state and district. Only days before today are past.
+                $status = $date->lessThan(today()) ? 'past' : ($slot ? $slot->status : 'free');
                 $district = $slot?->district;
             @endphp
             @if(($linkBooking ?? false) && $status === 'free')
@@ -70,6 +73,7 @@
         <span><span class="inline-block h-3 w-3 rounded-sm bg-amber-100"></span> অনুরোধ ঝুলে আছে</span>
         <span><span class="inline-block h-3 w-3 rounded-sm bg-emerald-800"></span> বুকড</span>
         <span><span class="inline-block h-3 w-3 rounded-sm bg-stone-200"></span> বন্ধ</span>
+        <span><span class="inline-block h-3 w-3 rounded-sm bg-stone-50 ring-1 ring-stone-200"></span> গত</span>
     </div>
     <p class="mt-2 text-xs text-stone-500">ক্যালেন্ডার আজ থেকে আগামী ২৪ মাস পর্যন্ত দেখা যায়। বুকড দিনে শুধু জেলা দেখানো হয় — আয়োজকের নাম কখনো দেখানো হয় না।</p>
 </div>

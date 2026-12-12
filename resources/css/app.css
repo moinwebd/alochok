@@ -1100,6 +1100,21 @@
         box-shadow: 24px 0 48px rgba(18, 61, 53, 0.16);
     }
 
+    /* Closed drawer below lg: also visibility:hidden (after the
+       slide-out) so its links leave the tab order even before /
+       without the inert toggling script in the layout. */
+    @media (max-width: 1023.98px) {
+        .dashboard-sidebar {
+            visibility: hidden;
+            transition: transform 0.25s ease, width 0.25s ease, visibility 0s linear 0.25s;
+        }
+
+        .dashboard-shell.is-nav-open .dashboard-sidebar {
+            visibility: visible;
+            transition: transform 0.25s ease, width 0.25s ease, visibility 0s;
+        }
+    }
+
     .dashboard-overlay {
         position: fixed;
         inset: 0;

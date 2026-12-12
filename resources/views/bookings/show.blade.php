@@ -4,27 +4,34 @@
 @section('page_title', 'বুকিং বিস্তারিত')
 @section('dashboard_area', auth()->user()->isAdmin() ? 'admin' : (auth()->id() === $booking->organiser_id && ! (auth()->id() === $booking->speaker->user_id || auth()->id() === $booking->speaker->assistant_user_id) ? 'organiser' : 'speaker'))
 @section('content')
+@php
+    // Commission is internal economics: the speaker themselves and
+    // admins may see it; the organiser and the speaker's assistant
+    // may not (the assistant still sees payment TrxIDs below).
+    $canSeeCommission = auth()->user()->isAdmin()
+        || auth()->id() === $booking->speaker->user_id;
+@endphp
 <h1 class="text-3xl font-bold text-emerald-950">বুকিং — {{ $booking->date->format('d M Y') }}</h1>
 <div class="mt-4 max-w-2xl rounded-lg border border-line bg-white p-6">
     <dl class="space-y-2 text-sm">
-        <div class="flex justify-between gap-4"><dt class="text-stone-500">বক্তা</dt><dd class="flex flex-wrap items-center justify-end gap-2 font-semibold">@if($booking->speaker->status === 'published' && $booking->speaker->verified)<a href="{{ route('speakers.show', $booking->speaker->slug) }}" class="hover:underline">{{ $booking->speaker->name }}</a>@else{{ $booking->speaker->name }}@endif @if($booking->speaker->verified)<x-verified-badge :speaker="$booking->speaker" />@endif</dd></div>
-        <div class="flex justify-between"><dt class="text-stone-500">আয়োজক</dt><dd>{{ $booking->organiser->name }}</dd></div>
-        <div class="flex justify-between"><dt class="text-stone-500">অবস্থা</dt><dd>{{ __('ui.status.'.$booking->status) }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="shrink-0 text-stone-500">বক্তা</dt><dd class="flex min-w-0 flex-wrap items-center justify-end gap-2 font-semibold">@if($booking->speaker->status === 'published' && $booking->speaker->verified)<a href="{{ route('speakers.show', $booking->speaker->slug) }}" class="hover:underline">{{ $booking->speaker->name }}</a>@else{{ $booking->speaker->name }}@endif @if($booking->speaker->verified)<x-verified-badge :speaker="$booking->speaker" />@endif</dd></div>
+        <div class="flex justify-between gap-4"><dt class="shrink-0 text-stone-500">আয়োজক</dt><dd class="min-w-0 break-words text-right">{{ $booking->organiser->name }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="shrink-0 text-stone-500">অবস্থা</dt><dd class="min-w-0 break-words text-right">{{ __('ui.status.'.$booking->status) }}</dd></div>
         @if($booking->status === 'requested' && $booking->hold_expires_at)
-            <div class="flex justify-between gap-4"><dt class="text-stone-500">সাড়া দেওয়ার শেষ সময়</dt><dd class="text-amber-800">{{ $booking->hold_expires_at->format('d M Y H:i') }} ({{ $booking->hold_expires_at->diffForHumans() }})</dd></div>
+            <div class="flex justify-between gap-4"><dt class="shrink-0 text-stone-500">সাড়া দেওয়ার শেষ সময়</dt><dd class="min-w-0 break-words text-right text-amber-800">{{ $booking->hold_expires_at->format('d M Y H:i') }} ({{ $booking->hold_expires_at->diffForHumans() }})</dd></div>
         @endif
-        <div class="flex justify-between"><dt class="text-stone-500">অনুষ্ঠানের ধরন</dt><dd>{{ $booking->event_type ?? '—' }}</dd></div>
-        <div class="flex justify-between"><dt class="text-stone-500">জেলা</dt><dd>{{ $booking->district ?? '—' }}</dd></div>
-        <div class="flex justify-between"><dt class="text-stone-500">স্থান</dt><dd>{{ $booking->venue ?? '—' }}</dd></div>
-        @if($booking->details)<div><dt class="text-stone-500">বিবরণ</dt><dd class="mt-1 whitespace-pre-line">{{ $booking->details }}</dd></div>@endif
-        @if($booking->cancelled_reason)<div><dt class="text-stone-500">বাতিলের কারণ</dt><dd>{{ $booking->cancelled_reason }}</dd></div>@endif
+        <div class="flex justify-between gap-4"><dt class="shrink-0 text-stone-500">অনুষ্ঠানের ধরন</dt><dd class="min-w-0 break-words text-right">{{ $booking->event_type ?? '—' }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="shrink-0 text-stone-500">জেলা</dt><dd class="min-w-0 break-words text-right">{{ $booking->district ?? '—' }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="shrink-0 text-stone-500">স্থান</dt><dd class="min-w-0 break-words text-right">{{ $booking->venue ?? '—' }}</dd></div>
+        @if($booking->details)<div><dt class="shrink-0 text-stone-500">বিবরণ</dt><dd class="mt-1 whitespace-pre-line">{{ $booking->details }}</dd></div>@endif
+        @if($booking->cancelled_reason)<div><dt class="shrink-0 text-stone-500">বাতিলের কারণ</dt><dd class="min-w-0 break-words text-right">{{ $booking->cancelled_reason }}</dd></div>@endif
         @if($booking->status === 'confirmed')
-            <div class="flex justify-between"><dt class="text-stone-500">যোগাযোগের ফোন</dt><dd>{{ $booking->contact_phone ?? '—' }}</dd></div>
-            <div class="flex justify-between"><dt class="text-stone-500">যোগাযোগের ইমেইল</dt><dd>{{ $booking->contact_email ?? '—' }}</dd></div>
-            @if($booking->meeting_link)<div class="flex justify-between"><dt class="text-stone-500">মিটিং লিংক</dt><dd><a href="{{ $booking->meeting_link }}" target="_blank" rel="noopener" class="text-emerald-800 underline">{{ $booking->meeting_link }}</a></dd></div>@endif
+            <div class="flex justify-between gap-4"><dt class="shrink-0 text-stone-500">যোগাযোগের ফোন</dt><dd class="min-w-0 break-words text-right">{{ $booking->contact_phone ?? '—' }}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="shrink-0 text-stone-500">যোগাযোগের ইমেইল</dt><dd class="min-w-0 break-words text-right">{{ $booking->contact_email ?? '—' }}</dd></div>
+            @if($booking->meeting_link)<div class="flex justify-between gap-4"><dt class="shrink-0 text-stone-500">মিটিং লিংক</dt><dd class="min-w-0 text-right"><a href="{{ $booking->meeting_link }}" target="_blank" rel="noopener" class="break-all text-emerald-800 underline">{{ $booking->meeting_link }}</a></dd></div>@endif
         @endif
-        @if($booking->commission_percent !== null)
-            <div class="flex justify-between"><dt class="text-stone-500">কমিশন (খসড়া)</dt><dd>{{ $booking->commission_percent }}%</dd></div>
+        @if($canSeeCommission && $booking->commission_percent !== null)
+            <div class="flex justify-between gap-4"><dt class="shrink-0 text-stone-500">কমিশন (খসড়া)</dt><dd class="min-w-0 break-words text-right">{{ $booking->commission_percent }}%</dd></div>
         @endif
     </dl>
 
@@ -54,9 +61,9 @@
             <h2 class="font-semibold text-emerald-900">অগ্রিম পেমেন্টের রেকর্ড</h2>
             <ul class="mt-2 space-y-2 text-sm">
                 @foreach($booking->payments as $payment)
-                    <li class="rounded-md border border-line bg-white p-3">
-                        ৳{{ number_format($payment->amount_bdt) }} · {{ $payment->paymentMethodLabel() }} · TrxID: {{ $payment->trx_id }} · অবস্থা: <strong>{{ __('ui.payment.status_'.$payment->status) }}</strong>
-                        @if($payment->commission_percent !== null) · কমিশন (খসড়া): {{ $payment->commission_percent }}% (৳{{ number_format($payment->commission_amount_bdt ?? 0) }}) @endif
+                    <li class="min-w-0 break-words rounded-md border border-line bg-white p-3">
+                        ৳{{ number_format($payment->amount_bdt) }} · {{ $payment->paymentMethodLabel() }} · TrxID: <span class="break-all">{{ $payment->trx_id }}</span> · অবস্থা: <strong>{{ __('ui.payment.status_'.$payment->status) }}</strong>
+                        @if($canSeeCommission && $payment->commission_percent !== null) · কমিশন (খসড়া): {{ $payment->commission_percent }}% (৳{{ number_format($payment->commission_amount_bdt ?? 0) }}) @endif
                         @if($booking->status === 'cancelled' && $payment->status === 'approved')
                             <span class="mt-1 block rounded-md border border-amber-200 bg-amber-100 px-2 py-1 font-semibold text-amber-900">{{ __('ui.payment.refund_decision_needed') }}</span>
                         @endif
@@ -133,7 +140,7 @@
             <a href="{{ route('chat.show', $booking->chatThread) }}" class="btn-primary btn-sm">চ্যাট খুলুন</a>
         @endif
         @if(in_array($booking->status, ['requested', 'confirmed']))
-            <form method="POST" action="{{ route('bookings.cancel', $booking) }}" data-confirm="বুকিংটি বাতিল করতে চান?" class="flex gap-1">@csrf<input type="text" name="reason" required placeholder="বাতিলের কারণ *" class="rounded-md border border-line px-2 py-1 text-sm"><button type="submit" class="btn-outline-danger btn-sm">বুকিং বাতিল করুন</button></form>
+            <form method="POST" action="{{ route('bookings.cancel', $booking) }}" data-confirm="বুকিংটি বাতিল করতে চান?" class="flex flex-wrap gap-1">@csrf<input type="text" name="reason" required placeholder="বাতিলের কারণ *" class="min-w-0 flex-1 rounded-md border border-line px-2 py-1 text-sm"><button type="submit" class="btn-outline-danger btn-sm">বুকিং বাতিল করুন</button></form>
         @endif
         @if(auth()->user()->isAdmin())
             <a href="{{ route('admin.bookings.index') }}" class="btn-outline btn-sm">অ্যাডমিন বুকিং তালিকায় ফিরুন</a>

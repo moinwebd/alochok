@@ -9,6 +9,6 @@
     <span class="dashboard-nav-label min-w-0 flex-1 truncate">{{ $item['label'] }}</span>
     @if(($item['badge'] ?? 0) > 0)
         <span class="dashboard-nav-badge" @if(! empty($item['badgeKey'])) data-badge="{{ $item['badgeKey'] }}" @endif
-              aria-label="{{ $item['badge'] }}টি অপেক্ষমাণ">{{ $item['badge'] }}</span>
+              aria-label="{{ $item['badge'] }}টি {{ in_array($item['badgeKey'] ?? '', ['chat', 'notifications'], true) ? 'অপঠিত' : 'অপেক্ষমাণ' }}">{{ $item['badge'] }}</span>
     @endif
 </a>

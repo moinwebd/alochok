@@ -163,5 +163,31 @@
     </div>
 </div>
 @include('partials.verified-popover')
+<script>
+    // Mobile drawer a11y: below lg a closed sidebar is off-canvas,
+    // so it must also be inert / aria-hidden (not tabbable, not
+    // announced). The main bundle toggles .is-nav-open on the
+    // shell; observe that class and the breakpoint to stay in sync.
+    (function () {
+        var shell = document.querySelector('[data-dashboard-shell]');
+        var sidebar = document.querySelector('[data-dashboard-sidebar]');
+        if (!shell || !sidebar) return;
+        var belowLg = window.matchMedia('(max-width: 1023.98px)');
+        function syncSidebar() {
+            var hidden = belowLg.matches && !shell.classList.contains('is-nav-open');
+            if (hidden) {
+                sidebar.setAttribute('inert', '');
+                sidebar.setAttribute('aria-hidden', 'true');
+            } else {
+                sidebar.removeAttribute('inert');
+                sidebar.removeAttribute('aria-hidden');
+            }
+        }
+        new MutationObserver(syncSidebar).observe(shell, { attributes: true, attributeFilter: ['class'] });
+        if (belowLg.addEventListener) belowLg.addEventListener('change', syncSidebar);
+        window.addEventListener('resize', syncSidebar, { passive: true });
+        syncSidebar();
+    })();
+</script>
 </body>
 </html>

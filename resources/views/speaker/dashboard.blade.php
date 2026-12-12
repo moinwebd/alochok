@@ -7,7 +7,7 @@
 <div class="flex flex-wrap items-start justify-between gap-4">
     <div class="min-w-0">
         <p class="eyebrow">বক্তা ড্যাশবোর্ড</p>
-        <h1 class="mt-1 text-3xl font-bold text-emerald-950">স্বাগতম, {{ $speaker->name }}</h1>
+        <h1 class="mt-1 break-words text-3xl font-bold text-emerald-950">স্বাগতম, {{ $speaker->name }}</h1>
         <p class="mt-1 max-w-2xl text-stone-600">আপনার বক্তা অ্যাকাউন্টের কার্যক্রম এখানে পরিচালনা করুন — ক্যালেন্ডার, বুকিং অনুরোধ, প্রোফাইল ও প্রশ্নোত্তর।</p>
         <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
             @if($speaker->verified)
@@ -16,7 +16,8 @@
                 <span class="badge-pending">যাচাই হয়নি</span>
                 <a href="{{ route('applications.create') }}" class="font-semibold text-emerald-800 underline">আবেদন করুন</a>
             @endif
-            @if($speaker->designation)<span class="text-stone-500">{{ $speaker->designation }}</span>@endif
+            @if($speaker->is_sample)<span class="badge-pending">নমুনা প্রোফাইল</span>@endif
+            @if($speaker->designation)<span class="break-words text-stone-500">{{ $speaker->designation }}</span>@endif
         </p>
     </div>
 </div>
@@ -53,12 +54,33 @@
     </div>
 @endif
 
-@if(! empty($premiumBasicsMissing))
+@if(($reverificationPending ?? false) || ($reverifyDue ?? false))
     <div class="mt-4 rounded-xl border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900" role="status">
-        আপনার প্রিমিয়াম সক্রিয় আছে, কিন্তু ডিরেক্টরির “প্রিমিয়াম বক্তা” সেকশনে জায়গা পেতে প্রোফাইলে এই তথ্যগুলো বাকি:
-        <strong>{{ implode(', ', $premiumBasicsMissing) }}</strong>।
-        এগুলো দিলেই পুরো মেয়াদজুড়ে সেকশনে নিশ্চিত জায়গা পাবেন।
-        <a href="{{ route('speaker.profile.edit') }}" class="font-semibold underline">প্রোফাইল সম্পূর্ণ করুন</a>
+        @if($reverificationPending ?? false)
+            <strong>পুনঃযাচাই চলছে।</strong>
+            বার্ষিক পুনঃযাচাই চলাকালীন আপনার প্রোফাইল {{ $speaker->status === 'published' ? 'প্রকাশিতই থাকবে' : 'এর প্রকাশ অবস্থা বদলাবে না' }} — কোনো বিরতি হবে না। দরকার হলে আমাদের টিম যোগাযোগ করবে।
+        @else
+            <strong>পুনঃযাচাইয়ের সময় হয়েছে।</strong>
+            আপনার প্রোফাইলের বার্ষিক পুনঃযাচাই বাকি আছে{{ $speaker->reverify_due_at ? ' ('.$speaker->reverify_due_at->format('d M Y').' থেকে)' : '' }}। আপাতত প্রোফাইল {{ $speaker->status === 'published' ? 'প্রকাশিতই আছে' : 'এর প্রকাশ অবস্থা বদলায়নি' }} — আমাদের টিম যোগাযোগ করবে।
+        @endif
+    </div>
+@endif
+
+@if($speaker->isPremium() && ($speaker->is_sample || $speaker->status !== 'published' || ! empty($premiumBasicsMissing)))
+    <div class="mt-4 rounded-xl border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900" role="status">
+        @if($speaker->is_sample)
+            আপনার প্রিমিয়াম সক্রিয় আছে, কিন্তু এটি <strong>নমুনা প্রোফাইল</strong> — নমুনা প্রোফাইল ডিরেক্টরির “প্রিমিয়াম বক্তা” সেকশনে কখনো জায়গা পাবে না, সেকশনের জন্য এটি যোগ্য নয়।
+            @if(! empty($premiumBasicsMissing)) প্রোফাইলে বাকি তথ্য: <strong>{{ implode(', ', $premiumBasicsMissing) }}</strong>। @endif
+        @elseif($speaker->status !== 'published')
+            আপনার প্রিমিয়াম সক্রিয় আছে, কিন্তু প্রোফাইল প্রকাশিত নয় — প্রকাশিত না হওয়া পর্যন্ত ডিরেক্টরির “প্রিমিয়াম বক্তা” সেকশনে এটি দেখা যাবে না।
+            @if(! empty($premiumBasicsMissing)) পাশাপাশি প্রোফাইলে এই তথ্যগুলো বাকি: <strong>{{ implode(', ', $premiumBasicsMissing) }}</strong>। @endif
+            প্রকাশের বিষয়ে জানতে অ্যাডমিনের সঙ্গে <a href="{{ route('contact') }}" class="font-semibold underline">যোগাযোগ করুন</a>।
+        @else
+            আপনার প্রিমিয়াম সক্রিয় আছে, কিন্তু ডিরেক্টরির “প্রিমিয়াম বক্তা” সেকশনে জায়গা পেতে প্রোফাইলে এই তথ্যগুলো বাকি:
+            <strong>{{ implode(', ', $premiumBasicsMissing) }}</strong>।
+            এগুলো দিলেই পুরো মেয়াদজুড়ে সেকশনে নিশ্চিত জায়গা পাবেন।
+            <a href="{{ route('speaker.profile.edit') }}" class="font-semibold underline">প্রোফাইল সম্পূর্ণ করুন</a>
+        @endif
     </div>
 @endif
 
@@ -66,7 +88,7 @@
     <x-dashboard.summary-card label="মোট বুকিং" :value="$summary['total']" icon="calendar" note="সব বুকিং রেকর্ড" key="total" />
     <x-dashboard.summary-card label="নতুন বুকিং অনুরোধ" :value="$summary['requested']" icon="inbox" note="সিদ্ধান্তের অপেক্ষায়" key="requested" href="#requests" />
     <x-dashboard.summary-card label="সম্পন্ন বুকিং" :value="$summary['completed']" icon="check" note="অনুষ্ঠান হয়ে গেছে" key="completed" />
-    <x-dashboard.summary-card label="অপেক্ষমাণ বুকিং" :value="$summary['pending']" icon="clock" note="নিশ্চিত ও আসন্ন" key="pending" href="#calendar" />
+    <x-dashboard.summary-card label="নিশ্চিত আসন্ন বুকিং" :value="$summary['pending']" icon="clock" note="নিশ্চিত ও আসন্ন" key="pending" href="#calendar" />
 </section>
 
 <div class="mt-4 grid items-start gap-4 xl:grid-cols-2">
@@ -81,21 +103,21 @@
 </div>
 
 <section id="requests" class="mt-8 scroll-mt-24 rounded-[14px] border border-amber-200 bg-amber-100 p-5">
-    <h2 class="text-xl font-bold text-amber-900">বুকিং অনুরোধ @if($requests->isNotEmpty())({{ $requests->count() }}টি অপেক্ষমাণ)@endif</h2>
+    <h2 class="text-xl font-bold text-amber-900">বুকিং অনুরোধ @if($requests->isNotEmpty())(মোট {{ $requestsTotal ?? $requests->count() }}টি অপেক্ষমাণ)@endif</h2>
     @if($requests->isEmpty())
         <p class="mt-2 text-sm text-amber-900">এই মুহূর্তে নতুন বুকিং অনুরোধ নেই। অনুরোধ এলে এখানে দেখা যাবে এবং ৭২ ঘণ্টার মধ্যে সাড়া দিতে হবে।</p>
     @else
-    <p class="mt-1 text-sm text-amber-900">৭২ ঘণ্টার মধ্যে সাড়া দিন — নইলে তারিখটি নিজে থেকে ছেড়ে দেওয়া হবে।</p>
+    <p class="mt-1 text-sm text-amber-900">৭২ ঘণ্টার মধ্যে সাড়া দিন — নইলে তারিখটি নিজে থেকে ছেড়ে দেওয়া হবে।@if(($requestsTotal ?? $requests->count()) > $requests->count()) সবচেয়ে কাছের {{ $requests->count() }}টি দেখানো হচ্ছে — মোট {{ $requestsTotal }}টি অপেক্ষমাণ আছে।@endif</p>
     <ul class="mt-3 space-y-2">
         @foreach($requests as $booking)
             <li class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-white p-3 text-sm">
-                <span><strong>{{ $booking->date->format('d M Y') }}</strong> · {{ $booking->district ?? '—' }} · {{ $booking->event_type ?? '' }} · আয়োজক: {{ $booking->organiser->name }}</span>
+                <span class="min-w-0 break-words"><strong>{{ $booking->date->format('d M Y') }}</strong> · {{ $booking->district ?? '—' }} · {{ $booking->event_type ?? '' }} · আয়োজক: {{ $booking->organiser->name }}</span>
                 <span class="flex flex-wrap items-center gap-2">
                     <form method="POST" action="{{ route('speaker.bookings.confirm', $booking) }}">@csrf<button type="submit" class="btn-primary btn-sm">নিশ্চিত করুন</button></form>
                     <form method="POST" action="{{ route('bookings.cancel', $booking) }}" data-confirm="এই বুকিং অনুরোধটি বাতিল করতে চান?" class="flex flex-wrap items-center gap-2">
                         @csrf
                         <label class="sr-only" for="reject-reason-{{ $booking->id }}">বাতিলের কারণ</label>
-                        <input id="reject-reason-{{ $booking->id }}" type="text" name="reason" required maxlength="1000" placeholder="বাতিলের কারণ লিখুন" value="{{ old('reason') }}" class="rounded-md border border-line px-3 py-2">
+                        <input id="reject-reason-{{ $booking->id }}" type="text" name="reason" required maxlength="1000" placeholder="বাতিলের কারণ লিখুন" class="rounded-md border border-line px-3 py-2">
                         <button type="submit" class="btn-outline-danger btn-sm">অনুরোধ বাতিল করুন</button>
                     </form>
                     <a href="{{ route('bookings.show', $booking) }}" class="btn-outline btn-sm">বিস্তারিত</a>
@@ -114,6 +136,10 @@
         <div>
             <label for="block-date" class="text-sm font-semibold">তারিখ</label>
             <input id="block-date" type="date" name="date" required min="{{ today()->toDateString() }}" max="{{ today()->addMonths(24)->endOfMonth()->toDateString() }}" value="{{ old('date') }}" class="mt-1 rounded-md border border-line px-3 py-2">
+        </div>
+        <div>
+            <label for="block-date-to" class="text-sm font-semibold">শেষ তারিখ (ঐচ্ছিক, একাধিক দিনের জন্য)</label>
+            <input id="block-date-to" type="date" name="date_to" min="{{ today()->toDateString() }}" max="{{ today()->addMonths(24)->endOfMonth()->toDateString() }}" value="{{ old('date_to') }}" class="mt-1 rounded-md border border-line px-3 py-2">
         </div>
         <div>
             <label for="blocked" class="text-sm font-semibold">অবস্থা</label>
@@ -142,22 +168,22 @@
 @endif
 
 @if($pendingQuestions->isNotEmpty() || $answeredQuestions->isNotEmpty())
-<section class="mt-6">
+<section id="questions" class="mt-6 scroll-mt-24">
     <h2 class="text-xl font-bold text-emerald-950">প্রশ্নোত্তর — উত্তর দিন</h2>
     <p class="mt-1 text-sm text-stone-600">উত্তর প্রকাশ হবে শুধু আপনি অনুমতি দিলে। অনুমতি তুলে নিলে প্রকাশিত উত্তরও নেমে যাবে।</p>
     @if($pendingQuestions->isNotEmpty())
     <h3 class="mt-4 font-bold text-emerald-950">উত্তরের অপেক্ষায় (মোট {{ $pendingQuestionsTotal }}টি)</h3>
-    @if($pendingQuestionsTotal > $pendingQuestions->count())<p class="mt-1 text-sm text-stone-600">সর্বশেষ {{ $pendingQuestions->count() }}টি দেখানো হচ্ছে।</p>@endif
+    @if($pendingQuestionsTotal > $pendingQuestions->count())<p class="mt-1 text-sm text-stone-600">সবচেয়ে পুরোনো {{ $pendingQuestions->count() }}টি আগে দেখানো হচ্ছে।</p>@endif
     <ul class="mt-3 space-y-3">
         @foreach($pendingQuestions as $question)
             <li class="rounded-lg border border-line bg-white p-4 text-sm">
                 <p><strong>{{ $question->asker->name }}</strong> · {{ $question->created_at->format('d M Y') }} · অবস্থা: {{ __('ui.status.'.$question->status) }}</p>
-                <p class="mt-1">প্রশ্ন: {{ $question->question }}</p>
+                <p class="mt-1 break-words">প্রশ্ন: {{ $question->question }}</p>
                 <form method="POST" action="{{ route('questions.answer', $question) }}" class="mt-3 space-y-2">
                     @csrf
                     <input type="hidden" name="question_id" value="{{ $question->id }}">
-                    <label class="text-sm font-semibold">উত্তর *</label>
-                    <textarea name="answer" rows="3" required class="w-full rounded-md border border-line px-3 py-2">{{ (string) old('question_id') === (string) $question->id ? old('answer') : $question->answer }}</textarea>
+                    <label for="answer-{{ $question->id }}" class="text-sm font-semibold">উত্তর *</label>
+                    <textarea id="answer-{{ $question->id }}" name="answer" rows="3" required maxlength="5000" class="w-full rounded-md border border-line px-3 py-2">{{ (string) old('question_id') === (string) $question->id ? old('answer') : $question->answer }}</textarea>
                     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked((string) old('question_id') === (string) $question->id ? old('speaker_consent') : $question->speaker_consent)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>
                     <button type="submit" class="btn-primary btn-sm">উত্তর সংরক্ষণ করুন</button>
                 </form>
@@ -179,12 +205,12 @@
         @foreach($answeredQuestions as $question)
             <li class="rounded-lg border border-line bg-white p-4 text-sm">
                 <p><strong>{{ $question->asker->name }}</strong> · {{ $question->created_at->format('d M Y') }} · অবস্থা: {{ __('ui.status.'.$question->status) }}</p>
-                <p class="mt-1">প্রশ্ন: {{ $question->question }}</p>
+                <p class="mt-1 break-words">প্রশ্ন: {{ $question->question }}</p>
                 <form method="POST" action="{{ route('questions.answer', $question) }}" class="mt-3 space-y-2">
                     @csrf
                     <input type="hidden" name="question_id" value="{{ $question->id }}">
-                    <label class="text-sm font-semibold">উত্তর *</label>
-                    <textarea name="answer" rows="3" required class="w-full rounded-md border border-line px-3 py-2">{{ (string) old('question_id') === (string) $question->id ? old('answer') : $question->answer }}</textarea>
+                    <label for="answer-{{ $question->id }}" class="text-sm font-semibold">উত্তর *</label>
+                    <textarea id="answer-{{ $question->id }}" name="answer" rows="3" required maxlength="5000" class="w-full rounded-md border border-line px-3 py-2">{{ (string) old('question_id') === (string) $question->id ? old('answer') : $question->answer }}</textarea>
                     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked((string) old('question_id') === (string) $question->id ? old('speaker_consent') : $question->speaker_consent)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>
                     <button type="submit" class="btn-primary btn-sm">উত্তর সংরক্ষণ করুন</button>
                 </form>
@@ -207,9 +233,16 @@
     @else
     <p class="mt-1 text-sm text-stone-600">বুকড তারিখ ফাঁকা হলে তালিকার ক্রম অনুযায়ী আয়োজককে সুযোগ দেওয়া হয়।</p>
     <ul class="mt-3 space-y-2">
+        @php $waitlistCounters = []; @endphp
         @foreach($waitlist as $entry)
+            {{-- Sequential display position per date: stored
+                 positions can have gaps after entries leave. --}}
+            @php
+                $waitlistKey = $entry->date->toDateString();
+                $waitlistCounters[$waitlistKey] = ($waitlistCounters[$waitlistKey] ?? 0) + 1;
+            @endphp
             <li class="rounded-lg border border-line bg-white p-3 text-sm">
-                <strong>{{ $entry->date->format('d M Y') }}</strong> · আয়োজক: {{ $entry->organiser->name }}@if($waitlistDistricts[$entry->date->toDateString()] ?? null) · জেলা: {{ $waitlistDistricts[$entry->date->toDateString()] }}@endif · তালিকায় অবস্থান: {{ $entry->position }} · অবস্থা: {{ __('ui.status.'.$entry->status) }}
+                <strong>{{ $entry->date->format('d M Y') }}</strong> · আয়োজক: {{ $entry->organiser->name }}@if($waitlistDistricts[$entry->date->toDateString()] ?? null) · জেলা: {{ $waitlistDistricts[$entry->date->toDateString()] }}@endif · তালিকায় অবস্থান: {{ $waitlistCounters[$waitlistKey] }} · অবস্থা: {{ __('ui.status.'.$entry->status) }}@if($entry->status === 'offered' && $entry->offered_expires_at) · সুযোগের মেয়াদ: {{ $entry->offered_expires_at->format('d M Y, h:i A') }} পর্যন্ত @endif
             </li>
         @endforeach
     </ul>
@@ -236,14 +269,22 @@
 @endif
 
 @if(($publishedQuestions ?? collect())->isNotEmpty())
-<section class="mt-6">
+<section @if($pendingQuestions->isEmpty() && $answeredQuestions->isEmpty()) id="questions" @endif class="mt-6 scroll-mt-24">
     <h2 class="text-xl font-bold text-emerald-950">প্রকাশিত প্রশ্নোত্তর (মোট {{ $publishedQuestionsTotal }}টি)</h2>
     <p class="mt-1 text-sm text-stone-600">প্রকাশের অনুমতি তুলে নিলে উত্তরটি সঙ্গে সঙ্গে পাবলিক প্রোফাইল থেকে নেমে যাবে।@if($publishedQuestionsTotal > $publishedQuestions->count()) সর্বশেষ {{ $publishedQuestions->count() }}টি দেখানো হচ্ছে।@endif</p>
     <ul class="mt-3 space-y-3">
         @foreach($publishedQuestions as $question)
             <li class="rounded-lg border border-line bg-white p-4 text-sm">
-                <p>প্রশ্ন: {{ $question->question }}</p>
-                <p class="mt-1">উত্তর: {{ $question->answer }}</p>
+                <p class="break-words">প্রশ্ন: {{ $question->question }}</p>
+                <p class="mt-1 break-words">উত্তর: {{ $question->answer }}</p>
+                <form method="POST" action="{{ route('questions.answer', $question) }}" class="mt-3 space-y-2">
+                    @csrf
+                    <input type="hidden" name="question_id" value="{{ $question->id }}">
+                    <label for="published-answer-{{ $question->id }}" class="text-sm font-semibold">উত্তর সম্পাদনা করুন *</label>
+                    <textarea id="published-answer-{{ $question->id }}" name="answer" rows="3" required maxlength="5000" class="w-full rounded-md border border-line px-3 py-2">{{ (string) old('question_id') === (string) $question->id ? old('answer') : $question->answer }}</textarea>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked((string) old('question_id') === (string) $question->id ? old('speaker_consent') : true)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>
+                    <button type="submit" class="btn-primary btn-sm">উত্তর হালনাগাদ করুন</button>
+                </form>
                 <form method="POST" action="{{ route('questions.consent', $question) }}" data-confirm="প্রকাশের অনুমতি তুলে নিতে চান? উত্তরটি প্রোফাইল থেকে নেমে যাবে।" class="mt-2">
                     @csrf
                     <input type="hidden" name="speaker_consent" value="0">

@@ -16,7 +16,9 @@ use App\Notifications\ChatMessageNotification;
  *
  * Read state is per side: organiser-sent messages are read via
  * speaker_read_at (owner or assistant — one speaker side),
- * speaker-side messages via organiser_read_at.
+ * speaker-side messages via organiser_read_at. Admin messages
+ * are outside both sides: unread for organiser AND speaker side
+ * until each opens the thread.
  */
 class ChatService
 {
@@ -39,22 +41,36 @@ class ChatService
             'user_id' => $user->id,
             'body' => trim($body),
         ]);
-        // The sender's own side has obviously read it.
-        $ownColumn = $thread->organiser_id === $user->id
-            ? 'organiser_read_at'
-            : 'speaker_read_at';
-        $message->forceFill([$ownColumn => now()])->save();
+        $isOrganiser = $thread->organiser_id === $user->id;
+        $isSpeakerSide = $thread->speaker
+            && ($thread->speaker->user_id === $user->id
+                || $thread->speaker->assistant_user_id === $user->id);
+
+        // The sender's own side has obviously read it. An admin is
+        // on neither side, so neither column is stamped — the
+        // message stays unread for organiser and speaker side.
+        if ($isOrganiser) {
+            $message->forceFill(['organiser_read_at' => now()])->save();
+        } elseif ($isSpeakerSide) {
+            $message->forceFill(['speaker_read_at' => now()])->save();
+        }
         $thread->update(['last_message_at' => now()]);
 
         // Notify the other side. When the organiser writes, both the
-        // speaker and their assistant need to know; when the speaker
-        // side writes, the organiser does (and the other member of
-        // the speaker side, so owner and assistant stay in sync).
-        if ($thread->organiser_id === $user->id) {
+        // speaker and their assistant need to know. When the speaker
+        // side writes, only the organiser does — owner and assistant
+        // share one side (and one unread badge), so notifying the
+        // other member would announce a message the badge can
+        // never show. An admin writes to both sides.
+        if ($isOrganiser) {
             foreach ([$thread->speaker->user, $thread->speaker->assistant] as $recipient) {
                 if ($recipient && $recipient->id !== $user->id) {
                     $this->notifyCoalesced($recipient, $thread, $message);
                 }
+            }
+        } elseif ($isSpeakerSide) {
+            if ($thread->organiser && $thread->organiser->id !== $user->id) {
+                $this->notifyCoalesced($thread->organiser, $thread, $message);
             }
         } else {
             if ($thread->organiser && $thread->organiser->id !== $user->id) {

@@ -50,7 +50,10 @@ class NotificationController extends Controller
      * Where a notification leads. Resolved at click time (not
      * stored) so stale stored URLs cannot 404: a speaker who has
      * since been unpublished, a hold-expired notice that pointed
-     * at the public profile, etc. all land somewhere real.
+     * at the public profile, etc. all land somewhere real. Access
+     * is also re-checked at click time: someone who has lost
+     * access (e.g. a former assistant) lands on their own
+     * dashboard instead of a 403 page.
      */
     public function targetUrl(User $user, array $data): ?string
     {
@@ -63,16 +66,43 @@ class NotificationController extends Controller
                 : route('admin.reviews.index');
         }
 
-        // Chat goes to the thread (if it still exists).
-        if (! empty($data['thread_id']) && ChatThread::whereKey($data['thread_id'])->exists()) {
-            return route('chat.show', $data['thread_id']);
+        // A question for the speaker lives in the dashboard's
+        // questions section.
+        if ($type === 'question_asked') {
+            return route('speaker.dashboard').'#questions';
+        }
+
+        // Chat goes to the thread — only if the user can still
+        // open it; otherwise fall back instead of hitting a 403.
+        if (! empty($data['thread_id'])) {
+            $thread = ChatThread::with('speaker')->find($data['thread_id']);
+            if ($thread) {
+                $canAccess = $user->isAdmin()
+                    || $thread->organiser_id === $user->id
+                    || ($thread->speaker && $user->managesSpeaker($thread->speaker));
+
+                return $canAccess
+                    ? route('chat.show', $thread->id)
+                    : $this->fallbackUrl($user);
+            }
         }
 
         // Anything about a booking goes to the booking itself —
         // including hold-expired and payment/review notices whose
         // stored URL pointed at the (possibly unpublished) profile.
-        if (! empty($data['booking_id']) && Booking::whereKey($data['booking_id'])->exists()) {
-            return route('bookings.show', $data['booking_id']);
+        // Again only with current access; a former assistant or a
+        // non-party falls back to their own dashboard.
+        if (! empty($data['booking_id'])) {
+            $booking = Booking::with('speaker')->find($data['booking_id']);
+            if ($booking) {
+                $canAccess = $user->isAdmin()
+                    || $booking->organiser_id === $user->id
+                    || ($booking->speaker && $user->managesSpeaker($booking->speaker));
+
+                return $canAccess
+                    ? route('bookings.show', $booking->id)
+                    : $this->fallbackUrl($user);
+            }
         }
 
         switch (true) {
@@ -82,8 +112,6 @@ class NotificationController extends Controller
                 return route('organiser.dashboard');
             case $type === 'reverify_due':
             case str_starts_with($type, 'verification_'):
-                return route('speaker.dashboard');
-            case $type === 'question_asked':
                 return route('speaker.dashboard');
             case str_starts_with($type, 'question_'):
                 return route('organiser.dashboard');
@@ -100,23 +128,75 @@ class NotificationController extends Controller
         }
 
         $url = $data['url'] ?? null;
-        if ($url) {
+        if (is_string($url) && $url !== '') {
             // A stored public-profile URL 404s once the speaker is
             // unpublished/unverified — fall back to the dashboard.
             if (preg_match('~/bokta/([^/?#]+)~', $url, $m)) {
                 $speaker = Speaker::where('slug', urldecode($m[1]))->first();
                 if (! $speaker || $speaker->status !== 'published' || ! $speaker->verified) {
-                    return $user->isAdmin()
-                        ? route('admin.dashboard')
-                        : ($user->isSpeaker() || $user->isAssistant()
-                            ? route('speaker.dashboard')
-                            : route('organiser.dashboard'));
+                    return $this->fallbackUrl($user);
                 }
             }
 
-            return $url;
+            // Only same-host/relative stored URLs are honoured. An
+            // external (or scheme-relative / javascript:) URL in
+            // stored data is ignored — never an open redirect.
+            return $this->sameHostPath($url);
         }
 
         return null;
+    }
+
+    /** The user's own dashboard — the safe landing when access is gone. */
+    private function fallbackUrl(User $user): string
+    {
+        if ($user->isAdmin()) {
+            return route('admin.dashboard');
+        }
+        if ($user->isSpeaker() || $user->isAssistant()
+            || $user->speaker()->exists() || $user->assistedSpeakers()->exists()) {
+            return route('speaker.dashboard');
+        }
+        if ($user->isOrganiser()) {
+            return route('organiser.dashboard');
+        }
+
+        return route('notifications.index');
+    }
+
+    /**
+     * Reduce a stored URL to a same-host path, or null if it points
+     * anywhere else. Relative paths pass through; absolute URLs are
+     * kept only when their host matches this app's host.
+     */
+    private function sameHostPath(string $url): ?string
+    {
+        $url = trim($url);
+        if ($url === '' || str_contains($url, '\\')) {
+            return null;
+        }
+        // Relative path (but not protocol-relative "//evil.example").
+        if (str_starts_with($url, '/') && ! str_starts_with($url, '//')) {
+            return $url;
+        }
+        $parts = parse_url($url);
+        if (! $parts || ! in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
+            || empty($parts['host'])) {
+            return null;
+        }
+        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST)
+            ?: parse_url(url('/'), PHP_URL_HOST);
+        if (! $appHost || strcasecmp($parts['host'], $appHost) !== 0) {
+            return null;
+        }
+        $path = $parts['path'] ?? '/';
+        if (! empty($parts['query'])) {
+            $path .= '?'.$parts['query'];
+        }
+        if (! empty($parts['fragment'])) {
+            $path .= '#'.$parts['fragment'];
+        }
+
+        return $path;
     }
 }

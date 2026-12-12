@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\ReminderService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 /**
  * FIVE clearly-marked SAMPLE speakers for testing only.
@@ -19,8 +20,14 @@ use Illuminate\Support\Facades\Hash;
  * These are NOT real people: names are "নমুনা বক্তা ০১" etc., with
  * no real degrees, no real demo links, no real schedules. Every
  * sample is flagged is_sample=true and shown with a "নমুনা তথ্য"
- * badge. The real 20–30 speakers come from Moin later — never
- * invent a real person here.
+ * badge. The real 20–30 speakers come from later — never invent a
+ * real person here.
+ *
+ * SECURITY: sample accounts get a random, unguessable password on
+ * every seed run (never a known one like "password"), so the seeded
+ * verified+published sample profiles can never be logged into.
+ * Re-seeding also rotates the password of already-seeded samples,
+ * closing the hole on databases seeded with the old known password.
  */
 class SampleSpeakerSeeder extends Seeder
 {
@@ -80,8 +87,11 @@ class SampleSpeakerSeeder extends Seeder
             $district = District::where('slug', $data['district'])->first();
             $user = User::firstOrCreate(
                 ['email' => $data['slug'].'@sample.alochok.test'],
-                ['name' => $data['name'], 'password' => Hash::make('password'), 'role' => 'speaker'],
+                ['name' => $data['name'], 'password' => Hash::make(Str::random(64)), 'role' => 'speaker'],
             );
+            // Rotate on every run: an existing sample account (e.g.
+            // seeded earlier with a known password) becomes unusable.
+            $user->forceFill(['password' => Hash::make(Str::random(64))])->save();
             Speaker::firstOrCreate(['slug' => $data['slug']], [
                 'user_id' => $user->id,
                 'name' => $data['name'],
@@ -110,8 +120,9 @@ class SampleSpeakerSeeder extends Seeder
         $speaker = Speaker::where('slug', 'nomuna-bokta-01')->first();
         $organiser = User::firstOrCreate(
             ['email' => 'sample-organiser@alochok.test'],
-            ['name' => 'নমুনা আয়োজক', 'password' => Hash::make('password'), 'role' => 'organiser', 'phone' => '01000000000'],
+            ['name' => 'নমুনা আয়োজক', 'password' => Hash::make(Str::random(64)), 'role' => 'organiser', 'phone' => '01000000000'],
         );
+        $organiser->forceFill(['password' => Hash::make(Str::random(64))])->save();
         if ($speaker && ! Booking::where('speaker_id', $speaker->id)->exists()) {
             $speaker->slots()->create(['date' => now()->addDays(3)->toDateString(), 'status' => 'booked', 'district' => 'ঢাকা', 'note' => 'sample']);
             $speaker->slots()->create(['date' => now()->addDays(5)->toDateString(), 'status' => 'blocked', 'note' => 'sample']);

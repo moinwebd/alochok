@@ -67,6 +67,15 @@ class AppServiceProvider extends ServiceProvider
         $perUser('profile-reports', 5);
         $perUser('locale-switches', 30);
         $perUser('password-confirmations', 6);
+        // Speaker-area actions (each its own budget, as above).
+        $perUser('question-answers', 20);
+        $perUser('question-consents', 20);
+        $perUser('booking-confirmations', 20);
+        $perUser('meeting-links', 20);
+        $perUser('schedule-blocks', 20);
+        $perUser('booking-cancellations', 20);
+        $perUser('speaker-profile-updates', 10);
+        $perUser('speaker-imports', 10);
     }
 
     /**

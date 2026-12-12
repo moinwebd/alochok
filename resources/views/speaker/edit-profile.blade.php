@@ -37,7 +37,12 @@
             <input id="experience_years" type="number" name="experience_years" min="0" max="80" value="{{ old('experience_years', $speaker->experience_years) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
         </div>
         @php
-            $educationRows = old('education_rows', array_merge($speaker->education ?? [], [['degree' => '', 'institution' => '']]));
+            // Spare blank row only while there is room: at the
+            // 10-degree maximum an extra row would deadlock saving.
+            $existingEducation = $speaker->education ?? [];
+            $educationRows = old('education_rows', count($existingEducation) < 10
+                ? array_merge($existingEducation, [['degree' => '', 'institution' => '']])
+                : $existingEducation);
         @endphp
         <div class="sm:col-span-2">
             <span class="text-sm font-semibold">শিক্ষাগত যোগ্যতা</span>

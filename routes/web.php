@@ -81,7 +81,7 @@ Route::middleware('auth:web')->group(function () {
     // Booking + waitlist + review.
     Route::post('/bokta/{speaker:slug}/booking', [BookingController::class, 'store'])->middleware('throttle:booking-requests')->name('bookings.store');
     Route::get('/booking/{booking}', [BookingController::class, 'show'])->name('bookings.show');
-    Route::post('/booking/{booking}/batil', [BookingController::class, 'cancel'])->name('bookings.cancel');
+    Route::post('/booking/{booking}/batil', [BookingController::class, 'cancel'])->middleware('throttle:booking-cancellations')->name('bookings.cancel');
     // Advance-payment record: only a method whose payee number is
     // actually configured may be recorded (see middleware).
     Route::post('/booking/{booking}/payment', [SpeakerDashboardController::class, 'recordPayment'])
@@ -94,8 +94,8 @@ Route::middleware('auth:web')->group(function () {
 
     // Questions to a speaker (logged-in only; publish needs consent).
     Route::post('/bokta/{speaker:slug}/proshno', [QuestionController::class, 'store'])->middleware('throttle:question-submissions')->name('questions.store');
-    Route::post('/proshno/{question}/uttor', [QuestionController::class, 'answer'])->name('questions.answer');
-    Route::post('/proshno/{question}/onumoti', [QuestionController::class, 'consent'])->name('questions.consent');
+    Route::post('/proshno/{question}/uttor', [QuestionController::class, 'answer'])->middleware('throttle:question-answers')->name('questions.answer');
+    Route::post('/proshno/{question}/onumoti', [QuestionController::class, 'consent'])->middleware('throttle:question-consents')->name('questions.consent');
 
     // Chat (10 messages / minute per user, own limiter).
     Route::get('/chat', [ChatController::class, 'index'])->name('chat.index');
@@ -110,18 +110,18 @@ Route::middleware('auth:web')->group(function () {
 
     // Speaker / assistant dashboard.
     Route::get('/bokta/dashboard', [SpeakerDashboardController::class, 'index'])->name('speaker.dashboard');
-    Route::post('/booking/{booking}/nischit', [SpeakerDashboardController::class, 'confirm'])->name('speaker.bookings.confirm');
-    Route::post('/booking/{booking}/meeting-link', [SpeakerDashboardController::class, 'setMeetingLink'])->name('speaker.bookings.meeting_link');
+    Route::post('/booking/{booking}/nischit', [SpeakerDashboardController::class, 'confirm'])->middleware('throttle:booking-confirmations')->name('speaker.bookings.confirm');
+    Route::post('/booking/{booking}/meeting-link', [SpeakerDashboardController::class, 'setMeetingLink'])->middleware('throttle:meeting-links')->name('speaker.bookings.meeting_link');
 
     // Premium profile + monthly report (speaker side).
     Route::get('/bokta/premium', [SpeakerPremiumController::class, 'index'])->name('speaker.premium.index');
     Route::post('/bokta/premium', [SpeakerPremiumController::class, 'store'])->middleware('throttle:premium-requests')->name('speaker.premium.store');
     Route::get('/bokta/report', [SpeakerPremiumController::class, 'report'])->name('speaker.premium.report');
     Route::get('/bokta/profile', [SpeakerDashboardController::class, 'editProfile'])->name('speaker.profile.edit');
-    Route::post('/bokta/profile', [SpeakerDashboardController::class, 'updateProfile'])->name('speaker.profile.update');
-    Route::post('/bokta/block', [SpeakerDashboardController::class, 'blockDay'])->name('speaker.block');
+    Route::post('/bokta/profile', [SpeakerDashboardController::class, 'updateProfile'])->middleware('throttle:speaker-profile-updates')->name('speaker.profile.update');
+    Route::post('/bokta/block', [SpeakerDashboardController::class, 'blockDay'])->middleware('throttle:schedule-blocks')->name('speaker.block');
     Route::get('/bokta/import', [SpeakerDashboardController::class, 'importForm'])->name('speaker.import');
-    Route::post('/bokta/import', [SpeakerDashboardController::class, 'importStore'])->name('speaker.import.store');
+    Route::post('/bokta/import', [SpeakerDashboardController::class, 'importStore'])->middleware('throttle:speaker-imports')->name('speaker.import.store');
 
     // Organiser dashboard.
     Route::get('/ayojok/dashboard', [OrganiserDashboardController::class, 'index'])->name('organiser.dashboard');

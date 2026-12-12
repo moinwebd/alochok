@@ -18,13 +18,24 @@
 @endpush
 @section('content')
 @php
-    $embed = null;
-    if ($speaker->demo_video_url && str_contains($speaker->demo_video_url, 'youtube.com')) {
-        parse_str(parse_url($speaker->demo_video_url, PHP_URL_QUERY) ?? '', $qs);
-        if (!empty($qs['v'])) { $embed = 'https://www.youtube-nocookie.com/embed/'.$qs['v']; }
-    } elseif ($speaker->demo_video_url && str_contains($speaker->demo_video_url, 'youtu.be')) {
-        $embed = 'https://www.youtube-nocookie.com/embed/'.trim(parse_url($speaker->demo_video_url, PHP_URL_PATH), '/');
-    }
+    $youtubeEmbed = function (?string $url): ?string {
+        if (! $url) {
+            return null;
+        }
+        if (str_contains($url, 'youtube.com')) {
+            parse_str(parse_url($url, PHP_URL_QUERY) ?? '', $qs);
+            return ! empty($qs['v']) ? 'https://www.youtube-nocookie.com/embed/'.$qs['v'] : null;
+        }
+        if (str_contains($url, 'youtu.be')) {
+            $id = trim(parse_url($url, PHP_URL_PATH) ?? '', '/');
+            return $id !== '' ? 'https://www.youtube-nocookie.com/embed/'.$id : null;
+        }
+        return null;
+    };
+    $embed = $youtubeEmbed($speaker->demo_video_url);
+    $embed2 = $youtubeEmbed($speaker->demo_video_url_2);
+    // Premium-gated extra demos (empty for free profiles).
+    $extraDemoUrls = $speaker->extraDemoUrls();
     $canReview = auth()->check() ? \App\Models\Booking::where('speaker_id', $speaker->id)->where('organiser_id', auth()->id())->where('status', 'completed')->whereDoesntHave('review')->first() : null;
 @endphp
 
@@ -57,6 +68,12 @@
                     <span class="badge-soft">{{ $topic }}</span>
                 @endforeach
                 <span class="badge-soft">ফি: {{ $speaker->feeLabel() }}</span>
+                @if($speaker->fee_type !== 'free' && $speaker->fee_inperson)
+                    <span class="badge-soft">সরাসরি ফি: ৳{{ number_format($speaker->fee_inperson) }}</span>
+                @endif
+                @if($speaker->fee_type !== 'free' && $speaker->fee_online && $speaker->online_available)
+                    <span class="badge-soft">অনলাইন ফি: ৳{{ number_format($speaker->fee_online) }}</span>
+                @endif
                 @if($speaker->online_available)<span class="badge-soft">অনলাইনে আলোচনা করেন</span>@endif
                 @if($speaker->averageRating())<span class="badge-soft">গড় রেটিং {{ $speaker->averageRating() }} / ৫</span>@endif
             </div>
@@ -87,7 +104,7 @@
         </div>
     @endif
 
-    @if($embed || $speaker->demo_video_url || $speaker->demo_audio_url)
+    @if($embed || $embed2 || $speaker->demo_video_url || $speaker->demo_video_url_2 || $speaker->demo_audio_url || ! empty($extraDemoUrls))
         <div class="mt-5">
             <h2 class="font-semibold text-emerald-900">আলোচনার ডেমো</h2>
             @if($embed)
@@ -97,10 +114,17 @@
             @elseif($speaker->demo_video_url)
                 <p class="mt-2"><a href="{{ $speaker->demo_video_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline">ডেমো ভিডিও দেখুন</a></p>
             @endif
+            @if($embed2)
+                <div class="mt-2 aspect-video w-full max-w-2xl overflow-hidden rounded-lg border border-line">
+                    <iframe src="{{ $embed2 }}" title="দ্বিতীয় ডেমো ভিডিও" class="h-full w-full" allowfullscreen loading="lazy"></iframe>
+                </div>
+            @elseif($speaker->demo_video_url_2)
+                <p class="mt-2"><a href="{{ $speaker->demo_video_url_2 }}" target="_blank" rel="noopener" class="text-emerald-800 underline">দ্বিতীয় ডেমো ভিডিও দেখুন</a></p>
+            @endif
             @if($speaker->demo_audio_url)
                 <p class="mt-2"><a href="{{ $speaker->demo_audio_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline">ডেমো অডিও শুনুন</a></p>
             @endif
-            @foreach($speaker->extraDemoUrls() as $extraUrl)
+            @foreach($extraDemoUrls as $extraUrl)
                 <p class="mt-2"><a href="{{ $extraUrl }}" target="_blank" rel="noopener" class="text-emerald-800 underline">বাড়তি ডেমো ভিডিও দেখুন</a></p>
             @endforeach
         </div>

@@ -132,6 +132,50 @@ class CalendarService
         }
 
         return DB::transaction(function () use ($booking, $actor) {
+            // Re-read under lock: the checks above used the caller's
+            // copy, which may be stale by the time we confirm.
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            if ($booking->status !== 'requested') {
+                throw ValidationException::withMessages([
+                    'booking' => 'শুধু অনুরোধের অবস্থায় থাকা বুকিং নিশ্চিত করা যায়।',
+                ]);
+            }
+
+            // Double-booking guard. The request-time check is not
+            // enough: between request and confirmation the day may
+            // have been blocked, imported as booked, or confirmed
+            // for another organiser (multi-request days, admin
+            // actions, direct slot edits). Lock the slot row so a
+            // simultaneous confirm cannot slip past either.
+            $speaker = $booking->speaker;
+            $slot = ScheduleSlot::where('speaker_id', $booking->speaker_id)
+                ->whereDate('date', $booking->date->toDateString())
+                ->lockForUpdate()
+                ->first();
+
+            $slotTakenByOther = $slot
+                && $slot->status === 'booked'
+                && (int) $slot->booking_id !== $booking->id
+                // An imported booked day (no booking behind it)
+                // blocks everyone; a day booked by another booking
+                // only blocks single-event speakers — a
+                // multiple-per-day speaker may confirm both.
+                && (! $slot->booking_id || ! $speaker->allow_multiple_per_day);
+
+            $otherConfirmed = ! $speaker->allow_multiple_per_day
+                && Booking::where('speaker_id', $booking->speaker_id)
+                    ->whereDate('date', $booking->date->toDateString())
+                    ->where('status', 'confirmed')
+                    ->whereKeyNot($booking->id)
+                    ->lockForUpdate()
+                    ->exists();
+
+            if (($slot && $slot->status === 'blocked') || $slotTakenByOther || $otherConfirmed) {
+                throw ValidationException::withMessages([
+                    'booking' => 'এই তারিখটি আর ফাঁকা নেই — অন্য বুকিং নিশ্চিত হয়েছে বা তারিখটি বন্ধ/বুকড করা হয়েছে। এই বুকিং নিশ্চিত করা যাবে না।',
+                ]);
+            }
+
             $booking->update([
                 'status' => 'confirmed',
                 'confirmed_at' => now(),
@@ -184,6 +228,26 @@ class CalendarService
 
             \App\Support\SafeNotify::send($booking->organiser, new BookingCancelledNotification($booking, $reason));
             $this->notifySpeaker($booking->speaker, new BookingCancelledNotification($booking, $reason));
+
+            // Approved advance money on a now-cancelled booking:
+            // admins must decide on the refund. (The payment hook
+            // in AppServiceProvider only covers the reverse order —
+            // approval AFTER cancellation — so cancelling here
+            // would otherwise leave the money unnoticed.)
+            foreach ($booking->payments()->where('status', 'approved')->get() as $payment) {
+                foreach (User::where('is_admin', true)->get() as $admin) {
+                    \App\Support\SafeNotify::send($admin, new DecisionNotification(
+                        'payment_refund_decision',
+                        'বাতিল বুকিংয়ে অনুমোদিত পেমেন্ট — ফেরতের সিদ্ধান্ত দরকার',
+                        ($booking->speaker?->name ?? 'বক্তা').' — বাতিল হওয়া বুকিংয়ে ৳'
+                            .number_format($payment->amount_bdt)
+                            .' অগ্রিম অনুমোদিত আছে (TrxID: '.$payment->trx_id
+                            .')। ফেরত দেওয়া হবে কি না সিদ্ধান্ত নিন।',
+                        route('bookings.show', $booking->id),
+                        ['booking_id' => $booking->id, 'payment_id' => $payment->id],
+                    ));
+                }
+            }
 
             // Any cancellation that frees capacity — requested hold
             // or confirmed booking — offers the date to the waitlist.
@@ -391,12 +455,27 @@ class CalendarService
             ]);
         }
 
+        // Only a day that was actually taken (blocked, or an
+        // imported booked day) is "freed" by unblocking — freeing
+        // an already-free / nonexistent slot must not hand the
+        // date to the waitlist.
+        $freed = ! $blocked && $slot
+            && ($slot->status === 'blocked' || $isImported);
+
         $slot = $this->setSlot($speaker->id, $date->toDateString(), [
             'status' => $blocked ? 'blocked' : 'free', 'booking_id' => null, 'note' => null,
         ]);
         ActivityLog::record($actor, $blocked ? 'schedule.blocked' : 'schedule.unblocked', $speaker, [
             'date' => $date->toDateString(),
         ]);
+
+        if ($freed) {
+            // Same as a cancellation: the freed date goes to the
+            // waitlist first (24h offer hold), not to whoever
+            // happens to refresh the profile.
+            $this->offerToNextWaitlisted($speaker, $date->copy()->startOfDay());
+            $slot = $slot->fresh();
+        }
 
         return $slot;
     }

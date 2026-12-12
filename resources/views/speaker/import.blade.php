@@ -20,7 +20,12 @@
             @endif
         @endforeach
         @if(! empty($report['conflict_count']))
-            <p class="mt-2">আগে থেকেই বুকিং/অনুরোধ/বন্ধ থাকায় বাদ: {{ $report['conflict_count'] }}টি।</p>
+            <p class="mt-2 font-semibold">আগে থেকেই বুকিং/অনুরোধ/বন্ধ থাকায় বাদ ({{ $report['conflict_count'] }}টি):</p>
+            @if(! empty($report['conflict']))
+                <ul class="list-disc pl-5">
+                    @foreach($report['conflict'] as $conflictDate)<li>{{ $conflictDate }}</li>@endforeach
+                </ul>
+            @endif
         @endif
     </div>
 @endif

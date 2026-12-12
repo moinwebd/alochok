@@ -36,6 +36,7 @@ class ChatController extends Controller
         if ($threadIds && ! $user->isAdmin()) {
             $unreadCounts = ChatMessage::query()
                 ->join('chat_threads', 'chat_threads.id', '=', 'chat_messages.thread_id')
+                ->join('speakers', 'speakers.id', '=', 'chat_threads.speaker_id')
                 ->whereIn('chat_messages.thread_id', $threadIds)
                 ->where(function ($query) use ($user, $speakerIds) {
                     $query->where(function ($q) use ($user) {
@@ -44,9 +45,16 @@ class ChatController extends Controller
                             ->whereNull('chat_messages.organiser_read_at');
                     });
                     if ($speakerIds) {
+                        // Speaker side: organiser AND admin messages
+                        // count; the shared side's own (owner /
+                        // assistant) messages never do.
                         $query->orWhere(function ($q) use ($speakerIds) {
                             $q->whereIn('chat_threads.speaker_id', $speakerIds)
-                                ->whereColumn('chat_messages.user_id', '=', 'chat_threads.organiser_id')
+                                ->whereColumn('chat_messages.user_id', '!=', 'speakers.user_id')
+                                ->where(function ($q2) {
+                                    $q2->whereNull('speakers.assistant_user_id')
+                                        ->orWhereColumn('chat_messages.user_id', '!=', 'speakers.assistant_user_id');
+                                })
                                 ->whereNull('chat_messages.speaker_read_at');
                         });
                     }
@@ -89,12 +97,21 @@ class ChatController extends Controller
                 ->whereNull('read_at')
                 ->update(['read_at' => now()]);
         } elseif ($isSpeakerSide) {
+            // Everything from outside the speaker side (organiser
+            // and admin) is read by opening the thread; the shared
+            // side's own messages are untouched.
+            $outsideSpeakerSide = function ($q) use ($thread) {
+                $q->where('user_id', '!=', $thread->speaker->user_id);
+                if ($thread->speaker->assistant_user_id) {
+                    $q->where('user_id', '!=', $thread->speaker->assistant_user_id);
+                }
+            };
             $thread->messages()
-                ->where('user_id', $thread->organiser_id)
+                ->where($outsideSpeakerSide)
                 ->whereNull('speaker_read_at')
                 ->update(['speaker_read_at' => now()]);
             $thread->messages()
-                ->where('user_id', $thread->organiser_id)
+                ->where($outsideSpeakerSide)
                 ->whereNull('read_at')
                 ->update(['read_at' => now()]);
         }

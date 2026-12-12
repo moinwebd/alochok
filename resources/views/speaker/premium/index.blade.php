@@ -12,6 +12,8 @@
 
 @if($active)
     <p class="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">আপনার প্রোফাইল এখন <strong>প্রিমিয়াম</strong> — {{ $active->plan->name }} · মেয়াদ {{ $active->expires_at?->format('d M Y') }} পর্যন্ত। এখন নবায়ন করলে মেয়াদ বর্তমান মেয়াদের পর থেকে বাড়বে।</p>
+@elseif($expiredPremium)
+    <p class="mt-3 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900">আপনার প্রিমিয়ামের <strong>মেয়াদ শেষ হয়েছে — নবায়ন করুন</strong>@if($expiredPremium->expires_at) (মেয়াদ শেষ: {{ $expiredPremium->expires_at->format('d M Y') }})@endif। নবায়ন না করা পর্যন্ত প্রোফাইলটি সাধারণ তালিকায় থাকবে।</p>
 @endif
 @if(! empty($premiumBasicsMissing))
     <div class="mt-4 rounded-xl border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900" role="status">
@@ -23,10 +25,20 @@
 @endif
 @if(! $speaker->verified)
     <p class="mt-3 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900">প্রিমিয়াম অনুরোধ করতে হলে আগে প্রোফাইল যাচাই হতে হবে।</p>
+@elseif($speaker->is_sample)
+    <p class="mt-3 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900">নমুনা প্রোফাইলের জন্য প্রিমিয়াম কেনা যায় না — এটি পরীক্ষার জন্য তৈরি, আসল বক্তার প্রোফাইল নয়।</p>
+@elseif($speaker->status !== 'published')
+    <p class="mt-3 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900">প্রোফাইল প্রকাশিত না হলে প্রিমিয়াম কেনা যাবে না — আগে প্রোফাইল প্রকাশ করুন, তারপর প্রিমিয়াম অনুরোধ করুন।</p>
 @else
     <p class="mt-3 text-stone-600">ফ্রি যাচাইকৃত প্রোফাইল সম্পূর্ণ কার্যকর থাকে। প্রিমিয়ামে বাড়তি সুবিধা মেলে — ডিরেক্টরির উপরে “প্রিমিয়াম বক্তা” সেকশনে নিশ্চিত জায়গা (প্রোফাইলে ছবি, জীবনী, বিষয় ও ফি দেওয়া থাকলে, পুরো মেয়াদজুড়ে), বাড়তি ভিডিও-গ্যালারি, হোয়াটসঅ্যাপ বাটন (আপনি চাইলে), মাসের রিপোর্ট, আর প্রোফাইলে বিজ্ঞাপন নয়। মূল তালিকার ক্রম সবার জন্য একই নিয়মে হয় — প্রোফাইল সম্পূর্ণ ও সক্রিয় থাকলেই উপরে ওঠা যায়।</p>
-    <p class="mt-2 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-sm text-amber-900">নিচের মূল্যগুলো <strong>খসড়া মূল্য</strong> — Moin লাইভের আগে আসল মূল্য চূড়ান্ত করবেন।</p>
+    <p class="mt-2 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-sm text-amber-900">নিচের মূল্যগুলো <strong>খসড়া মূল্য</strong> — লাইভের আগে আসল মূল্য চূড়ান্ত হবে।</p>
 
+    @if($pending)
+        <p class="mt-4 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900" role="status">একটি প্রিমিয়াম অনুরোধ ইতিমধ্যে <strong>অপেক্ষমাণ</strong> আছে — অ্যাডমিন পেমেন্ট যাচাই করে সিদ্ধান্ত না দেওয়া পর্যন্ত নতুন অনুরোধ পাঠানো যাবে না। তাই নিচের ফর্ম এখন বন্ধ রাখা হয়েছে।</p>
+    @endif
+    @if($plans->isEmpty())
+        <p class="mt-5 rounded-md border border-line bg-white px-4 py-6 text-center text-stone-600">এই মুহূর্তে কোনো প্রিমিয়াম প্ল্যান সক্রিয় নেই — প্ল্যান চালু হলে এখানেই দেখা যাবে। ততক্ষণ ফ্রি যাচাইকৃত প্রোফাইল সম্পূর্ণ কার্যকর থাকে।</p>
+    @else
     <div class="mt-5 grid gap-4 sm:grid-cols-2">
         @foreach($plans as $plan)
             <div class="rounded-lg border border-line bg-white p-5">
@@ -37,6 +49,7 @@
                         <li>• {{ $benefit }}</li>
                     @endforeach
                 </ul>
+                @unless($pending)
                 <form method="POST" action="{{ route('speaker.premium.store') }}" class="mt-4 space-y-2">
                     @csrf
                     <input type="hidden" name="premium_plan_id" value="{{ $plan->id }}">
@@ -63,17 +76,19 @@
                     <button type="submit" class="btn-primary w-full">অনুরোধ পাঠান</button>
                     <p class="text-xs text-stone-500">অ্যাডমিন TrxID হাতে যাচাই করে অনুমোদন করবেন — অনুরোধ মানেই প্রিমিয়াম নয়।</p>
                 </form>
+                @endunless
             </div>
         @endforeach
     </div>
+    @endif
 @endif
 
 <section class="mt-8">
     <h2 class="text-xl font-bold text-emerald-950">আমার অনুরোধ</h2>
     <ul class="mt-3 space-y-2 text-sm">
         @forelse($requests as $req)
-            <li class="rounded-lg border border-line bg-white p-4">
-                {{ $req->plan->name }} · ৳{{ number_format($req->price_bdt ?? $req->plan->price_bdt) }} · {{ $req->duration_days ?? $req->plan->duration_days }} দিন · {{ $req->paymentMethodLabel() }} · TrxID: {{ $req->trx_id }} · অবস্থা: <strong>{{ __('ui.status.'.$req->status) }}</strong>
+            <li class="min-w-0 break-words rounded-lg border border-line bg-white p-4">
+                {{ $req->plan->name }} · ৳{{ number_format($req->price_bdt ?? $req->plan->price_bdt) }} · {{ $req->duration_days ?? $req->plan->duration_days }} দিন · {{ $req->paymentMethodLabel() }} · TrxID: <span class="break-all">{{ $req->trx_id }}</span> · অবস্থা: <strong>{{ ($req->status === 'approved' && $req->expires_at && $req->expires_at->isPast()) ? 'মেয়াদ শেষ' : __('ui.status.'.$req->status) }}</strong>
                 @if($req->expires_at) · মেয়াদ: {{ $req->expires_at->format('d M Y') }} পর্যন্ত @endif
                 @if($req->admin_notes)<br>অ্যাডমিনের মন্তব্য: {{ $req->admin_notes }}@endif
             </li>
@@ -81,7 +96,7 @@
             <li class="text-stone-500">কোনো অনুরোধ নেই।</li>
         @endforelse
     </ul>
-    <div class="mt-4">{{ $requests->links() }}</div>
+    @include('partials.pagination-bn', ['paginator' => $requests])
     <p class="mt-4"><a href="{{ route('speaker.premium.report') }}" class="text-emerald-800 underline">মাসের ভিজিট ও বুকিং রিপোর্ট দেখুন</a></p>
 </section>
 @endsection

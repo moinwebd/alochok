@@ -59,6 +59,11 @@ class QuestionController extends Controller
         ]);
         $consent = $request->boolean('speaker_consent');
         $wasPublished = $question->status === 'published';
+        // Only the FIRST answer notifies the asker — editing an
+        // existing answer must not re-notify on every save.
+        $isFirstAnswer = $question->status === 'pending'
+            || ! $question->answer
+            || trim((string) $question->answer) === '';
 
         // Editing a published answer must not silently unpublish
         // it: with consent it stays published; without consent it
@@ -76,7 +81,9 @@ class QuestionController extends Controller
             'speaker' => $question->speaker->name,
             'consent' => $question->speaker_consent,
         ]);
-        \App\Support\SafeNotify::send($question->asker, new QuestionActivityNotification($question, 'answered'));
+        if ($isFirstAnswer) {
+            \App\Support\SafeNotify::send($question->asker, new QuestionActivityNotification($question, 'answered'));
+        }
 
         return back()->with('status', $wasPublished
             ? ($consent
@@ -91,6 +98,19 @@ class QuestionController extends Controller
         abort_unless($request->user()->managesSpeaker($question->speaker), 403);
 
         $data = $request->validate(['speaker_consent' => 'required|boolean']);
+
+        // Consent can only be GIVEN on an answered/published
+        // question — a pending or rejected question has nothing
+        // publishable, and a stray consent flag would let a later
+        // answer be published without a fresh decision.
+        // Withdrawing consent is always allowed.
+        if ($data['speaker_consent']
+            && ! in_array($question->status, ['answered', 'published'], true)) {
+            return back()->withErrors([
+                'speaker_consent' => 'উত্তর দেওয়া হয়নি এমন প্রশ্নে প্রকাশের অনুমতি দেওয়া যায় না — আগে উত্তর দিন।',
+            ]);
+        }
+
         $question->update(['speaker_consent' => $data['speaker_consent']]);
 
         // Withdrawing consent unpublishes immediately.

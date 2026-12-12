@@ -97,9 +97,7 @@ class DashboardContext
         }
         $this->speakerResolved = true;
 
-        $managed = $this->user->speaker()->get()
-            ->concat($this->user->assistedSpeakers()->get())
-            ->unique('id')->values();
+        $managed = $this->managedSpeakers();
 
         $selectedId = session('managed_speaker_id');
         $this->speaker = $selectedId
@@ -107,6 +105,14 @@ class DashboardContext
             : $managed->first();
 
         return $this->speaker;
+    }
+
+    /** Every managed profile (own + assisted), own first. */
+    private function managedSpeakers()
+    {
+        return $this->user->speaker()->get()
+            ->concat($this->user->assistedSpeakers()->get())
+            ->unique('id')->values();
     }
 
     public function roleLabel(): string
@@ -159,8 +165,17 @@ class DashboardContext
             return 0;
         }
 
+        // Actionable only: a request for a past date or with an
+        // expired 72h hold can no longer be confirmed, so it must
+        // not inflate the badge.
         return Booking::whereIn('speaker_id', $speakerIds)
-            ->where('status', 'requested')->count();
+            ->where('status', 'requested')
+            ->whereDate('date', '>=', today())
+            ->where(function ($q) {
+                $q->whereNull('hold_expires_at')
+                    ->orWhere('hold_expires_at', '>', now());
+            })
+            ->count();
     }
 
     /**
@@ -180,6 +195,7 @@ class DashboardContext
 
         return ChatMessage::query()
             ->join('chat_threads', 'chat_threads.id', '=', 'chat_messages.thread_id')
+            ->join('speakers', 'speakers.id', '=', 'chat_threads.speaker_id')
             ->where(function ($query) use ($speakerIds) {
                 // Organiser side: speaker-side messages not yet read
                 // by the organiser.
@@ -188,12 +204,18 @@ class DashboardContext
                         ->whereColumn('chat_messages.user_id', '!=', 'chat_threads.organiser_id')
                         ->whereNull('chat_messages.organiser_read_at');
                 });
-                // Speaker side: organiser messages not yet read by
-                // the speaker/assistant.
+                // Speaker side: messages from OUTSIDE the speaker
+                // side (organiser AND admin) not yet read by the
+                // speaker/assistant. Owner/assistant messages are
+                // the shared side's own, so they never count.
                 if ($speakerIds) {
                     $query->orWhere(function ($q) use ($speakerIds) {
                         $q->whereIn('chat_threads.speaker_id', $speakerIds)
-                            ->whereColumn('chat_messages.user_id', '=', 'chat_threads.organiser_id')
+                            ->whereColumn('chat_messages.user_id', '!=', 'speakers.user_id')
+                            ->where(function ($q2) {
+                                $q2->whereNull('speakers.assistant_user_id')
+                                    ->orWhereColumn('chat_messages.user_id', '!=', 'speakers.assistant_user_id');
+                            })
                             ->whereNull('chat_messages.speaker_read_at');
                     });
                 }
@@ -305,32 +327,59 @@ class DashboardContext
         }
 
         $dashboard = route('speaker.dashboard');
-        // The #calendar / #requests sections only exist on the
-        // verified-profile dashboard. In the get-started state (no
-        // profile yet, or unverified) those anchors are dead, so
-        // point at the dashboard itself, which explains the state.
         $selected = $this->speaker();
-        $anchorsLive = $selected && $selected->verified;
+        $managed = $this->managedSpeakers();
+        $hasProfile = $managed->isNotEmpty();
 
-        return [
-            ['label' => 'প্রধান মেনু', 'items' => [
-                $this->item('ড্যাশবোর্ড', $dashboard, 'dashboard', $route === 'speaker.dashboard', 0, null, 'dashboard'),
-                $this->item('আমার প্রোফাইল', route('speaker.profile.edit'), 'profile', $route === 'speaker.profile.edit'),
-                $this->item('ক্যালেন্ডার', $anchorsLive ? $dashboard.'#calendar' : $dashboard, 'calendar', false, 0, null, 'calendar'),
-                $this->item('বুকিং অনুরোধ', $anchorsLive ? $dashboard.'#requests' : $dashboard, 'inbox', $route === 'bookings.show', $this->pendingRequests(), 'requests', 'requests'),
-                $this->item('তারিখ আমদানি', route('speaker.import'), 'upload', $route === 'speaker.import'),
-                $this->item('চ্যাট', route('chat.index'), 'chat', str_starts_with($route, 'chat.'), $chat, 'chat'),
-                $this->item('বিজ্ঞপ্তি', route('notifications.index'), 'bell', $route === 'notifications.index', $notifications, 'notifications'),
-            ]],
-            ['label' => 'আর্থিক', 'items' => [
+        // The #calendar / #requests sections only exist on the
+        // verified-profile dashboard. When the selected profile is
+        // unverified but another managed profile IS verified, point
+        // the anchors at that profile's dashboard (speaker_id
+        // selects it); with no verified profile at all they would
+        // be dead, so point at the dashboard itself, which
+        // explains the get-started state.
+        $anchorBase = $dashboard;
+        if ($selected && $selected->verified) {
+            $anchorBase = $dashboard;
+        } elseif ($verified = $managed->firstWhere('verified', true)) {
+            $anchorBase = route('speaker.dashboard', ['speaker_id' => $verified->id]);
+        }
+        $anchorsLive = $selected && $selected->verified
+            || $managed->contains(fn ($profile) => $profile->verified);
+
+        // With no managed profile at all, profile / import /
+        // premium / report pages only bounce back to the
+        // get-started dashboard — dead loops, so omit them (and
+        // the now-empty financial section).
+        $mainItems = [
+            $this->item('ড্যাশবোর্ড', $dashboard, 'dashboard', $route === 'speaker.dashboard', 0, null, 'dashboard'),
+        ];
+        if ($hasProfile) {
+            $mainItems[] = $this->item('আমার প্রোফাইল', route('speaker.profile.edit'), 'profile', $route === 'speaker.profile.edit');
+        }
+        $mainItems[] = $this->item('ক্যালেন্ডার', $anchorsLive ? $anchorBase.'#calendar' : $dashboard, 'calendar', false, 0, null, 'calendar');
+        $mainItems[] = $this->item('বুকিং অনুরোধ', $anchorsLive ? $anchorBase.'#requests' : $dashboard, 'inbox', $route === 'bookings.show', $this->pendingRequests(), 'requests', 'requests');
+        if ($hasProfile) {
+            $mainItems[] = $this->item('তারিখ আমদানি', route('speaker.import'), 'upload', $route === 'speaker.import');
+        }
+        $mainItems[] = $this->item('চ্যাট', route('chat.index'), 'chat', str_starts_with($route, 'chat.'), $chat, 'chat');
+        $mainItems[] = $this->item('বিজ্ঞপ্তি', route('notifications.index'), 'bell', $route === 'notifications.index', $notifications, 'notifications');
+
+        $sections = [
+            ['label' => 'প্রধান মেনু', 'items' => $mainItems],
+        ];
+        if ($hasProfile) {
+            $sections[] = ['label' => 'আর্থিক', 'items' => [
                 $this->item('প্রিমিয়াম ও পেমেন্ট', route('speaker.premium.index'), 'premium', $route === 'speaker.premium.index'),
                 $this->item('মাসের রিপোর্ট', route('speaker.premium.report'), 'report', $route === 'speaker.premium.report'),
-            ]],
-            ['label' => 'অ্যাকাউন্ট', 'items' => [
-                $this->item('সাহায্য ও সাপোর্ট', route('contact'), 'support', $route === 'contact'),
-                $this->item('ওয়েবসাইট দেখুন', route('home'), 'globe', false),
-            ]],
-        ];
+            ]];
+        }
+        $sections[] = ['label' => 'অ্যাকাউন্ট', 'items' => [
+            $this->item('সাহায্য ও সাপোর্ট', route('contact'), 'support', $route === 'contact'),
+            $this->item('ওয়েবসাইট দেখুন', route('home'), 'globe', false),
+        ]];
+
+        return $sections;
     }
 
     private function item(
