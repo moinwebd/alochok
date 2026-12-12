@@ -303,6 +303,59 @@
         @apply inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-stone-700 ring-1 ring-stone-300/60;
     }
 
+    /* Info button beside the verified badge. The icon stays small;
+       negative vertical margins keep the badge row height unchanged
+       while the hit area still reaches the 44px touch target. */
+    .verified-info-btn {
+        @apply -my-2 inline-flex h-11 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-emerald-700 transition hover:bg-emerald-100 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700;
+    }
+
+    /* Shared verified-badge explanation popover (one instance in the
+       app layout). Fixed positioning so card containers never clip
+       it; bottom sheet on mobile, centred card from sm up. */
+    .verified-popover {
+        @apply fixed inset-0 z-50;
+    }
+
+    .verified-popover-backdrop {
+        @apply absolute inset-0 bg-emerald-950/50 opacity-0 transition-opacity duration-200;
+    }
+
+    .verified-popover-card {
+        @apply absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-3xl bg-white p-6 pb-8 shadow-[0_-12px_40px_rgba(10,39,33,0.25)] ring-1 ring-line transition duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(26rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:rounded-3xl sm:pb-6 sm:shadow-[0_24px_64px_rgba(10,39,33,0.28)];
+        transform: translateY(12px);
+        opacity: 0;
+    }
+
+    @media (min-width: 640px) {
+        .verified-popover-card {
+            transform: translate(-50%, calc(-50% + 12px));
+        }
+    }
+
+    .verified-popover.is-open .verified-popover-backdrop {
+        opacity: 1;
+    }
+
+    .verified-popover.is-open .verified-popover-card {
+        transform: translateY(0);
+        opacity: 1;
+    }
+
+    @media (min-width: 640px) {
+        .verified-popover.is-open .verified-popover-card {
+            transform: translate(-50%, -50%);
+        }
+    }
+
+    .verified-popover-icon {
+        @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-800 ring-1 ring-emerald-800/15;
+    }
+
+    .verified-popover-close {
+        @apply -mr-2 -mt-1 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-stone-500 transition hover:bg-stone-100 hover:text-emerald-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700;
+    }
+
     .chip {
         @apply inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-[15px] font-semibold text-emerald-950 shadow-[0_1px_2px_rgba(18,61,53,0.05)] ring-1 ring-line transition duration-200 hover:-translate-y-px hover:bg-emerald-50 hover:text-emerald-800 hover:ring-emerald-700/50;
     }

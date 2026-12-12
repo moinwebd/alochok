@@ -228,4 +228,52 @@ document.addEventListener('DOMContentLoaded', () => {
             revealEls.forEach((el) => io.observe(el));
         }
     }
+
+    // Verified-badge explanation popover. One shared instance in the
+    // layout, opened by the info button beside any verified badge.
+    // Closes on backdrop click, close button or Escape; focus moves
+    // into the dialog on open and returns to the button on close.
+    const verifiedPopover = document.getElementById('verified-info-popover');
+    if (verifiedPopover) {
+        let verifiedTrigger = null;
+
+        const openVerifiedInfo = (trigger) => {
+            verifiedTrigger = trigger;
+            verifiedPopover.hidden = false;
+            document.body.style.overflow = 'hidden';
+            requestAnimationFrame(() => {
+                verifiedPopover.classList.add('is-open');
+                verifiedPopover.querySelector('.verified-popover-close')?.focus();
+            });
+        };
+
+        const closeVerifiedInfo = () => {
+            if (verifiedPopover.hidden) return;
+            verifiedPopover.classList.remove('is-open');
+            document.body.style.overflow = '';
+            window.setTimeout(() => {
+                verifiedPopover.hidden = true;
+            }, 200);
+            verifiedTrigger?.focus();
+            verifiedTrigger = null;
+        };
+
+        document.addEventListener('click', (event) => {
+            const trigger = event.target.closest('[data-verified-info]');
+            if (trigger) {
+                event.preventDefault();
+                openVerifiedInfo(trigger);
+                return;
+            }
+            if (event.target.closest('[data-verified-close]')) {
+                closeVerifiedInfo();
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                closeVerifiedInfo();
+            }
+        });
+    }
 });

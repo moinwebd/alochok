@@ -9,7 +9,7 @@
         <p class="mt-1 max-w-2xl text-stone-600">আপনার বক্তা অ্যাকাউন্টের কার্যক্রম এখানে পরিচালনা করুন — ক্যালেন্ডার, বুকিং অনুরোধ, প্রোফাইল ও প্রশ্নোত্তর।</p>
         <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
             @if($speaker->verified)
-                <span class="badge-verified">যাচাইকৃত প্রোফাইল</span>
+                <x-verified-badge :speaker="$speaker" label="যাচাইকৃত প্রোফাইল" />
             @else
                 <span class="badge-pending">যাচাই হয়নি</span>
                 <a href="{{ route('applications.create') }}" class="font-semibold text-emerald-800 underline">আবেদন করুন</a>

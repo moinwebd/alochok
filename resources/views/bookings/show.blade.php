@@ -5,7 +5,7 @@
 <h1 class="text-3xl font-bold text-emerald-950">বুকিং — {{ $booking->date->format('d M Y') }}</h1>
 <div class="mt-4 max-w-2xl rounded-lg border border-line bg-white p-6">
     <dl class="space-y-2 text-sm">
-        <div class="flex justify-between"><dt class="text-stone-500">বক্তা</dt><dd class="font-semibold">@if($booking->speaker->status === 'published' && $booking->speaker->verified)<a href="{{ route('speakers.show', $booking->speaker->slug) }}" class="hover:underline">{{ $booking->speaker->name }}</a>@else{{ $booking->speaker->name }}@endif</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-stone-500">বক্তা</dt><dd class="flex flex-wrap items-center justify-end gap-2 font-semibold">@if($booking->speaker->status === 'published' && $booking->speaker->verified)<a href="{{ route('speakers.show', $booking->speaker->slug) }}" class="hover:underline">{{ $booking->speaker->name }}</a>@else{{ $booking->speaker->name }}@endif @if($booking->speaker->verified)<x-verified-badge :speaker="$booking->speaker" />@endif</dd></div>
         <div class="flex justify-between"><dt class="text-stone-500">আয়োজক</dt><dd>{{ $booking->organiser->name }}</dd></div>
         <div class="flex justify-between"><dt class="text-stone-500">অবস্থা</dt><dd>{{ __('ui.status.'.$booking->status) }}</dd></div>
         <div class="flex justify-between"><dt class="text-stone-500">অনুষ্ঠানের ধরন</dt><dd>{{ $booking->event_type ?? '—' }}</dd></div>
