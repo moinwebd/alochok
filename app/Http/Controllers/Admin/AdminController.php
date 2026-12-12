@@ -44,8 +44,14 @@ class AdminController extends Controller
                 ->orderBy('reverify_due_at')->take(10)->get(),
             'reverifyDueTotal' => (clone $reverifyQuery)->count(),
             'prospectsTotal' => \App\Models\Prospect::count(),
-            'recentApplications' => VerificationApplication::pending()->with('speaker')->latest()->take(8)->get(),
-            'recentBookings' => Booking::with('speaker', 'organiser')->latest()->take(8)->get(),
+            // Recent activity panels: real latest records with
+            // their true status — no dummy rows.
+            'recentApplications' => VerificationApplication::with('speaker')->latest()->take(5)->get(),
+            'recentBookings' => Booking::with('speaker', 'organiser')->latest()->take(5)->get(),
+            'recentThreads' => \App\Models\ChatThread::with(['speaker', 'organiser'])
+                ->whereNotNull('last_message_at')
+                ->orderByDesc('last_message_at')->take(5)->get(),
+            'recentContactMessages' => \App\Models\ContactMessage::latest()->take(5)->get(),
         ]);
     }
 }

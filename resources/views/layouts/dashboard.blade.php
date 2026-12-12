@@ -21,7 +21,7 @@
     $unreadNotifications = $dashboard->unreadNotifications();
 @endphp
 
-<div class="dashboard-shell" data-dashboard-shell>
+<div class="dashboard-shell" data-dashboard-shell data-area="{{ $dashboard->area() }}">
     <button type="button" class="dashboard-overlay" data-dashboard-overlay aria-label="মেনু বন্ধ করুন" tabindex="-1"></button>
 
     {{-- Primary dashboard navigation. Public website navigation

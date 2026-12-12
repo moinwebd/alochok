@@ -292,20 +292,24 @@ class DashboardContext
                     $this->item('চ্যাট', route('chat.index'), 'chat', str_starts_with($route, 'chat.'), $chat, 'chat'),
                     $this->item('বিজ্ঞপ্তি', route('notifications.index'), 'bell', $route === 'notifications.index', $notifications, 'notifications'),
                 ]],
-                ['label' => 'মডারেশন', 'items' => [
+                ['label' => 'ব্যবস্থাপনা', 'items' => [
                     $this->item('রিভিউ', route('admin.reviews.index'), 'star', str_starts_with($route, 'admin.reviews.'), Review::where('status', 'pending')->count(), 'admin-reviews'),
                     $this->item('রিপোর্ট', route('admin.reports.index'), 'flag', str_starts_with($route, 'admin.reports.'), Report::where('status', 'pending')->count(), 'admin-reports'),
-                    // Badge = answered questions awaiting the
-                    // publish decision (the actionable Q&A queue).
-                    $this->item('ব্লগ', route('admin.blog.index'), 'blog', str_starts_with($route, 'admin.blog.') || str_starts_with($route, 'admin.questions.'), Question::where('status', 'answered')->count(), 'admin-blog-qa'),
                     $this->item('যোগাযোগ বার্তা', route('admin.contact.index'), 'mail', str_starts_with($route, 'admin.contact.'), ContactMessage::whereNull('read_at')->count(), 'admin-contact'),
+                    // Q&A moderation lives on the admin blog page;
+                    // link straight to its section. Badge = answered
+                    // questions awaiting the publish decision.
+                    $this->item('প্রশ্নোত্তর', route('admin.blog.index').'#proshnottor', 'help', str_starts_with($route, 'admin.questions.'), Question::where('status', 'answered')->count(), 'admin-qa'),
+                ]],
+                ['label' => 'কনটেন্ট', 'items' => [
+                    $this->item('ব্লগ', route('admin.blog.index'), 'blog', str_starts_with($route, 'admin.blog.')),
                 ]],
                 ['label' => 'আর্থিক', 'items' => [
                     $this->item('প্রিমিয়াম', route('admin.premium.requests'), 'premium', $route === 'admin.premium.requests' || $route === 'admin.premium.approve' || $route === 'admin.premium.reject', PremiumRequest::pending()->count(), 'admin-premium'),
                     $this->item('প্রিমিয়াম প্ল্যান', route('admin.premium.plans'), 'crown', str_starts_with($route, 'admin.premium.plans')),
                     $this->item('পেমেন্ট', route('admin.payments.index'), 'wallet', str_starts_with($route, 'admin.payments.'), BookingPayment::pending()->count(), 'admin-payments'),
                 ]],
-                ['label' => 'অ্যাকাউন্ট', 'items' => [
+                ['label' => 'সিস্টেম', 'items' => [
                     $this->item('কার্যক্রম লগ', route('admin.activity.index'), 'activity', str_starts_with($route, 'admin.activity.')),
                     $this->item('ওয়েবসাইট দেখুন', route('home'), 'globe', false),
                 ]],

@@ -9,6 +9,7 @@
     <a href="{{ route('admin.blog.create') }}" class="btn-primary btn-sm">নতুন লেখা</a>
 </div>
 
+<div id="proshnottor" class="scroll-mt-24"></div>
 @if($pendingQuestions->isNotEmpty())
 <section class="mt-6 rounded-lg border border-line bg-white p-5">
     <h2 class="font-semibold text-emerald-900">প্রশ্নোত্তর — মডারেশন</h2>
