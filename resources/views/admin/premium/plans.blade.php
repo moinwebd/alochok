@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', 'প্রিমিয়াম প্ল্যান — অ্যাডমিন')
+@section('page_title', 'প্রিমিয়াম প্ল্যান')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">প্রিমিয়াম প্ল্যান</h1>
 <p class="mt-2 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-sm text-amber-900">

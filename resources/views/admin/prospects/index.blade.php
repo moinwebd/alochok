@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', 'প্রার্থী — অ্যাডমিন')
+@section('page_title', 'প্রার্থী তালিকা')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">প্রার্থী পাইপলাইন</h1>
 <p class="mt-1 text-stone-600">২০ জন অনুমোদিত প্রার্থী — কেউ যাচাইকৃত নন, কেউ পাবলিক নন। এই পাতা শুধু অ্যাডমিন দেখেন।</p>

@@ -1,6 +1,8 @@
-@extends('layouts.app')
+@extends('layouts.dashboard')
 
 @section('title', 'বক্তা ড্যাশবোর্ড | আলোচক')
+@section('page_title', 'ড্যাশবোর্ড')
+@section('dashboard_area', 'speaker')
 @section('content')
 <div class="flex flex-wrap items-start justify-between gap-4">
     <div class="min-w-0">

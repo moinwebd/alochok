@@ -1,6 +1,8 @@
-@extends('layouts.app')
+@extends('layouts.dashboard')
 
 @section('title', 'চ্যাট — '.$thread->speaker->name.' | আলোচক')
+@section('page_title', 'চ্যাট')
+@section('dashboard_area', auth()->id() === $thread->organiser_id && ! auth()->user()->managesSpeaker($thread->speaker) ? 'organiser' : 'speaker')
 @section('content')
 <h1 class="text-2xl font-bold text-emerald-950">{{ $thread->speaker->name }} <span class="text-base font-normal text-stone-500">· {{ $thread->subject ?? '' }}</span></h1>
 <p class="mt-1 text-sm text-stone-500">বার্তাগুলো শুধু দুই পক্ষ ও অ্যাডমিন দেখতে পারেন। গালি বা হয়রানি করলে অ্যাকাউন্ট বন্ধ হবে।</p>

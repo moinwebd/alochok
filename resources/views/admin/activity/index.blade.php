@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', 'কার্যক্রম লগ — অ্যাডমিন')
+@section('page_title', 'কার্যক্রম লগ')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">কার্যক্রম লগ</h1>
 @php

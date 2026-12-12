@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', 'বক্তা — অ্যাডমিন')
+@section('page_title', 'বক্তা')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">বক্তা</h1>
 <div class="mt-5 overflow-x-auto rounded-lg border border-line bg-white">

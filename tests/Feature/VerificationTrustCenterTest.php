@@ -180,7 +180,9 @@ class VerificationTrustCenterTest extends AlochokTestCase
         $this->actingAs($owner)
             ->get(route('speaker.dashboard'))
             ->assertOk()
-            ->assertSee('যাচাই হয়নি')
+            // Get-started state: application still outstanding, and
+            // no verified badge / info icon anywhere in the shell.
+            ->assertSee('আবেদন বাকি')
             ->assertDontSee('data-verified-info', false);
     }
 }

@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', 'ব্লগ — অ্যাডমিন')
+@section('page_title', 'ব্লগ')
+@section('dashboard_area', 'admin')
 @section('content')
 <div class="flex flex-wrap items-center justify-between gap-2">
     <h1 class="text-3xl font-bold text-emerald-950">ব্লগ</h1>

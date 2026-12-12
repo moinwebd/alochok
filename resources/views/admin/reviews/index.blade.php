@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', 'রিভিউ — অ্যাডমিন')
+@section('page_title', 'রিভিউ')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">রিভিউ মডারেশন</h1>
 <form method="GET" action="{{ route('admin.reviews.index') }}" class="mt-4 flex flex-wrap gap-2">

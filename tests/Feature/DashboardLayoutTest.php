@@ -4,15 +4,21 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\ChatThread;
+use App\Models\ContactMessage;
+use App\Models\PremiumRequest;
 use App\Models\Speaker;
 use App\Models\User;
+use App\Models\VerificationApplication;
 use Illuminate\Support\Str;
 
 /**
- * Moin's 12 Dec 2026 correction: the dashboard sidebar is removed and
- * the authenticated area returns to the previous top-header layout.
- * The overview improvements built inside it (summary cards, profile
- * completion, recent activity, get-started status) stay.
+ * Moin, 12 Dec 2026 (21:07): the professional dashboard sidebar is
+ * back — ONE consistent sidebar system for every dashboard
+ * ("sob dashboard eki niyome"): speaker, organiser and admin all
+ * use the same shell with role-based menus. Public pages keep the
+ * restored public header/footer untouched. Overview improvements
+ * (summary cards, profile completion, recent activity, get-started
+ * status, quick actions) live inside the shell.
  */
 class DashboardLayoutTest extends AlochokTestCase
 {
@@ -27,20 +33,31 @@ class DashboardLayoutTest extends AlochokTestCase
         ]);
     }
 
-    public function test_speaker_dashboard_uses_previous_top_header_layout_without_sidebar(): void
+    public function test_speaker_dashboard_uses_sidebar_shell_with_speaker_menu(): void
     {
         $speaker = $this->publishedSpeaker();
 
         $this->actingAs($speaker->user)->get(route('speaker.dashboard'))
             ->assertOk()
-            // Previous public top header, no sidebar shell anywhere.
-            ->assertSee('data-site-header', false)
-            ->assertDontSee('data-dashboard-shell', false)
-            ->assertDontSee('data-dashboard-sidebar', false)
-            ->assertDontSee('dashboard-sidebar', false)
+            // Sidebar shell, no public top header on dashboard pages.
+            ->assertSee('data-dashboard-shell', false)
+            ->assertSee('data-dashboard-sidebar', false)
+            ->assertDontSee('data-site-header', false)
+            // Speaker menu: only real routes, honest labels, no settings.
+            ->assertSee('আমার প্রোফাইল')
+            ->assertSee('ক্যালেন্ডার')
+            ->assertSee('বুকিং অনুরোধ')
+            ->assertSee('তারিখ আমদানি')
+            ->assertSee('প্রিমিয়াম ও পেমেন্ট')
+            ->assertSee('মাসের রিপোর্ট')
+            ->assertSee('সাহায্য ও সাপোর্ট')
+            ->assertSee('ওয়েবসাইট দেখুন')
+            ->assertDontSee('সেটিংস')
+            ->assertDontSee('আয় ও পেমেন্ট')
+            ->assertDontSee('পেমেন্ট ইতিহাস')
             ->assertSee('স্বাগতম, পরীক্ষা বক্তা')
             ->assertSee('আপনার বক্তা অ্যাকাউন্টের কার্যক্রম এখানে পরিচালনা করুন')
-            // Header keeps chat / notifications / dashboard / logout.
+            // Sidebar/topbar keep chat / notifications / logout.
             ->assertSee('চ্যাট')
             ->assertSee('বিজ্ঞপ্তি')
             ->assertSee('লগআউট')
@@ -53,7 +70,9 @@ class DashboardLayoutTest extends AlochokTestCase
     {
         $speaker = $this->publishedSpeaker();
 
-        $html = $this->actingAs($speaker->user)->get(route('speaker.dashboard'))
+        // Public pages keep the restored public header even when
+        // logged in; dashboard pages use the sidebar shell instead.
+        $html = $this->actingAs($speaker->user)->get(route('home'))
             ->assertOk()->getContent();
 
         // Previous header restored (Moin, 12 Dec 2026): max-w-6xl
@@ -149,7 +168,7 @@ class DashboardLayoutTest extends AlochokTestCase
             ->assertSee('প্রোফাইল হালনাগাদ করুন');
     }
 
-    public function test_header_shows_unread_notification_count(): void
+    public function test_shell_shows_unread_notification_count(): void
     {
         $speaker = $this->publishedSpeaker();
 
@@ -164,7 +183,8 @@ class DashboardLayoutTest extends AlochokTestCase
         $html = $this->actingAs($speaker->user)->get(route('speaker.dashboard'))
             ->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/বিজ্ঞপ্তি\s+\(4\)/', $html);
+        // Sidebar + topbar badges show the real unread count.
+        $this->assertMatchesRegularExpression('/data-badge="notifications"[^>]*>4</', $html);
     }
 
     public function test_recent_activity_shows_real_records_and_empty_state(): void
@@ -185,14 +205,14 @@ class DashboardLayoutTest extends AlochokTestCase
             ->assertSee('নতুন বুকিং অনুরোধ — কার্যক্রম আয়োজক');
     }
 
-    public function test_get_started_dashboard_uses_old_layout_and_application_status_not_fake_stats(): void
+    public function test_get_started_dashboard_uses_shell_and_application_status_not_fake_stats(): void
     {
         $user = $this->speakerUser();
 
         $this->actingAs($user)->get(route('speaker.dashboard'))
             ->assertOk()
-            ->assertSee('data-site-header', false)
-            ->assertDontSee('data-dashboard-shell', false)
+            ->assertSee('data-dashboard-shell', false)
+            ->assertDontSee('data-site-header', false)
             ->assertSee('স্বাগতম, '.$user->name)
             ->assertSee('data-profile-completion', false)
             ->assertSee('যাচাই অবস্থা')
@@ -203,15 +223,20 @@ class DashboardLayoutTest extends AlochokTestCase
             ->assertDontSee('মোট বুকিং');
     }
 
-    public function test_organiser_and_assistant_dashboards_render_in_old_layout(): void
+    public function test_organiser_and_assistant_dashboards_render_in_shell_with_role_menus(): void
     {
         $organiser = $this->organiser();
 
         $this->actingAs($organiser)->get(route('organiser.dashboard'))
             ->assertOk()
-            ->assertSee('data-site-header', false)
-            ->assertDontSee('data-dashboard-shell', false)
-            ->assertSee('আমার বুকিং');
+            ->assertSee('data-dashboard-shell', false)
+            ->assertDontSee('data-site-header', false)
+            ->assertSee('আমার বুকিং')
+            // Organiser menu never shows speaker-only items.
+            ->assertDontSee('আমার প্রোফাইল')
+            ->assertDontSee('প্রিমিয়াম ও পেমেন্ট')
+            ->assertDontSee('তারিখ আমদানি')
+            ->assertDontSee('সেটিংস');
 
         $speaker = $this->publishedSpeaker();
         $assistant = User::factory()->create(['role' => 'assistant', 'name' => 'সহকারী ব্যক্তি']);
@@ -219,12 +244,15 @@ class DashboardLayoutTest extends AlochokTestCase
 
         $this->actingAs($assistant)->get(route('speaker.dashboard'))
             ->assertOk()
-            ->assertSee('data-site-header', false)
-            ->assertDontSee('data-dashboard-shell', false)
-            ->assertSee('স্বাগতম, পরীক্ষা বক্তা');
+            ->assertSee('data-dashboard-shell', false)
+            ->assertDontSee('data-site-header', false)
+            ->assertSee('স্বাগতম, পরীক্ষা বক্তা')
+            // Assistant sees the managed speaker's menu.
+            ->assertSee('আমার প্রোফাইল')
+            ->assertSee('সহকারী অ্যাকাউন্ট');
     }
 
-    public function test_all_dashboard_area_pages_use_old_layout(): void
+    public function test_all_dashboard_area_pages_use_shell(): void
     {
         $speaker = $this->publishedSpeaker();
         $organiser = $this->organiser();
@@ -248,8 +276,8 @@ class DashboardLayoutTest extends AlochokTestCase
         ] as $url) {
             $this->actingAs($speaker->user)->get($url)
                 ->assertOk()
-                ->assertSee('data-site-header', false)
-                ->assertDontSee('data-dashboard-shell', false);
+                ->assertSee('data-dashboard-shell', false)
+                ->assertDontSee('data-site-header', false);
         }
 
         foreach ([
@@ -261,17 +289,82 @@ class DashboardLayoutTest extends AlochokTestCase
         ] as $url) {
             $this->actingAs($organiser)->get($url)
                 ->assertOk()
-                ->assertSee('data-site-header', false)
-                ->assertDontSee('data-dashboard-shell', false);
+                ->assertSee('data-dashboard-shell', false)
+                ->assertDontSee('data-site-header', false);
         }
     }
 
     public function test_public_pages_keep_public_header(): void
     {
-        $this->get(route('home'))
+        foreach ([route('home'), route('speakers.index'), route('blog.index')] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertDontSee('data-dashboard-shell', false)
+                ->assertSee('data-site-header', false);
+        }
+    }
+
+    public function test_admin_dashboard_uses_same_shell_with_admin_menu_and_badges(): void
+    {
+        $admin = $this->admin();
+        $speaker = $this->publishedSpeaker();
+        VerificationApplication::create([
+            'speaker_id' => $speaker->id, 'user_id' => $speaker->user_id,
+            'status' => 'pending', 'step_identity' => true,
+        ]);
+        PremiumRequest::create([
+            'speaker_id' => $speaker->id,
+            'premium_plan_id' => $this->premiumPlan()->id,
+            'user_id' => $speaker->user_id,
+            'status' => 'pending',
+            'payment_method' => 'bkash',
+            'trx_id' => 'SHELL-ADMIN-1',
+        ]);
+        ContactMessage::create([
+            'name' => 'পরীক্ষা', 'email' => 'test@example.com', 'message' => 'হ্যালো',
+        ]);
+
+        $html = $this->actingAs($admin)->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertDontSee('data-dashboard-shell', false)
-            ->assertSee('data-site-header', false);
+            ->assertSee('data-dashboard-shell', false)
+            ->assertSee('data-dashboard-sidebar', false)
+            ->assertDontSee('data-site-header', false)
+            // Same shell, admin menu mapped to existing admin routes.
+            ->assertSee('যাচাই কেন্দ্র')
+            ->assertSee('প্রার্থী তালিকা')
+            ->assertSee('যোগাযোগ বার্তা')
+            ->assertSee('কার্যক্রম লগ')
+            ->assertSee('প্রিমিয়াম প্ল্যান')
+            ->assertDontSee('সেটিংস')
+            ->getContent();
+
+        // Real pending/unread counts as badges.
+        foreach (['admin-verification', 'admin-premium', 'admin-contact'] as $key) {
+            $this->assertMatchesRegularExpression(
+                '/data-badge="'.$key.'"[^>]*>1</', $html, "badge {$key} should show 1"
+            );
+        }
+
+        // Every admin page renders inside the same shell.
+        foreach ([
+            route('admin.verification.index'),
+            route('admin.speakers.index'),
+            route('admin.prospects.index'),
+            route('admin.bookings.index'),
+            route('admin.reviews.index'),
+            route('admin.reports.index'),
+            route('admin.blog.index'),
+            route('admin.premium.requests'),
+            route('admin.premium.plans'),
+            route('admin.payments.index'),
+            route('admin.contact.index'),
+            route('admin.activity.index'),
+        ] as $url) {
+            $this->actingAs($admin)->get($url)
+                ->assertOk()
+                ->assertSee('data-dashboard-shell', false)
+                ->assertDontSee('data-site-header', false);
+        }
     }
 
     public function test_existing_dashboard_actions_still_work(): void

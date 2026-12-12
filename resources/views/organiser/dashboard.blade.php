@@ -1,6 +1,8 @@
-@extends('layouts.app')
+@extends('layouts.dashboard')
 
 @section('title', 'আয়োজক ড্যাশবোর্ড | আলোচক')
+@section('page_title', 'ড্যাশবোর্ড')
+@section('dashboard_area', 'organiser')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">আমার বুকিং</h1>
 <p class="mt-1 text-stone-600"><a href="{{ route('speakers.index') }}" class="text-emerald-800 underline">বক্তা খুঁজুন</a> · <a href="{{ route('chat.index') }}" class="text-emerald-800 underline">চ্যাট দেখুন</a></p>

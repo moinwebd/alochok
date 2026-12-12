@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', ($post->exists ? 'লেখা সম্পাদনা' : 'নতুন লেখা').' — অ্যাডমিন')
+@section('page_title', 'ব্লগ')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">{{ $post->exists ? 'লেখা সম্পাদনা' : 'নতুন লেখা' }}</h1>
 <form method="POST" action="{{ $post->exists ? route('admin.blog.update', $post) : route('admin.blog.store') }}" enctype="multipart/form-data" class="mt-5 max-w-3xl space-y-4 rounded-lg border border-line bg-white p-6">

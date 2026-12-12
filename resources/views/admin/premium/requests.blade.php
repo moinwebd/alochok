@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', 'প্রিমিয়াম অনুরোধ — অ্যাডমিন')
+@section('page_title', 'প্রিমিয়াম')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">প্রিমিয়াম অনুরোধ</h1>
 <p class="mt-1 text-sm text-stone-600">অনুমোদনের আগে বিকাশ/নগদ TrxID হাতে যাচাই করুন — অনুরোধ মানেই প্রিমিয়াম নয়। <a href="{{ route('admin.premium.plans') }}" class="font-semibold text-emerald-800 underline">প্রিমিয়াম প্ল্যান ও খসড়া মূল্য দেখুন</a></p>

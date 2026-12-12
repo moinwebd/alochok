@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', 'বুকিং — অ্যাডমিন')
+@section('page_title', 'বুকিং')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">বুকিং</h1>
 <form method="GET" action="{{ route('admin.bookings.index') }}" class="mt-4 flex flex-wrap gap-2">

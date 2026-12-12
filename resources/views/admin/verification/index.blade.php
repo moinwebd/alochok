@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', 'যাচাইকেন্দ্র — আলোচক')
+@section('page_title', 'যাচাই কেন্দ্র')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">যাচাইকেন্দ্র</h1>
 <p class="mt-1 text-stone-600">৪ ধাপ সম্পন্ন না হলে কাউকে অনুমোদন করা যায় না।</p>

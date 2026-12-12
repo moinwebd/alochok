@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', 'পেমেন্ট রেকর্ড — অ্যাডমিন')
+@section('page_title', 'পেমেন্ট')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">অগ্রিম পেমেন্টের রেকর্ড</h1>
 <p class="mt-1 text-sm text-stone-600">এগুলো শুধু ম্যানুয়াল রেকর্ড — কোনো লাইভ গেটওয়ে নেই, কোনো টাকা এই সাইট দিয়ে যায় না। অনুমোদনের আগে TrxID হাতে যাচাই করুন। কমিশন (খসড়া ৫–১০%) শুধু রেকর্ডের জন্য।</p>

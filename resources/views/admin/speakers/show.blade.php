@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', $speaker->name.' — অ্যাডমিন')
+@section('page_title', 'বক্তা')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">{{ $speaker->name }}</h1>
 <p class="mt-1 text-stone-600">{{ $speaker->designation ?? '' }} · {{ $speaker->institution ?? '' }} · {{ $speaker->district?->label() ?? '' }}</p>

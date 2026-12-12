@@ -1,6 +1,8 @@
-@extends('layouts.app')
+@extends('layouts.dashboard')
 
 @section('title', 'প্রোফাইল সম্পাদনা | আলোচক')
+@section('page_title', 'আমার প্রোফাইল')
+@section('dashboard_area', 'speaker')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">প্রোফাইল সম্পাদনা</h1>
 <p class="mt-1 text-sm text-stone-600">নাম পরিবর্তন করা যায় না — নাম বদলাতে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।</p>

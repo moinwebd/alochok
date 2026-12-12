@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', 'যাচাই — '.$application->speaker->name)
+@section('page_title', 'যাচাই কেন্দ্র')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">যাচাই — {{ $application->speaker->name }}</h1>
 <p class="mt-1 text-stone-600">অবস্থা: {{ __('ui.status.'.$application->status) }} · আবেদন: {{ $application->created_at->format('d M Y') }}</p>

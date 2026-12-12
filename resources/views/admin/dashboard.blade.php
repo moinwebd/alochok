@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', 'অ্যাডমিন ড্যাশবোর্ড — আলোচক')
+@section('page_title', 'ড্যাশবোর্ড')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">অ্যাডমিন ড্যাশবোর্ড</h1>
 <div class="mt-5 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">

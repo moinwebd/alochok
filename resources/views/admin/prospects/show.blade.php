@@ -1,6 +1,8 @@
-@extends('layouts.admin')
+@extends('layouts.dashboard')
 
 @section('title', $prospect->name.' — প্রার্থী — অ্যাডমিন')
+@section('page_title', 'প্রার্থী তালিকা')
+@section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">{{ $prospect->name }}</h1>
 <p class="mt-1 text-stone-600">{{ $prospect->base_location ?? '' }} · {{ $prospect->district?->label() ?? '' }}</p>
