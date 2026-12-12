@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\ScheduleSlot;
 use App\Models\Speaker;
 use App\Models\WaitlistEntry;
 use App\Services\CalendarService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class BookingController extends Controller
 {
@@ -16,6 +18,8 @@ class BookingController extends Controller
         abort_unless($speaker->status === 'published' && $speaker->verified, 404);
         $user = $request->user();
         abort_unless($user, 403);
+        // Nobody books (or reviews) their own profile.
+        abort_if($user->managesSpeaker($speaker), 403, 'নিজের প্রোফাইলে বুকিং করা যায় না।');
 
         $data = $request->validate([
             'date' => 'required|date',
@@ -50,30 +54,83 @@ class BookingController extends Controller
             || $user->managesSpeaker($booking->speaker)
             || $user->isAdmin()), 403);
 
-        $data = $request->validate(['reason' => 'nullable|string|max:1000']);
+        $data = $request->validate(['reason' => 'required|string|max:1000']);
         $calendar->cancelBooking($booking, $user, $data['reason'] ?? null);
 
         return back()->with('status', 'বুকিং বাতিল হয়েছে।');
     }
 
-    public function waitlist(Request $request, Speaker $speaker)
+    public function waitlist(Request $request, Speaker $speaker, CalendarService $calendar)
     {
         abort_unless($speaker->status === 'published' && $speaker->verified, 404);
         $user = $request->user();
         abort_unless($user, 403);
+        abort_if($user->managesSpeaker($speaker), 403, 'নিজের প্রোফাইলের অপেক্ষমাণ তালিকায় নাম রাখা যায় না।');
 
         $data = $request->validate(['date' => 'required|date']);
-        $date = Carbon::parse($data['date'])->toDateString();
+        $date = Carbon::parse($data['date'])->startOfDay();
 
-        $position = WaitlistEntry::where('speaker_id', $speaker->id)
-                ->where('date', $date)->where('status', 'waiting')->count() + 1;
+        if (! $calendar->dateIsBookable($date)) {
+            throw ValidationException::withMessages([
+                'date' => 'এই তারিখে অপেক্ষমাণ তালিকায় নাম রাখা যাবে না — শুধু আজ থেকে আগামী ২৪ মাসের মধ্যে।',
+            ]);
+        }
 
-        WaitlistEntry::firstOrCreate(
-            ['speaker_id' => $speaker->id, 'organiser_id' => $user->id, 'date' => $date, 'status' => 'waiting'],
-            ['position' => $position],
-        );
+        $existing = WaitlistEntry::where('speaker_id', $speaker->id)
+            ->where('organiser_id', $user->id)
+            ->whereDate('date', $date->toDateString())
+            ->whereIn('status', ['waiting', 'offered'])
+            ->first();
+        if ($existing) {
+            return back()->with('status', 'আপনার নাম ইতিমধ্যে এই তারিখের অপেক্ষমাণ তালিকায় আছে।');
+        }
+
+        // The waitlist is only for dates that are actually taken.
+        $slot = ScheduleSlot::where('speaker_id', $speaker->id)
+            ->whereDate('date', $date->toDateString())->first();
+        $taken = $slot && in_array($slot->status, ['pending', 'booked', 'blocked'], true)
+            && ! ($slot->status === 'pending' && $speaker->allow_multiple_per_day && $slot->booking_id);
+        if (! $taken) {
+            throw ValidationException::withMessages([
+                'date' => 'এই তারিখটি ফাঁকা আছে — অপেক্ষমাণ তালিকার বদলে সরাসরি বুকিং অনুরোধ পাঠান।',
+            ]);
+        }
+
+        $position = (int) WaitlistEntry::where('speaker_id', $speaker->id)
+                ->whereDate('date', $date->toDateString())
+                ->whereIn('status', ['waiting', 'offered'])->max('position') + 1;
+
+        WaitlistEntry::create([
+            'speaker_id' => $speaker->id,
+            'organiser_id' => $user->id,
+            'date' => $date->toDateString(),
+            'status' => 'waiting',
+            'position' => $position,
+        ]);
 
         return back()->with('status', 'অপেক্ষমাণ তালিকায় নাম রাখা হয়েছে। তারিখ ফাঁকা হলে জানানো হবে।');
+    }
+
+    /** Leave the waitlist; an offered date passes to the next organiser. */
+    public function leaveWaitlist(Request $request, WaitlistEntry $entry, CalendarService $calendar)
+    {
+        $user = $request->user();
+        abort_unless($user && $entry->organiser_id === $user->id, 403);
+        abort_unless(in_array($entry->status, ['waiting', 'offered'], true), 422);
+
+        $wasOffered = $entry->status === 'offered';
+        $entry->update(['status' => 'cancelled', 'offered_expires_at' => null]);
+
+        if ($wasOffered) {
+            ScheduleSlot::where('speaker_id', $entry->speaker_id)
+                ->whereDate('date', $entry->date->toDateString())
+                ->where('note', 'waitlist_offer:'.$entry->id)
+                ->whereNull('booking_id')
+                ->update(['status' => 'free', 'district' => null, 'note' => null]);
+            $calendar->offerToNextWaitlisted($entry->speaker, $entry->date);
+        }
+
+        return back()->with('status', 'অপেক্ষমাণ তালিকা থেকে নাম তোলা হয়েছে।');
     }
 
     /** Accept a waitlist offer: creates the booking request for that date. */
@@ -86,7 +143,7 @@ class BookingController extends Controller
         $booking = $calendar->requestBooking($entry->speaker, $user, [
             'date' => $entry->date->toDateString(),
             'district' => null,
-        ]);
+        ], waitlistOffer: $entry);
         $entry->update(['status' => 'converted', 'booking_id' => $booking->id]);
 
         return redirect()->route('organiser.dashboard')

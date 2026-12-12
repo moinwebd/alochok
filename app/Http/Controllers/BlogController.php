@@ -12,7 +12,7 @@ class BlogController extends Controller
     {
         $query = BlogPost::published()->with(['category', 'author'])->latest('published_at');
 
-        if ($request->filled('category')) {
+        if (is_string($request->input('category')) && $request->filled('category')) {
             $query->whereHas('category', fn ($q) => $q->where('slug', $request->input('category')));
         }
 

@@ -17,16 +17,19 @@ class ReminderCommandTest extends AlochokTestCase
         ]);
         $calendar->confirmBooking($booking, $this->admin());
 
-        // Make the confirmation reminder due, leave the others future.
+        // The confirmation reminder is sent at confirmation time
+        // (it is the confirmation notice, not a duplicate of it).
         $reminder = Reminder::where('booking_id', $booking->id)->where('type', 'confirmed')->first();
         $this->assertNotNull($reminder);
-        $this->assertNull($reminder->sent_at);
+        $this->assertNotNull($reminder->sent_at);
 
+        // Make the 7-day reminder due; the command sends it.
+        $week = Reminder::where('booking_id', $booking->id)->where('type', '7d')->first();
+        $week->update(['remind_at' => now()->subHour()]);
         $this->artisan('reminders:send')->assertOk();
-
-        $this->assertNotNull($reminder->fresh()->sent_at);
-        // The other 4 are still in the future and unsent.
-        $this->assertSame(4, Reminder::where('booking_id', $booking->id)->whereNull('sent_at')->count());
+        $this->assertNotNull($week->fresh()->sent_at);
+        // The remaining 3 are still in the future and unsent.
+        $this->assertSame(3, Reminder::where('booking_id', $booking->id)->whereNull('sent_at')->count());
     }
 
     public function test_reminders_for_non_confirmed_bookings_are_dropped(): void

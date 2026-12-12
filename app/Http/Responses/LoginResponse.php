@@ -25,7 +25,14 @@ class LoginResponse implements LoginResponseContract
             return redirect()->route('admin.dashboard');
         }
 
-        if ($user?->isSpeaker()) {
+        // Honour the page the user was heading to (e.g. /abedon or
+        // /chat from a footer link), as long as it is on this site.
+        $intended = $request->session()->pull('url.intended');
+        if (is_string($intended) && $this->isLocalUrl($intended, $request->getHost())) {
+            return redirect()->to($intended);
+        }
+
+        if ($user?->isSpeaker() || $user?->isAssistant()) {
             return redirect()->route('speaker.dashboard');
         }
 
@@ -34,6 +41,16 @@ class LoginResponse implements LoginResponseContract
         }
 
         return redirect()->route('home');
+    }
+
+    private function isLocalUrl(string $url, ?string $host = null): bool
+    {
+        $urlHost = parse_url($url, PHP_URL_HOST);
+        if ($urlHost === null || $urlHost === '') {
+            return str_starts_with($url, '/');
+        }
+
+        return strtolower($urlHost) === strtolower($host ?? request()->getHost());
     }
 
     private function isAdminUrl(string $url, ?string $host = null): bool

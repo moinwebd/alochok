@@ -19,9 +19,10 @@ class ChatController extends Controller
                 }
             })
             ->when(! $user->isAdmin(), function ($q) use ($user) {
-                $speakerIds = $user->speaker?->id
-                    ? [$user->speaker->id]
-                    : $user->assistedSpeakers()->pluck('id')->all();
+                // Own profile AND every assisted profile.
+                $speakerIds = $user->speaker()->pluck('id')
+                    ->concat($user->assistedSpeakers()->pluck('id'))
+                    ->unique()->all();
                 if ($speakerIds) {
                     $q->orWhereIn('speaker_id', $speakerIds);
                 }

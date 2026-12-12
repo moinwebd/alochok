@@ -3,25 +3,44 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Report;
+use App\Notifications\DecisionNotification;
+use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $reports = Report::with('reporter')->latest()->paginate(20);
-        return view('admin.reports.index', compact('reports'));
+        $status = is_string($request->input('status')) ? $request->input('status') : null;
+        $reports = Report::with(['reporter', 'reportable'])
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->orderByRaw("CASE WHEN status='pending' THEN 0 ELSE 1 END")
+            ->latest('id')->paginate(20)->withQueryString();
+        return view('admin.reports.index', compact('reports', 'status'));
     }
 
-    public function resolve(Report $report)
+    public function resolve(Request $request, Report $report)
     {
+        abort_unless($report->status === 'pending', 422, 'শুধু অপেক্ষমাণ রিপোর্ট নিষ্পত্তি করা যায়।');
         $report->update(['status' => 'resolved']);
+        ActivityLog::record($request->user(), 'report.resolved', $report);
+        \App\Support\SafeNotify::send($report->reporter, new DecisionNotification(
+            'report_resolved', 'আপনার রিপোর্ট নিষ্পত্তি হয়েছে',
+            'আপনার করা রিপোর্টটি যাচাই করে নিষ্পত্তি করা হয়েছে। ধন্যবাদ।',
+        ));
         return back()->with('status', 'রিপোর্ট নিষ্পত্তি হয়েছে।');
     }
 
-    public function dismiss(Report $report)
+    public function dismiss(Request $request, Report $report)
     {
+        abort_unless($report->status === 'pending', 422, 'শুধু অপেক্ষমাণ রিপোর্ট খারিজ করা যায়।');
         $report->update(['status' => 'dismissed']);
+        ActivityLog::record($request->user(), 'report.dismissed', $report);
+        \App\Support\SafeNotify::send($report->reporter, new DecisionNotification(
+            'report_dismissed', 'আপনার রিপোর্ট যাচাই করা হয়েছে',
+            'আপনার করা রিপোর্টটি যাচাই করা হয়েছে — ব্যবস্থা নেওয়ার মতো কিছু পাওয়া যায়নি।',
+        ));
         return back()->with('status', 'রিপোর্ট খারিজ হয়েছে।');
     }
 }

@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Prospect;
 use App\Models\Speaker;
+use App\Models\User;
+use App\Models\VerificationApplication;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +37,24 @@ class ProspectController extends Controller
     {
         $prospect->load(['district', 'contactLogs.admin', 'speaker']);
         return view('admin.prospects.show', compact('prospect'));
+    }
+
+    public function update(Request $request, Prospect $prospect)
+    {
+        $data = $request->validate([
+            'contact_route' => 'nullable|string|max:500',
+            'contact_route_status' => 'nullable|in:found,not_found,partial',
+            'contact_route_note' => 'nullable|string|max:1000',
+            'email' => 'nullable|email|max:255',
+            'facebook_url' => 'nullable|url|max:255',
+            'youtube_url' => 'nullable|url|max:255',
+            'website_url' => 'nullable|url|max:255',
+            'notes' => 'nullable|string|max:5000',
+        ]);
+        $prospect->update($data);
+        ActivityLog::record($request->user(), 'prospect.updated', $prospect);
+
+        return back()->with('status', 'প্রার্থীর তথ্য হালনাগাদ হয়েছে।');
     }
 
     public function updateStatus(Request $request, Prospect $prospect)
@@ -109,10 +129,30 @@ class ProspectController extends Controller
             return back()->withErrors(['convert' => 'একই স্লাগের বক্তা ইতিমধ্যে আছেন।']);
         }
 
+        // Optional owner account: linking it now creates the pending
+        // verification application, so the draft can actually reach
+        // the verification centre. Without an owner, link one later
+        // from the admin speaker page.
+        $data = $request->validate(['owner_email' => 'nullable|email|max:255']);
+        $owner = null;
+        if (! empty($data['owner_email'])) {
+            $owner = User::where('email', $data['owner_email'])->first();
+            if (! $owner) {
+                return back()->withErrors(['owner_email' => 'এই ইমেইলে কোনো অ্যাকাউন্ট পাওয়া যায়নি — বক্তাকে আগে বক্তা হিসেবে নিবন্ধন করতে বলুন।']);
+            }
+            if (! $owner->isSpeaker()) {
+                return back()->withErrors(['owner_email' => 'এই অ্যাকাউন্টটি বক্তা অ্যাকাউন্ট নয়।']);
+            }
+            if ($owner->speaker()->exists()) {
+                return back()->withErrors(['owner_email' => 'এই অ্যাকাউন্টের ইতিমধ্যে একটি বক্তা প্রোফাইল আছে।']);
+            }
+        }
+
         [$topicKeys, $unmapped] = $prospect->topicKeys();
 
-        $speaker = DB::transaction(function () use ($prospect, $topicKeys, $unmapped) {
+        $speaker = DB::transaction(function () use ($prospect, $topicKeys, $unmapped, $owner) {
             $speaker = Speaker::create([
+                'user_id' => $owner?->id,
                 'name' => $prospect->name,
                 'name_en' => $prospect->name_en,
                 'slug' => $prospect->slug,
@@ -135,6 +175,13 @@ class ProspectController extends Controller
                     ? 'রূপান্তরে যেসব বিষয় মেলেনি (বক্তার কাছে নিশ্চিত করতে হবে): '.implode(', ', $unmapped).'।'
                     : 'সব বিষয় মিলেছে।')),
             ]);
+            if ($owner) {
+                VerificationApplication::create([
+                    'speaker_id' => $speaker->id,
+                    'user_id' => $owner->id,
+                    'status' => 'pending',
+                ]);
+            }
             return $speaker;
         });
 
@@ -143,6 +190,6 @@ class ProspectController extends Controller
         ]);
 
         return redirect()->route('admin.speakers.show', $speaker)
-            ->with('status', 'খসড়া বক্তা প্রোফাইল তৈরি হয়েছে — এখনো যাচাই হয়নি, প্রকাশিত হয়নি।');
+            ->with('status', $owner ? 'খসড়া বক্তা প্রোফাইল ও যাচাই আবেদন তৈরি হয়েছে — যাচাই কেন্দ্র থেকে ৪ ধাপ শেষ করুন।' : 'খসড়া বক্তা প্রোফাইল তৈরি হয়েছে — মালিক অ্যাকাউন্ট যুক্ত করলে যাচাই আবেদন তৈরি হবে।');
     }
 }

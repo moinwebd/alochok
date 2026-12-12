@@ -65,6 +65,10 @@ Route::get('/jogajog', [PageController::class, 'contact'])->name('contact');
 Route::post('/jogajog', [PageController::class, 'contactStore'])->middleware('throttle:5,1')->name('contact.store');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 
+// Anyone may report a profile (the anti-fraud promise on the
+// verification page) — guests included, throttled.
+Route::post('/bokta/{speaker:slug}/report', [ReportController::class, 'store'])->middleware('throttle:5,1')->name('reports.store');
+
 // Blog — public guides + Q&A content.
 Route::get('/blog', [BlogController::class, 'index'])->name('blog.index');
 Route::get('/blog/{post:slug}', [BlogController::class, 'show'])->name('blog.show');
@@ -74,15 +78,15 @@ Route::middleware('auth:web')->group(function () {
     Route::get('/abedon', [ApplicationController::class, 'create'])->name('applications.create');
     Route::post('/abedon', [ApplicationController::class, 'store'])->middleware('throttle:5,1')->name('applications.store');
 
-    // Booking + waitlist + review + report.
+    // Booking + waitlist + review.
     Route::post('/bokta/{speaker:slug}/booking', [BookingController::class, 'store'])->middleware('throttle:10,1')->name('bookings.store');
     Route::get('/booking/{booking}', [BookingController::class, 'show'])->name('bookings.show');
     Route::post('/booking/{booking}/batil', [BookingController::class, 'cancel'])->name('bookings.cancel');
     Route::post('/booking/{booking}/payment', [SpeakerDashboardController::class, 'recordPayment'])->middleware('throttle:10,1')->name('bookings.payment.store');
     Route::post('/bokta/{speaker:slug}/opekkha', [BookingController::class, 'waitlist'])->middleware('throttle:10,1')->name('bookings.waitlist');
     Route::post('/opekkha/{entry}/grohon', [BookingController::class, 'acceptOffer'])->name('waitlist.accept');
+    Route::post('/opekkha/{entry}/chharun', [BookingController::class, 'leaveWaitlist'])->name('waitlist.leave');
     Route::post('/booking/{booking}/review', [ReviewController::class, 'store'])->middleware('throttle:5,1')->name('reviews.store');
-    Route::post('/bokta/{speaker:slug}/report', [ReportController::class, 'store'])->middleware('throttle:5,1')->name('reports.store');
 
     // Questions to a speaker (logged-in only; publish needs consent).
     Route::post('/bokta/{speaker:slug}/proshno', [QuestionController::class, 'store'])->middleware('throttle:5,1')->name('questions.store');
@@ -138,6 +142,7 @@ Route::prefix($admin)->group(function () {
         Route::post('/jachaikendro/{application}/dhap', [VerificationController::class, 'updateSteps'])->name('admin.verification.steps');
         Route::post('/jachaikendro/{application}/onumodon', [VerificationController::class, 'approve'])->name('admin.verification.approve');
         Route::post('/jachaikendro/{application}/batil', [VerificationController::class, 'reject'])->name('admin.verification.reject');
+        Route::get('/jachaikendro/{application}/nothi/{kind}', [VerificationController::class, 'document'])->whereIn('kind', ['nid', 'certificate'])->name('admin.verification.document');
 
         Route::get('/bokta', [AdminSpeakerController::class, 'index'])->name('admin.speakers.index');
         Route::get('/bokta/{speaker}', [AdminSpeakerController::class, 'show'])->name('admin.speakers.show');
@@ -147,10 +152,13 @@ Route::prefix($admin)->group(function () {
         Route::get('/prarthi', [AdminProspectController::class, 'index'])->name('admin.prospects.index');
         Route::get('/prarthi/{prospect}', [AdminProspectController::class, 'show'])->name('admin.prospects.show');
         Route::post('/prarthi/{prospect}/obostha', [AdminProspectController::class, 'updateStatus'])->name('admin.prospects.status');
+        Route::post('/prarthi/{prospect}/tothyo', [AdminProspectController::class, 'update'])->name('admin.prospects.update');
         Route::post('/prarthi/{prospect}/checklist', [AdminProspectController::class, 'updateChecklist'])->name('admin.prospects.checklist');
         Route::post('/prarthi/{prospect}/jogajog', [AdminProspectController::class, 'storeContactLog'])->name('admin.prospects.contact');
         Route::post('/prarthi/{prospect}/rupantor', [AdminProspectController::class, 'convert'])->name('admin.prospects.convert');
         Route::post('/bokta/{speaker}/oprokaashito', [AdminSpeakerController::class, 'unpublish'])->name('admin.speakers.unpublish');
+        Route::post('/bokta/{speaker}/prokash', [AdminSpeakerController::class, 'republish'])->name('admin.speakers.republish');
+        Route::post('/bokta/{speaker}/malik', [AdminSpeakerController::class, 'linkOwner'])->name('admin.speakers.link_owner');
         Route::post('/bokta/{speaker}/sohokari', [AdminSpeakerController::class, 'setAssistant'])->name('admin.speakers.assistant');
         Route::post('/bokta/{speaker}/booking', [AdminSpeakerController::class, 'bookOnBehalf'])->name('admin.speakers.book');
         Route::post('/bokta/{speaker}/import', [AdminSpeakerController::class, 'importDates'])->name('admin.speakers.import');
@@ -172,6 +180,7 @@ Route::prefix($admin)->group(function () {
         Route::get('/blog', [AdminBlogController::class, 'index'])->name('admin.blog.index');
         Route::get('/blog/notun', [AdminBlogController::class, 'create'])->name('admin.blog.create');
         Route::post('/blog', [AdminBlogController::class, 'store'])->name('admin.blog.store');
+        Route::post('/blog/category', [AdminBlogController::class, 'storeCategory'])->name('admin.blog.category.store');
         Route::get('/blog/{post}/sompado', [AdminBlogController::class, 'edit'])->name('admin.blog.edit');
         Route::post('/blog/{post}', [AdminBlogController::class, 'update'])->name('admin.blog.update');
         Route::post('/blog/{post}/muchun', [AdminBlogController::class, 'destroy'])->name('admin.blog.destroy');
@@ -193,5 +202,7 @@ Route::prefix($admin)->group(function () {
         Route::post('/payment/{payment}/ferot', [AdminPaymentController::class, 'refund'])->name('admin.payments.refund');
 
         Route::get('/log', [ActivityLogController::class, 'index'])->name('admin.activity.index');
+        Route::get('/jogajog-barta', [\App\Http\Controllers\Admin\ContactMessageController::class, 'index'])->name('admin.contact.index');
+        Route::post('/jogajog-barta/{message}/pora', [\App\Http\Controllers\Admin\ContactMessageController::class, 'markRead'])->name('admin.contact.read');
     });
 });

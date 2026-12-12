@@ -1,0 +1,17 @@
+@extends('layouts.app')
+
+@section('title', 'পাসওয়ার্ড নিশ্চিত করুন | আলোচক')
+@section('content')
+<div class="mx-auto max-w-md rounded-lg border border-line bg-white p-6">
+    <h1 class="text-2xl font-bold text-emerald-950">পাসওয়ার্ড নিশ্চিত করুন</h1>
+    <p class="mt-1 text-sm text-stone-600">নিরাপত্তার জন্য আবার পাসওয়ার্ড দিন।</p>
+    <form method="POST" action="{{ route('password.confirm.store') }}" class="mt-4 space-y-3">
+        @csrf
+        <div>
+            <label for="password" class="text-sm font-semibold">পাসওয়ার্ড *</label>
+            <input id="password" type="password" name="password" required autofocus class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <button type="submit" class="btn-primary w-full py-3">নিশ্চিত করুন</button>
+    </form>
+</div>
+@endsection

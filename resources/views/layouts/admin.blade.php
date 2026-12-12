@@ -12,23 +12,42 @@
     <header class="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
         <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
             <a href="{{ route('admin.dashboard') }}" class="text-xl font-bold text-emerald-900">আলোচক <span class="text-sm font-medium text-stone-500">অ্যাডমিন</span></a>
-            <nav class="hidden items-center gap-1.5 lg:flex">
-                <a href="{{ route('admin.dashboard') }}" class="nav-link">ড্যাশবোর্ড</a>
-                <a href="{{ route('admin.verification.index') }}" class="nav-link">যাচাইকেন্দ্র</a>
-                <a href="{{ route('admin.speakers.index') }}" class="nav-link">বক্তা</a>
-                <a href="{{ route('admin.prospects.index') }}" class="nav-link">প্রার্থী</a>
-                <a href="{{ route('admin.bookings.index') }}" class="nav-link">বুকিং</a>
-                <a href="{{ route('admin.blog.index') }}" class="nav-link">ব্লগ</a>
-                <a href="{{ route('admin.premium.requests') }}" class="nav-link">প্রিমিয়াম</a>
-                <a href="{{ route('admin.payments.index') }}" class="nav-link">পেমেন্ট</a>
-                <a href="{{ route('admin.reviews.index') }}" class="nav-link">রিভিউ</a>
-                <a href="{{ route('admin.reports.index') }}" class="nav-link">রিপোর্ট</a>
-                <a href="{{ route('admin.activity.index') }}" class="nav-link">লগ</a>
+            @php
+                $adminLinks = [
+                    ['admin.dashboard', 'ড্যাশবোর্ড'],
+                    ['admin.verification.index', 'যাচাইকেন্দ্র'],
+                    ['admin.speakers.index', 'বক্তা'],
+                    ['admin.prospects.index', 'প্রার্থী'],
+                    ['admin.bookings.index', 'বুকিং'],
+                    ['admin.blog.index', 'ব্লগ'],
+                    ['admin.premium.requests', 'প্রিমিয়াম'],
+                    ['admin.premium.plans', 'প্রিমিয়াম প্ল্যান'],
+                    ['admin.payments.index', 'পেমেন্ট'],
+                    ['admin.reviews.index', 'রিভিউ'],
+                    ['admin.reports.index', 'রিপোর্ট'],
+                    ['admin.contact.index', 'যোগাযোগ বার্তা'],
+                    ['admin.activity.index', 'লগ'],
+                ];
+            @endphp
+            <nav class="hidden flex-wrap items-center gap-1.5 lg:flex">
+                @foreach($adminLinks as [$routeName, $label])
+                    <a href="{{ route($routeName) }}" class="nav-link">{{ $label }}</a>
+                @endforeach
             </nav>
-            <form method="POST" action="{{ route('admin.logout') }}" class="inline">
-                @csrf
-                <button type="submit" class="btn-outline btn-sm">লগআউট</button>
-            </form>
+            <div class="flex items-center gap-2">
+                <button type="button" data-nav-toggle aria-expanded="false" aria-label="মেনু" class="btn-outline btn-sm lg:hidden">মেনু</button>
+                <form method="POST" action="{{ route('admin.logout') }}" class="inline">
+                    @csrf
+                    <button type="submit" class="btn-outline btn-sm">লগআউট</button>
+                </form>
+            </div>
+        </div>
+        <div data-mobile-nav class="hidden border-t border-line bg-white px-4 py-3 lg:hidden">
+            <nav>
+                @foreach($adminLinks as [$routeName, $label])
+                    <a href="{{ route($routeName) }}" class="flex min-h-11 items-center rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 hover:bg-emerald-50">{{ $label }}</a>
+                @endforeach
+            </nav>
         </div>
     </header>
     <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6">

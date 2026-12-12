@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\PremiumPlan;
 use App\Models\PremiumRequest;
+use App\Notifications\DecisionNotification;
 use Illuminate\Http\Request;
 
 /**
@@ -43,12 +44,15 @@ class PremiumController extends Controller
         return back()->with('status', 'প্রিমিয়াম প্ল্যান হালনাগাদ হয়েছে।');
     }
 
-    public function requests()
+    public function requests(Request $request)
     {
+        $status = is_string($request->input('status')) ? $request->input('status') : null;
         $requests = PremiumRequest::with(['speaker', 'plan', 'user'])
-            ->latest()->paginate(15);
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->orderByRaw("CASE WHEN status='pending' THEN 0 ELSE 1 END")
+            ->latest('id')->paginate(15)->withQueryString();
 
-        return view('admin.premium.requests', compact('requests'));
+        return view('admin.premium.requests', compact('requests', 'status'));
     }
 
     public function approve(Request $request, PremiumRequest $premiumRequest)
@@ -56,10 +60,18 @@ class PremiumController extends Controller
         abort_unless($premiumRequest->status === 'pending', 422, 'শুধু অপেক্ষমাণ অনুরোধ অনুমোদন করা যায়।');
         abort_unless($premiumRequest->speaker->verified, 422, 'শুধু যাচাইকৃত বক্তার প্রোফাইল প্রিমিয়াম করা যায়।');
 
+        // Snapshot terms win over whatever the plan says today.
+        // Approving a renewal extends the current expiry instead of
+        // restarting (and possibly shortening) the premium period.
+        $duration = $premiumRequest->duration_days ?? $premiumRequest->plan->duration_days;
+        $active = $premiumRequest->speaker->activePremiumRequest();
+        $startsAt = ($active && $active->id !== $premiumRequest->id && $active->expires_at?->isFuture())
+            ? $active->expires_at
+            : now();
         $premiumRequest->update([
             'status' => 'approved',
-            'starts_at' => now(),
-            'expires_at' => now()->addDays($premiumRequest->plan->duration_days),
+            'starts_at' => $startsAt,
+            'expires_at' => $startsAt->copy()->addDays($duration),
             'reviewed_by' => $request->user()->id,
             'reviewed_at' => now(),
         ]);
@@ -69,6 +81,11 @@ class PremiumController extends Controller
             'trx_id' => $premiumRequest->trx_id,
         ]);
 
+        \App\Support\SafeNotify::send($premiumRequest->speaker->user, new DecisionNotification(
+            'premium_approved', 'প্রিমিয়াম অনুমোদিত হয়েছে',
+            'আপনার প্রোফাইল প্রিমিয়াম হয়েছে — মেয়াদ '.$premiumRequest->expires_at->format('d M Y').' পর্যন্ত।',
+            route('speaker.premium.index'),
+        ));
         return back()->with('status', 'প্রিমিয়াম অনুরোধ অনুমোদিত হয়েছে — প্রোফাইল এখন প্রিমিয়াম।');
     }
 
@@ -87,6 +104,11 @@ class PremiumController extends Controller
             'speaker' => $premiumRequest->speaker->name,
         ]);
 
+        \App\Support\SafeNotify::send($premiumRequest->speaker->user, new DecisionNotification(
+            'premium_rejected', 'প্রিমিয়াম অনুরোধ বাতিল হয়েছে',
+            'TrxID যাচাই করা যায়নি বলে প্রিমিয়াম অনুরোধটি বাতিল হয়েছে। সঠিক তথ্য দিয়ে আবার অনুরোধ করুন।',
+            route('speaker.premium.index'),
+        ));
         return back()->with('status', 'প্রিমিয়াম অনুরোধ বাতিল করা হয়েছে।');
     }
 }

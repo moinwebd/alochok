@@ -51,7 +51,19 @@
         </div>
         <div>
             <label for="date" class="text-sm font-semibold">এই তারিখে ফাঁকা</label>
-            <input id="date" type="date" name="date" value="{{ request('date') }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+            <input id="date" type="date" name="date" value="{{ is_string(request('date')) ? request('date') : '' }}" min="{{ today()->toDateString() }}" max="{{ today()->addMonths(24)->toDateString() }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <div>
+            <label for="division" class="text-sm font-semibold">বিভাগ</label>
+            <select id="division" name="division" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+                <option value="">সব বিভাগ</option>
+                @foreach($divisions as $division)
+                    <option value="{{ $division->id }}" @selected((string) request('division') === (string) $division->id)>{{ $division->label() }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="flex items-end">
+            <label class="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" name="online" value="1" @checked(request('online'))> শুধু অনলাইনে আলোচনা করেন</label>
         </div>
         <div class="flex items-end gap-2">
             <button type="submit" class="btn-primary">খুঁজুন</button>

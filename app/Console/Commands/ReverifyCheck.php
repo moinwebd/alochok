@@ -20,8 +20,21 @@ class ReverifyCheck extends Command
             ->get();
 
         foreach ($due as $speaker) {
-            foreach (User::where('is_admin', true)->get() as $admin) {
-                $admin->notify(new \App\Notifications\ReverifyDueNotification($speaker));
+            $recipients = User::where('is_admin', true)->get();
+            if ($speaker->user) {
+                $recipients->push($speaker->user);
+            }
+            foreach ($recipients as $recipient) {
+                // At most one notice per speaker per recipient per
+                // month — not a fresh one every single day.
+                $already = $recipient->notifications()
+                    ->where('type', \App\Notifications\ReverifyDueNotification::class)
+                    ->where('data->speaker_id', $speaker->id)
+                    ->where('created_at', '>=', now()->subDays(30))
+                    ->exists();
+                if (! $already) {
+                    \App\Support\SafeNotify::send($recipient, new \App\Notifications\ReverifyDueNotification($speaker));
+                }
             }
             $this->info("Re-verification due: {$speaker->name}");
         }

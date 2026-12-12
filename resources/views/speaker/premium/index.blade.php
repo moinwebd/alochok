@@ -5,8 +5,9 @@
 <h1 class="text-3xl font-bold text-emerald-950">প্রিমিয়াম প্রোফাইল</h1>
 
 @if($active)
-    <p class="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">আপনার প্রোফাইল এখন <strong>প্রিমিয়াম</strong> — {{ $active->plan->name }} · মেয়াদ {{ $active->expires_at?->format('d M Y') }} পর্যন্ত।</p>
-@elseif(! $speaker->verified)
+    <p class="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">আপনার প্রোফাইল এখন <strong>প্রিমিয়াম</strong> — {{ $active->plan->name }} · মেয়াদ {{ $active->expires_at?->format('d M Y') }} পর্যন্ত। এখন নবায়ন করলে মেয়াদ বর্তমান মেয়াদের পর থেকে বাড়বে।</p>
+@endif
+@if(! $speaker->verified)
     <p class="mt-3 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900">প্রিমিয়াম অনুরোধ করতে হলে আগে প্রোফাইল যাচাই হতে হবে।</p>
 @else
     <p class="mt-3 text-stone-600">ফ্রি যাচাইকৃত প্রোফাইল সম্পূর্ণ কার্যকর থাকে। প্রিমিয়ামে বাড়তি সুবিধা মেলে — তালিকায় উপরে থাকা, বাড়তি ভিডিও-গ্যালারি, হোয়াটসঅ্যাপ বাটন (আপনি চাইলে), মাসের রিপোর্ট, আর প্রোফাইলে বিজ্ঞাপন নয়।</p>
@@ -37,6 +38,14 @@
                         <label class="text-sm font-semibold">TrxID *</label>
                         <input type="text" name="trx_id" required placeholder="পেমেন্টের ট্রানজাকশন আইডি" class="mt-1 w-full rounded-md border border-line px-3 py-2">
                     </div>
+                    @if(config('payments.bkash_number') || config('payments.nagad_number'))
+                        <p class="text-sm text-stone-700">টাকা পাঠান:
+                            @if(config('payments.bkash_number')) বিকাশ <strong>{{ config('payments.bkash_number') }}</strong>@endif
+                            @if(config('payments.nagad_number')) · নগদ <strong>{{ config('payments.nagad_number') }}</strong>@endif
+                        </p>
+                    @else
+                        <p class="rounded-md border border-amber-200 bg-amber-100 px-3 py-2 text-sm text-amber-900">প্রাপকের বিকাশ/নগদ নম্বর এখনো প্রকাশ করা হয়নি — টাকা পাঠানোর আগে অ্যাডমিনের সঙ্গে যোগাযোগ করে নম্বর নিশ্চিত করুন।</p>
+                    @endif
                     <button type="submit" class="btn-primary w-full">অনুরোধ পাঠান</button>
                     <p class="text-xs text-stone-500">অ্যাডমিন TrxID হাতে যাচাই করে অনুমোদন করবেন — অনুরোধ মানেই প্রিমিয়াম নয়।</p>
                 </form>
@@ -50,7 +59,7 @@
     <ul class="mt-3 space-y-2 text-sm">
         @forelse($requests as $req)
             <li class="rounded-lg border border-line bg-white p-4">
-                {{ $req->plan->name }} · {{ $req->plan->priceLabel() }} · {{ $req->paymentMethodLabel() }} · TrxID: {{ $req->trx_id }} · অবস্থা: <strong>{{ $req->status }}</strong>
+                {{ $req->plan->name }} · ৳{{ number_format($req->price_bdt ?? $req->plan->price_bdt) }} · {{ $req->duration_days ?? $req->plan->duration_days }} দিন · {{ $req->paymentMethodLabel() }} · TrxID: {{ $req->trx_id }} · অবস্থা: <strong>{{ $req->status }}</strong>
                 @if($req->expires_at) · মেয়াদ: {{ $req->expires_at->format('d M Y') }} পর্যন্ত @endif
                 @if($req->admin_notes)<br>অ্যাডমিনের মন্তব্য: {{ $req->admin_notes }}@endif
             </li>

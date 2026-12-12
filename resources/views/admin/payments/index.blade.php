@@ -5,12 +5,19 @@
 <h1 class="text-3xl font-bold text-emerald-950">অগ্রিম পেমেন্টের রেকর্ড</h1>
 <p class="mt-1 text-sm text-stone-600">এগুলো শুধু ম্যানুয়াল রেকর্ড — কোনো লাইভ গেটওয়ে নেই, কোনো টাকা এই সাইট দিয়ে যায় না। অনুমোদনের আগে TrxID হাতে যাচাই করুন। কমিশন (খসড়া ৫–১০%) শুধু রেকর্ডের জন্য।</p>
 
+<form method="GET" action="{{ route('admin.payments.index') }}" class="mt-4 flex flex-wrap gap-2">
+    <select name="status" class="rounded-md border border-line px-3 py-2">
+        <option value="">সব অবস্থা (অপেক্ষমাণ আগে)</option>
+        <option value="pending" @selected(($status ?? null) === 'pending')>{{ __('ui.status.pending') }}</option><option value="approved" @selected(($status ?? null) === 'approved')>{{ __('ui.status.approved') }}</option><option value="rejected" @selected(($status ?? null) === 'rejected')>{{ __('ui.status.rejected') }}</option><option value="refunded" @selected(($status ?? null) === 'refunded')>{{ __('ui.status.refunded') }}</option>
+    </select>
+    <button type="submit" class="btn-outline btn-sm">ছাঁকুন</button>
+</form>
 <div class="mt-5 space-y-3">
     @forelse($payments as $payment)
         <div class="rounded-lg border border-line bg-white p-5 text-sm">
             <div class="flex flex-wrap justify-between gap-2">
                 <p><strong>{{ $payment->booking->speaker->name }}</strong> · {{ $payment->booking->date->format('d M Y') }} · আয়োজক: {{ $payment->booking->organiser->name }}</p>
-                <p>অবস্থা: <strong>{{ $payment->status }}</strong></p>
+                <p>অবস্থা: <strong>{{ __('ui.status.'.$payment->status) }}</strong></p>
             </div>
             <p class="mt-1 text-stone-600">পরিমাণ: ৳{{ number_format($payment->amount_bdt) }} · {{ $payment->paymentMethodLabel() ?? '—' }} · TrxID: {{ $payment->trx_id ?? '—' }} · জমা দিয়েছেন: {{ $payment->recordedBy->name }}</p>
             @if($payment->commission_percent !== null)

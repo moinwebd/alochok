@@ -128,6 +128,12 @@
     <div class="lg:col-span-2" id="booking-form">
         <h2 class="text-xl font-bold text-emerald-950">বুকিং অনুরোধ</h2>
         @auth
+            @if(auth()->user()->managesSpeaker($speaker))
+            <div class="mt-3 rounded-lg border border-line bg-white p-5 text-stone-600">
+                <p>এটি আপনার নিজের প্রোফাইল — নিজের প্রোফাইলে বুকিং, অপেক্ষমাণ তালিকা বা প্রশ্ন করা যায় না।</p>
+                <a href="{{ route('speaker.dashboard') }}" class="btn-outline mt-3 inline-block">আমার ড্যাশবোর্ড</a>
+            </div>
+            @else
             <form method="POST" action="{{ route('bookings.store', $speaker->slug) }}" class="mt-3 rounded-lg border border-line bg-white p-5">
                 @csrf
                 <div class="space-y-3">
@@ -181,6 +187,7 @@
                     <button type="submit" class="btn-outline">অপেক্ষায় থাকুন</button>
                 </div>
             </form>
+            @endif
         @else
             <div class="mt-3 rounded-lg border border-line bg-white p-5">
                 <p class="text-stone-600">বুকিং অনুরোধ পাঠাতে লগইন করুন — বেনামি অনুরোধ নেওয়া হয় না, যাতে হয়রানি বন্ধ থাকে।</p>
@@ -226,6 +233,16 @@
                         <textarea id="body" name="body" rows="2" class="mt-1 w-full rounded-md border border-line px-3 py-2"></textarea>
                     </div>
                 </div>
+                <div class="mt-3 flex flex-wrap gap-4 text-sm">
+                    <label class="flex items-center gap-2"><input type="checkbox" name="punctual" value="1"> সময়মতো এসেছেন</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" name="would_recommend" value="1"> অন্যদের সুপারিশ করব</label>
+                    <label>যোগাযোগ
+                        <select name="communication" class="ml-1 rounded-md border border-line px-2 py-1">
+                            <option value="">—</option>
+                            @for($i = 5; $i >= 1; $i--)<option value="{{ $i }}">{{ $i }} / ৫</option>@endfor
+                        </select>
+                    </label>
+                </div>
                 <button type="submit" class="btn-primary mt-3">রিভিউ জমা দিন</button>
                 <p class="mt-1 text-xs text-stone-500">রিভিউ অনুমোদনের পর প্রকাশিত হবে।</p>
             </form>
@@ -246,13 +263,15 @@
             </ul>
         @endif
         @auth
+            @unless(auth()->user()->managesSpeaker($speaker))
             <form method="POST" action="{{ route('questions.store', $speaker->slug) }}" class="mt-4 rounded-lg border border-line bg-white p-4">
                 @csrf
                 <label for="question" class="text-sm font-semibold">বক্তাকে প্রশ্ন করুন</label>
                 <textarea id="question" name="question" rows="2" required class="mt-1 w-full rounded-md border border-line px-3 py-2" placeholder="আপনার প্রশ্ন লিখুন"></textarea>
                 <button type="submit" class="btn-primary btn-sm mt-2">প্রশ্ন পাঠান</button>
-                <p class="mt-1 text-xs text-stone-500">প্রশ্ন প্রকাশ হবে শুধু বক্তা উত্তর দিয়ে অনুমতি দিলে।</p>
+                <p class="mt-1 text-xs text-stone-500">উত্তর পেলে বিজ্ঞপ্তি পাবেন; প্রকাশ হবে শুধু বক্তা অনুমতি দিলে।</p>
             </form>
+            @endunless
         @else
             <p class="mt-3 text-sm text-stone-600">প্রশ্ন করতে <a href="{{ route('login') }}" class="text-emerald-800 underline">লগইন করুন</a>।</p>
         @endauth
@@ -260,6 +279,7 @@
     <div>
         <h2 class="text-xl font-bold text-emerald-950">এই প্রোফাইল নিয়ে সমস্যা?</h2>
         <p class="mt-2 text-sm text-stone-600">প্রোফাইলটি ভুয়া মনে হলে, তথ্য ভুল থাকলে বা হয়রানির অভিযোগ থাকলে জানান — অ্যাডমিন যাচাই করে দেখবেন।</p>
+        @unless(auth()->check() && auth()->user()->managesSpeaker($speaker))
         <form method="POST" action="{{ route('reports.store', $speaker->slug) }}" class="mt-3 rounded-lg border border-line bg-white p-4">
             @csrf
             <label for="reason" class="text-sm font-semibold">কারণ *</label>
@@ -267,7 +287,9 @@
             <label for="details" class="mt-2 block text-sm font-semibold">বিস্তারিত</label>
             <textarea id="details" name="details" rows="2" class="mt-1 w-full rounded-md border border-line px-3 py-2"></textarea>
             <button type="submit" class="btn-outline btn-sm mt-3">রিপোর্ট করুন</button>
+            <p class="mt-1 text-xs text-stone-500">লগইন ছাড়াও রিপোর্ট করা যায়।</p>
         </form>
+        @endunless
     </div>
 </div>
 @endsection

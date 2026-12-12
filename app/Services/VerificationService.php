@@ -55,8 +55,10 @@ class VerificationService
                 'admin_id' => $admin->id,
             ]);
             ActivityLog::record($admin, 'verification.approved', $speaker);
+            // Keep the prospect pipeline in sync with reality.
+            $speaker->prospect?->update(['status' => 'verified', 'rejection_reason' => null]);
 
-            $application->user->notify(new VerificationDecisionNotification($application, true));
+            \App\Support\SafeNotify::send($application->user, new VerificationDecisionNotification($application, true));
 
             return $application->fresh();
         });
@@ -91,7 +93,7 @@ class VerificationService
             ]);
             ActivityLog::record($admin, 'verification.rejected', $application->speaker, ['reason' => $reason]);
 
-            $application->user->notify(new VerificationDecisionNotification($application, false));
+            \App\Support\SafeNotify::send($application->user, new VerificationDecisionNotification($application, false));
 
             return $application->fresh();
         });

@@ -13,7 +13,7 @@
             <li class="rounded-lg border border-line bg-white p-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <p class="font-semibold"><a href="{{ route('speakers.show', $booking->speaker->slug) }}" class="hover:underline">{{ $booking->speaker->name }}</a> · {{ $booking->date->format('d M Y') }}</p>
+                        <p class="font-semibold">@if($booking->speaker->status === 'published' && $booking->speaker->verified)<a href="{{ route('speakers.show', $booking->speaker->slug) }}" class="hover:underline">{{ $booking->speaker->name }}</a>@else{{ $booking->speaker->name }}@endif · {{ $booking->date->format('d M Y') }}</p>
                         <p class="text-sm text-stone-600">{{ $booking->district ?? '—' }} · {{ $booking->event_type ?? '' }} · অবস্থা: {{ __('ui.status.'.$booking->status) }}</p>
                         @if($booking->status === 'confirmed' && $booking->meeting_link)
                             <p class="text-sm">মিটিং লিংক: <a href="{{ $booking->meeting_link }}" target="_blank" rel="noopener" class="text-emerald-800 underline">{{ $booking->meeting_link }}</a></p>
@@ -22,10 +22,31 @@
                     <div class="flex gap-2">
                         <a href="{{ route('bookings.show', $booking) }}" class="btn-outline btn-sm">বিস্তারিত</a>
                         @if(in_array($booking->status, ['requested', 'confirmed']))
-                            <form method="POST" action="{{ route('bookings.cancel', $booking) }}" data-confirm="বুকিংটি বাতিল করতে চান?">@csrf<button type="submit" class="btn-outline-danger btn-sm">বাতিল</button></form>
+                            <form method="POST" action="{{ route('bookings.cancel', $booking) }}" data-confirm="বুকিংটি বাতিল করতে চান?" class="flex gap-1">@csrf<input type="text" name="reason" required placeholder="বাতিলের কারণ *" class="w-36 rounded-md border border-line px-2 py-1 text-sm"><button type="submit" class="btn-outline-danger btn-sm">বাতিল</button></form>
                         @endif
                     </div>
                 </div>
+                @if($booking->canBeReviewedBy(auth()->user()))
+                    <form method="POST" action="{{ route('reviews.store', $booking->id) }}" class="mt-3 rounded-md border border-line bg-paper p-3">
+                        @csrf
+                        <p class="text-sm font-semibold">অনুষ্ঠান শেষ — আপনার অভিজ্ঞতা জানান</p>
+                        <div class="mt-2 flex flex-wrap items-end gap-3">
+                            <label class="text-sm">রেটিং *
+                                <select name="rating" required class="mt-1 block rounded-md border border-line px-3 py-2">
+                                    @for($i = 5; $i >= 1; $i--)<option value="{{ $i }}">{{ $i }} / ৫</option>@endfor
+                                </select>
+                            </label>
+                            <label class="flex-1 text-sm">মন্তব্য
+                                <input type="text" name="body" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+                            </label>
+                            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="punctual" value="1"> সময়মতো এসেছেন</label>
+                            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="would_recommend" value="1"> সুপারিশ করব</label>
+                            <button type="submit" class="btn-primary btn-sm">রিভিউ জমা দিন</button>
+                        </div>
+                    </form>
+                @elseif($booking->review)
+                    <p class="mt-2 text-sm text-stone-600">আপনার রিভিউ: {{ $booking->review->rating }} / ৫ · অবস্থা: {{ __('ui.status.'.$booking->review->status) }}</p>
+                @endif
             </li>
         @endforeach
     </ul>
@@ -40,7 +61,27 @@
                 <strong>{{ $entry->speaker->name }}</strong> · {{ $entry->date->format('d M Y') }} · অবস্থা: {{ __('ui.status.'.$entry->status) }}
                 @if($entry->status === 'offered')
                     <form method="POST" action="{{ route('waitlist.accept', $entry) }}" class="mt-2 inline">@csrf<button type="submit" class="btn-primary btn-sm">সুযোগটি নিন — বুকিং অনুরোধ পাঠান</button></form>
-                    <span class="text-stone-500">({{ $entry->offered_expires_at?->format('d M Y H:i') }} পর্যন্ত)</span>
+                    <span class="text-stone-500">({{ $entry->offered_expires_at?->format('d M Y H:i') }} পর্যন্ত তারিখটি আপনার জন্য ধরে রাখা হয়েছে)</span>
+                @endif
+                <form method="POST" action="{{ route('waitlist.leave', $entry) }}" data-confirm="অপেক্ষমাণ তালিকা থেকে নাম তুলতে চান?" class="mt-2 inline">@csrf<button type="submit" class="btn-outline btn-sm">তালিকা থেকে নাম তুলুন</button></form>
+            </li>
+        @endforeach
+    </ul>
+@endif
+@if(($questions ?? collect())->isNotEmpty())
+    <h2 class="mt-8 text-xl font-bold text-emerald-950">আমার প্রশ্ন</h2>
+    <ul class="mt-3 space-y-3">
+        @foreach($questions as $question)
+            <li class="rounded-lg border border-line bg-white p-4 text-sm">
+                <p><strong>{{ $question->speaker->name }}</strong> · {{ $question->created_at->format('d M Y') }} · অবস্থা: {{ __('ui.status.'.$question->status) }}</p>
+                <p class="mt-1">প্রশ্ন: {{ $question->question }}</p>
+                @if($question->answer)
+                    <p class="mt-2 rounded-md bg-paper p-3">উত্তর: {{ $question->answer }}</p>
+                    @if($question->status !== 'published')<p class="mt-1 text-xs text-stone-500">উত্তরটি এখনো প্রকাশিত হয়নি — প্রকাশের জন্য বক্তার অনুমতি ও অ্যাডমিনের যাচাই লাগবে।</p>@endif
+                @elseif($question->status === 'rejected')
+                    <p class="mt-1 text-stone-600">প্রশ্নটি প্রকাশ করা হয়নি।@if($question->rejection_reason) কারণ: {{ $question->rejection_reason }}@endif</p>
+                @else
+                    <p class="mt-1 text-stone-600">বক্তার উত্তরের অপেক্ষায়।</p>
                 @endif
             </li>
         @endforeach

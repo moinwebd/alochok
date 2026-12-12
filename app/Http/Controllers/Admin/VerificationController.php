@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\VerificationApplication;
 use App\Services\VerificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class VerificationController extends Controller
 {
@@ -20,8 +22,22 @@ class VerificationController extends Controller
 
     public function show(VerificationApplication $application)
     {
-        $application->load('speaker', 'user', 'reviewedBy');
+        $application->load('speaker.district', 'speaker.division', 'user', 'reviewedBy');
         return view('admin.verification.show', compact('application'));
+    }
+
+    /** Admin-only download of an uploaded verification document. */
+    public function document(VerificationApplication $application, string $kind)
+    {
+        $path = $kind === 'nid'
+            ? $application->nid_document_path
+            : $application->certificate_document_path;
+        abort_unless($path && Storage::disk('private')->exists($path), 404);
+
+        return Storage::disk('private')->download(
+            $path,
+            ($kind === 'nid' ? 'nid-' : 'certificate-').$application->id.'.'.pathinfo($path, PATHINFO_EXTENSION)
+        );
     }
 
     /** Toggle one of the 4 steps + notes (admin-only). */
@@ -44,6 +60,7 @@ class VerificationController extends Controller
             'video_call_notes' => $data['video_call_notes'] ?? null,
             'institution_notes' => $data['institution_notes'] ?? null,
         ]);
+        ActivityLog::record($request->user(), 'verification.steps', $application->speaker);
         return back()->with('status', 'যাচাইয়ের ধাপ হালনাগাদ হয়েছে।');
     }
 

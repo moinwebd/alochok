@@ -172,6 +172,11 @@ class Speaker extends Model
         return $this->belongsTo(User::class, 'assistant_user_id');
     }
 
+    public function prospect(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Prospect::class);
+    }
+
     public function division(): BelongsTo
     {
         return $this->belongsTo(Division::class);

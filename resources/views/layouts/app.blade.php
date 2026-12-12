@@ -50,10 +50,15 @@
                     <button type="submit" class="btn-outline btn-sm">{{ app()->getLocale() === 'bn' ? 'English' : 'বাংলা' }}</button>
                 </form>
                 @auth
+                    <a href="{{ route('chat.index') }}" class="btn-outline btn-sm hidden sm:inline-block">চ্যাট</a>
                     <a href="{{ route('notifications.index') }}" class="btn-outline btn-sm" aria-label="{{ __('ui.nav.notifications') }}">
                         বিজ্ঞপ্তি @if($unreadCount > 0) ({{ $unreadCount }}) @endif
                     </a>
-                    @if(auth()->user()->isSpeaker() || auth()->user()->isAssistant())
+                    @if(auth()->user()->isAdmin())
+                        <a href="{{ route('admin.dashboard') }}" class="btn-outline btn-sm hidden sm:inline-block">{{ __('ui.nav.my_dashboard') }}</a>
+                    @elseif(auth()->user()->isSpeaker() || auth()->user()->isAssistant())
+                        <a href="{{ route('speaker.dashboard') }}" class="btn-outline btn-sm hidden sm:inline-block">{{ __('ui.nav.my_dashboard') }}</a>
+                    @elseif(auth()->user()->isOrganiser() && auth()->user()->assistedSpeakers()->exists())
                         <a href="{{ route('speaker.dashboard') }}" class="btn-outline btn-sm hidden sm:inline-block">{{ __('ui.nav.my_dashboard') }}</a>
                     @elseif(auth()->user()->isOrganiser())
                         <a href="{{ route('organiser.dashboard') }}" class="btn-outline btn-sm hidden sm:inline-block">{{ __('ui.nav.my_dashboard') }}</a>
@@ -78,6 +83,15 @@
                     <a href="{{ route($link['route']) }}" @class(['flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50', 'bg-emerald-100 font-bold text-emerald-950' => $link['active']]) @if($link['active']) aria-current="page" @endif>{{ $link['label'] }}</a>
                 @endforeach
                 @auth
+                    @if(auth()->user()->isAdmin())
+                        <a href="{{ route('admin.dashboard') }}" class="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50">{{ __('ui.nav.my_dashboard') }}</a>
+                    @elseif(auth()->user()->isSpeaker() || auth()->user()->isAssistant())
+                        <a href="{{ route('speaker.dashboard') }}" class="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50">{{ __('ui.nav.my_dashboard') }}</a>
+                    @elseif(auth()->user()->isOrganiser() && auth()->user()->assistedSpeakers()->exists())
+                        <a href="{{ route('speaker.dashboard') }}" class="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50">{{ __('ui.nav.my_dashboard') }}</a>
+                    @elseif(auth()->user()->isOrganiser())
+                        <a href="{{ route('organiser.dashboard') }}" class="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50">{{ __('ui.nav.my_dashboard') }}</a>
+                    @endif
                     <a href="{{ route('chat.index') }}" class="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50">চ্যাট</a>
                 @endauth
             </nav>

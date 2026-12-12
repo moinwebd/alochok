@@ -10,6 +10,10 @@ class ReportController extends Controller
 {
     public function store(Request $request, Speaker $speaker)
     {
+        // Only public profiles can be reported, and never your own.
+        abort_unless($speaker->status === 'published' && $speaker->verified, 404);
+        abort_if($request->user()?->managesSpeaker($speaker), 403, 'নিজের প্রোফাইলে রিপোর্ট করা যায় না।');
+
         $data = $request->validate([
             'reason' => 'required|string|max:255',
             'details' => 'nullable|string|max:1000',

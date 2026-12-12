@@ -58,11 +58,33 @@
         @if(! $prospect->speaker)
             <h2 class="mt-6 font-semibold text-emerald-900">খসড়া বক্তা তৈরি করুন</h2>
             <p class="text-sm text-stone-500">শুধু "যাচাই চলছে" অবস্থায়। তৈরি হওয়া প্রোফাইল খসড়া ও অযাচাইকৃত থাকবে — প্রকাশের আগে ৪ ধাপের যাচাই শেষ করতে হবে।</p>
-            <form method="POST" action="{{ route('admin.prospects.convert', $prospect) }}" class="mt-2">
+            <form method="POST" action="{{ route('admin.prospects.convert', $prospect) }}" class="mt-2 space-y-2">
                 @csrf
+                <input type="email" name="owner_email" placeholder="বক্তা অ্যাকাউন্টের ইমেইল (থাকলে)" class="w-full rounded-md border border-line px-3 py-2">
+                <p class="text-xs text-stone-500">মালিকের ইমেইল দিলে যাচাই আবেদনও তৈরি হবে। না দিলে পরে বক্তা পাতা থেকে মালিক যুক্ত করা যাবে।</p>
                 <button type="submit" class="btn-primary btn-sm" {{ $prospect->status !== 'verification_in_progress' ? 'disabled' : '' }}>খসড়া বক্তা তৈরি করুন</button>
             </form>
         @endif
+    </div>
+
+    <div class="rounded-lg border border-line bg-white p-5 lg:col-span-2">
+        <h2 class="font-semibold text-emerald-900">তথ্য হালনাগাদ</h2>
+        <form method="POST" action="{{ route('admin.prospects.update', $prospect) }}" class="mt-3 grid gap-2 md:grid-cols-2">
+            @csrf
+            <input type="text" name="contact_route" value="{{ old('contact_route', $prospect->contact_route) }}" placeholder="যোগাযোগের রাস্তা" class="rounded-md border border-line px-3 py-2">
+            <select name="contact_route_status" class="rounded-md border border-line px-3 py-2">
+                @foreach(\App\Models\Prospect::CONTACT_ROUTE_STATUSES as $key => $label)
+                    <option value="{{ $key }}" @selected($prospect->contact_route_status === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <input type="email" name="email" value="{{ old('email', $prospect->email) }}" placeholder="প্রকাশিত ইমেইল" class="rounded-md border border-line px-3 py-2">
+            <input type="url" name="facebook_url" value="{{ old('facebook_url', $prospect->facebook_url) }}" placeholder="ফেসবুক লিংক" class="rounded-md border border-line px-3 py-2">
+            <input type="url" name="youtube_url" value="{{ old('youtube_url', $prospect->youtube_url) }}" placeholder="ইউটিউব লিংক" class="rounded-md border border-line px-3 py-2">
+            <input type="url" name="website_url" value="{{ old('website_url', $prospect->website_url) }}" placeholder="ওয়েবসাইট লিংক" class="rounded-md border border-line px-3 py-2">
+            <input type="text" name="contact_route_note" value="{{ old('contact_route_note', $prospect->contact_route_note) }}" placeholder="সতর্কতা/নোট" class="rounded-md border border-line px-3 py-2 md:col-span-2">
+            <textarea name="notes" rows="2" placeholder="নোট" class="rounded-md border border-line px-3 py-2 md:col-span-2">{{ old('notes', $prospect->notes) }}</textarea>
+            <button type="submit" class="btn-primary btn-sm w-fit">তথ্য সংরক্ষণ করুন</button>
+        </form>
     </div>
 
     <div class="rounded-lg border border-line bg-white p-5 lg:col-span-2">

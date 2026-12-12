@@ -2,29 +2,85 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\District;
 use App\Models\Speaker;
 use App\Models\VerificationApplication;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class ApplicationController extends Controller
 {
-    public function create()
+    public function create(Request $request)
     {
-        return view('applications.create');
+        $user = $request->user();
+
+        if ($user->isAdmin()) {
+            return redirect()->route('admin.dashboard')
+                ->with('status', 'যাচাইয়ের আবেদন বক্তা অ্যাকাউন্ট থেকে করা হয় — আপনি অ্যাডমিন ড্যাশবোর্ডে আছেন।');
+        }
+
+        if ($user->isOrganiser()) {
+            return redirect()->route('organiser.dashboard')
+                ->with('status', 'যাচাইয়ের আবেদন করতে বক্তা অ্যাকাউন্ট দরকার — আপনার বুকিংগুলো আয়োজক ড্যাশবোর্ডে আছে।');
+        }
+
+        if ($user->isAssistant()) {
+            return redirect()->route('speaker.dashboard')
+                ->with('status', 'সহকারী অ্যাকাউন্ট থেকে যাচাইয়ের আবেদন করা যায় না — বক্তা নিজের অ্যাকাউন্ট থেকে আবেদন করবেন।');
+        }
+
+        $speaker = $user->speaker()->first();
+        $application = VerificationApplication::where('user_id', $user->id)->latest('id')->first();
+
+        if ($speaker?->verified) {
+            return redirect()->route('speaker.dashboard')
+                ->with('status', 'আপনার প্রোফাইল ইতিমধ্যে যাচাইকৃত — নতুন করে আবেদনের দরকার নেই।');
+        }
+
+        if ($application?->status === 'pending') {
+            return redirect()->route('speaker.dashboard')
+                ->with('status', 'আপনার আবেদন ইতিমধ্যে জমা আছে এবং যাচাই চলছে।');
+        }
+
+        $districts = District::with('division')->orderBy('name')->get();
+
+        return view('applications.create', compact('districts', 'speaker', 'application'));
     }
 
     public function store(Request $request)
     {
+        $user = $request->user();
+        abort_unless($user && $user->isSpeaker(), 403, 'আবেদন করতে বক্তা অ্যাকাউন্টে লগইন করুন।');
+
+        $existingSpeaker = $user->speaker()->first();
+        $latestApplication = VerificationApplication::where('user_id', $user->id)->latest('id')->first();
+
+        if ($existingSpeaker?->verified) {
+            return redirect()->route('speaker.dashboard')
+                ->with('status', 'আপনার প্রোফাইল ইতিমধ্যে যাচাইকৃত — নতুন করে আবেদনের দরকার নেই।');
+        }
+
+        if ($latestApplication?->status === 'pending') {
+            return redirect()->route('speaker.dashboard')
+                ->with('status', 'আপনার আবেদন ইতিমধ্যে জমা আছে এবং যাচাই চলছে।');
+        }
+
+        $category = $request->input('category', $existingSpeaker?->category ?? 'islamic');
+        if (! array_key_exists($category, Speaker::CATEGORIES)) {
+            $category = 'islamic';
+        }
+        $topicKeys = array_keys(Speaker::TOPICS_BY_CATEGORY[$category]);
+
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'name_en' => 'nullable|string|max:255',
+            'category' => ['nullable', Rule::in(array_keys(Speaker::CATEGORIES))],
             'designation' => 'nullable|string|max:255',
             'institution' => 'nullable|string|max:255',
-            'district' => 'nullable|string|max:255',
+            'district_id' => 'nullable|integer|exists:districts,id',
             'topics' => 'nullable|array',
-            'topics.*' => 'in:'.implode(',', array_keys(Speaker::TOPICS)),
+            'topics.*' => ['string', Rule::in($topicKeys)],
             'bio' => 'nullable|string|max:3000',
             'education_degree' => 'nullable|string|max:255',
             'education_institution' => 'nullable|string|max:255',
@@ -39,26 +95,33 @@ class ApplicationController extends Controller
             'certificate_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
         ]);
 
-        $user = $request->user();
-        abort_unless($user && $user->isSpeaker(), 403, 'আবেদন করতে বক্তা অ্যাকাউন্টে লগইন করুন।');
-
         // Duplicate-name warning: another speaker/application already
-        // carries this name — the admin will compare and decide.
-        $duplicate = Speaker::where('name', $data['name'])->exists()
-            || VerificationApplication::whereHas('speaker', fn ($q) => $q->where('name', $data['name']))
+        // carries this name — the admin will compare and decide. The
+        // applicant's own existing profile never counts as a duplicate.
+        $duplicate = Speaker::where('name', $data['name'])
+                ->when($existingSpeaker, fn ($q) => $q->whereKeyNot($existingSpeaker->id))
+                ->exists()
+            || VerificationApplication::where('user_id', '!=', $user->id)
+                ->whereHas('speaker', fn ($q) => $q->where('name', $data['name']))
                 ->where('status', 'pending')->exists();
 
-        $speaker = Speaker::create([
+        $district = isset($data['district_id'])
+            ? District::find($data['district_id'])
+            : null;
+
+        $profile = [
             'user_id' => $user->id,
             'name' => $data['name'],
             'name_en' => $data['name_en'] ?? null,
-            'slug' => (Str::slug($data['name_en'] ?? '') ?: Str::slug($data['name']) ?: 'bokta').'-'.Str::lower(Str::random(4)),
+            'category' => $category,
             'designation' => $data['designation'] ?? null,
             'institution' => $data['institution'] ?? null,
+            'district_id' => $district?->id,
+            'division_id' => $district?->division_id,
             'topics' => $data['topics'] ?? [],
             'bio' => $data['bio'] ?? null,
-            'education' => ($data['education_degree'] ?? null) ? [[
-                'degree' => $data['education_degree'],
+            'education' => (($data['education_degree'] ?? null) || ($data['education_institution'] ?? null)) ? [[
+                'degree' => $data['education_degree'] ?? '',
                 'institution' => $data['education_institution'] ?? '',
                 'year' => null,
             ]] : null,
@@ -66,7 +129,18 @@ class ApplicationController extends Controller
             'youtube_url' => $data['youtube_url'] ?? null,
             'demo_video_url' => $data['demo_video_url'] ?? null,
             'status' => 'draft',
-        ]);
+        ];
+
+        // Re-applying after a rejection updates the same profile —
+        // one account, one speaker profile, slug kept stable.
+        if ($existingSpeaker) {
+            $existingSpeaker->update($profile);
+            $speaker = $existingSpeaker->fresh();
+        } else {
+            $profile['slug'] = (Str::slug($data['name_en'] ?? '') ?: Str::slug($data['name']) ?: 'bokta')
+                .'-'.Str::lower(Str::random(4));
+            $speaker = Speaker::create($profile);
+        }
 
         $application = VerificationApplication::create([
             'speaker_id' => $speaker->id,

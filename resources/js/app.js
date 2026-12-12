@@ -18,6 +18,17 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Calendar free day -> fill the booking form date.
+    document.querySelectorAll('[data-book-date]').forEach((link) => {
+        link.addEventListener('click', () => {
+            const dateInput = document.querySelector('#booking-form input[name="date"]');
+            if (dateInput) {
+                dateInput.value = link.getAttribute('data-book-date');
+                dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+    });
+
     // Delete / destructive confirmations.
     document.querySelectorAll('form[data-confirm]').forEach((form) => {
         form.addEventListener('submit', (event) => {

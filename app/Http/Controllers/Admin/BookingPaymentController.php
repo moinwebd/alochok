@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\BookingPayment;
+use App\Notifications\DecisionNotification;
 use Illuminate\Http\Request;
 
 /**
@@ -14,12 +15,23 @@ use Illuminate\Http\Request;
  */
 class BookingPaymentController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $status = is_string($request->input('status')) ? $request->input('status') : null;
         $payments = BookingPayment::with(['booking.speaker', 'booking.organiser', 'recordedBy'])
-            ->latest()->paginate(15);
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->orderByRaw("CASE WHEN status='pending' THEN 0 ELSE 1 END")
+            ->latest('id')->paginate(15)->withQueryString();
 
-        return view('admin.payments.index', compact('payments'));
+        return view('admin.payments.index', compact('payments', 'status'));
+    }
+
+    private function notifyOrganiser(BookingPayment $payment, string $type, string $title, string $body): void
+    {
+        \App\Support\SafeNotify::send($payment->booking->organiser, new DecisionNotification(
+            $type, $title, $body, route('bookings.show', $payment->booking_id),
+            ['booking_id' => $payment->booking_id],
+        ));
     }
 
     public function approve(Request $request, BookingPayment $payment)
@@ -45,6 +57,8 @@ class BookingPaymentController extends Controller
             'trx_id' => $payment->trx_id,
         ]);
 
+        $this->notifyOrganiser($payment, 'payment_approved', 'অগ্রিম পেমেন্ট অনুমোদিত হয়েছে',
+            '৳'.number_format($payment->amount_bdt).' অগ্রিমের রেকর্ড (TrxID: '.$payment->trx_id.') যাচাই করে অনুমোদন করা হয়েছে।');
         return back()->with('status', 'পেমেন্ট রেকর্ড অনুমোদিত হয়েছে।');
     }
 
@@ -61,6 +75,8 @@ class BookingPaymentController extends Controller
         ]);
         ActivityLog::record($request->user(), 'payment.rejected', $payment);
 
+        $this->notifyOrganiser($payment, 'payment_rejected', 'অগ্রিম পেমেন্টের রেকর্ড বাতিল হয়েছে',
+            'TrxID: '.$payment->trx_id.' যাচাই করা যায়নি বলে রেকর্ডটি বাতিল হয়েছে। সঠিক TrxID দিয়ে আবার জমা দিন।');
         return back()->with('status', 'পেমেন্ট রেকর্ড বাতিল করা হয়েছে।');
     }
 
@@ -77,6 +93,8 @@ class BookingPaymentController extends Controller
         ]);
         ActivityLog::record($request->user(), 'payment.refunded', $payment);
 
+        $this->notifyOrganiser($payment, 'payment_refunded', 'অগ্রিম ফেরত দেওয়া হয়েছে',
+            '৳'.number_format($payment->amount_bdt).' অগ্রিম ফেরত দেওয়া হয়েছে হিসেবে চিহ্নিত করা হয়েছে।');
         return back()->with('status', 'পেমেন্টটি ফেরত দেওয়া হয়েছে হিসেবে চিহ্নিত হয়েছে।');
     }
 }

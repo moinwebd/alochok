@@ -15,11 +15,14 @@ class BlogController extends Controller
 {
     public function index()
     {
-        $posts = BlogPost::with(['category', 'author'])->latest()->paginate(15);
+        $posts = BlogPost::with(['category', 'author'])->latest('id')->paginate(15);
         $pendingQuestions = Question::whereIn('status', ['pending', 'answered'])
-            ->with('speaker')->latest()->take(10)->get();
+            ->with('speaker')->latest('id')->take(25)->get();
+        $publishedQuestions = Question::where('status', 'published')
+            ->with('speaker')->latest('id')->take(25)->get();
+        $categories = BlogCategory::withCount('posts')->orderBy('name')->get();
 
-        return view('admin.blog.index', compact('posts', 'pendingQuestions'));
+        return view('admin.blog.index', compact('posts', 'pendingQuestions', 'publishedQuestions', 'categories'));
     }
 
     public function create()
@@ -53,13 +56,35 @@ class BlogController extends Controller
     public function update(Request $request, BlogPost $post)
     {
         $data = $this->validatePost($request, $post);
-        $data['slug'] = $this->uniqueSlug($data['slug'] ?? null, $data['title'], $post->id);
+        // Editing must never silently change the public URL: keep the
+        // existing slug unless the admin explicitly sends a new one.
+        $data['slug'] = ! empty($data['slug'])
+            ? $this->uniqueSlug($data['slug'], $data['title'], $post->id)
+            : $post->slug;
         $data['published_at'] = ($data['status'] ?? 'draft') === 'published'
             ? ($post->published_at ?? now()) : null;
         $post->update($data);
         ActivityLog::record($request->user(), 'blog.updated', $post);
 
         return redirect()->route('admin.blog.index')->with('status', 'লেখা হালনাগাদ হয়েছে।');
+    }
+
+    public function storeCategory(Request $request)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'name_en' => 'nullable|string|max:255',
+        ]);
+        $slug = Str::slug($data['name_en'] ?? '') ?: Str::slug($data['name']) ?: 'category-'.Str::random(6);
+        $base = $slug;
+        $i = 2;
+        while (BlogCategory::where('slug', $slug)->exists()) {
+            $slug = $base.'-'.$i++;
+        }
+        $category = BlogCategory::create($data + ['slug' => $slug]);
+        ActivityLog::record($request->user(), 'blog.category_created', $category);
+
+        return back()->with('status', 'ব্লগ ক্যাটাগরি তৈরি হয়েছে।');
     }
 
     public function destroy(Request $request, BlogPost $post)

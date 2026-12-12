@@ -3,7 +3,26 @@
 @section('title', 'বক্তা ড্যাশবোর্ড | আলোচক')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">বক্তা ড্যাশবোর্ড</h1>
+
+@if(($managedSpeakers ?? collect())->count() > 1)
+    <form method="GET" action="{{ route('speaker.dashboard') }}" class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <label for="speaker_id" class="font-semibold">কোন প্রোফাইল চালাবেন:</label>
+        <select id="speaker_id" name="speaker_id" class="rounded-md border border-line px-3 py-2">
+            @foreach($managedSpeakers as $managed)
+                <option value="{{ $managed->id }}" @selected($speaker && $managed->id === $speaker->id)>{{ $managed->name }}{{ $managed->user_id === auth()->id() ? ' (নিজের)' : ' (সহকারী)' }}</option>
+            @endforeach
+        </select>
+        <button type="submit" class="btn-outline btn-sm">বদলান</button>
+    </form>
+@endif
 <p class="mt-1 text-stone-600">{{ $speaker->name }} @if($speaker->verified) · যাচাইকৃত @else · যাচাই হয়নি — <a href="{{ route('applications.create') }}" class="text-emerald-800 underline">আবেদন করুন</a> @endif</p>
+
+@if($speaker->verified && $speaker->status !== 'published')
+    <div class="mt-4 rounded-xl border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900" role="status">
+        আপনার প্রোফাইল যাচাইকৃত, কিন্তু এই মুহূর্তে প্রকাশিত নয় — তাই তালিকায় দেখা যাচ্ছে না এবং নতুন বুকিং আসবে না।
+        কারণ জানতে অ্যাডমিনের সঙ্গে <a href="{{ route('contact') }}" class="font-semibold underline">যোগাযোগ করুন</a>।
+    </div>
+@endif
 
 <div class="mt-4 flex flex-wrap gap-2">
     <a href="{{ route('speaker.profile.edit') }}" class="btn-outline btn-sm">প্রোফাইল সম্পাদনা</a>
@@ -91,6 +110,45 @@
                         <button type="submit" class="btn-outline btn-sm">{{ $question->speaker_consent ? 'প্রকাশের অনুমতি তুলে নিন' : 'প্রকাশের অনুমতি দিন' }}</button>
                     </form>
                 @endif
+            </li>
+        @endforeach
+    </ul>
+</section>
+@endif
+@if(($importedSlots ?? collect())->isNotEmpty())
+<section class="mt-6">
+    <h2 class="text-xl font-bold text-emerald-950">তুলে আনা বুকড তারিখ</h2>
+    <p class="mt-1 text-sm text-stone-600">ভুল করে তোলা তারিখ এখান থেকে সরানো যায়।</p>
+    <ul class="mt-3 space-y-2">
+        @foreach($importedSlots as $slot)
+            <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-white p-3 text-sm">
+                <span><strong>{{ $slot->date->format('d M Y') }}</strong>@if($slot->district) · {{ $slot->district }}@endif</span>
+                <form method="POST" action="{{ route('speaker.block') }}" data-confirm="এই তারিখটি ফাঁকা করে দিতে চান?">
+                    @csrf
+                    <input type="hidden" name="date" value="{{ $slot->date->toDateString() }}">
+                    <input type="hidden" name="blocked" value="0">
+                    <button type="submit" class="btn-outline btn-sm">সরিয়ে ফাঁকা করুন</button>
+                </form>
+            </li>
+        @endforeach
+    </ul>
+</section>
+@endif
+
+@if(($publishedQuestions ?? collect())->isNotEmpty())
+<section class="mt-6">
+    <h2 class="text-xl font-bold text-emerald-950">প্রকাশিত প্রশ্নোত্তর</h2>
+    <p class="mt-1 text-sm text-stone-600">প্রকাশের অনুমতি তুলে নিলে উত্তরটি সঙ্গে সঙ্গে পাবলিক প্রোফাইল থেকে নেমে যাবে।</p>
+    <ul class="mt-3 space-y-3">
+        @foreach($publishedQuestions as $question)
+            <li class="rounded-lg border border-line bg-white p-4 text-sm">
+                <p>প্রশ্ন: {{ $question->question }}</p>
+                <p class="mt-1">উত্তর: {{ $question->answer }}</p>
+                <form method="POST" action="{{ route('questions.consent', $question) }}" data-confirm="প্রকাশের অনুমতি তুলে নিতে চান? উত্তরটি প্রোফাইল থেকে নেমে যাবে।" class="mt-2">
+                    @csrf
+                    <input type="hidden" name="speaker_consent" value="0">
+                    <button type="submit" class="btn-outline-danger btn-sm">প্রকাশের অনুমতি তুলে নিন</button>
+                </form>
             </li>
         @endforeach
     </ul>

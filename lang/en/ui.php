@@ -73,6 +73,11 @@ return [
         'waiting' => 'On waitlist',
         'offered' => 'Offered',
         'converted' => 'Booked',
+        'answered' => 'Answered',
+        'published' => 'Published',
+        'resolved' => 'Resolved',
+        'dismissed' => 'Dismissed',
+        'refunded' => 'Refunded',
     ],
 
     'auth' => [

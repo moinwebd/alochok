@@ -14,7 +14,16 @@
         <dl class="mt-2 space-y-1 text-sm">
             <div class="flex justify-between"><dt class="text-stone-500">পদবি</dt><dd>{{ $application->speaker->designation ?? '—' }}</dd></div>
             <div class="flex justify-between"><dt class="text-stone-500">প্রতিষ্ঠান</dt><dd>{{ $application->speaker->institution ?? '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-stone-500">আবেদনকারীর নাম</dt><dd>{{ $application->user?->name ?? '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-stone-500">ইমেইল</dt><dd>{{ $application->user?->email ?? '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-stone-500">ফোন (ভিডিও কলের জন্য)</dt><dd>{{ $application->user?->phone ?? '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-stone-500">ক্যাটাগরি</dt><dd>{{ $application->speaker->categoryLabel() }}</dd></div>
+            <div class="flex justify-between"><dt class="text-stone-500">জেলা / বিভাগ</dt><dd>{{ $application->speaker->district?->label() ?? '—' }}@if($application->speaker->division) · {{ $application->speaker->division->label() }}@endif</dd></div>
             <div class="flex justify-between"><dt class="text-stone-500">বিষয়</dt><dd>{{ implode(', ', $application->speaker->topicLabels()) }}</dd></div>
+            @foreach($application->speaker->education ?? [] as $edu)
+                <div class="flex justify-between"><dt class="text-stone-500">শিক্ষা</dt><dd>{{ $edu['degree'] ?? '' }}@if(!empty($edu['institution'])) — {{ $edu['institution'] }}@endif</dd></div>
+            @endforeach
+            @if($application->speaker->bio)<div><dt class="text-stone-500">পরিচিতি</dt><dd class="mt-1 whitespace-pre-line">{{ $application->speaker->bio }}</dd></div>@endif
             <div class="flex justify-between"><dt class="text-stone-500">ফেসবুক</dt><dd>@if($application->speaker->facebook_url)<a href="{{ $application->speaker->facebook_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline">লিংক</a>@else — @endif</dd></div>
             <div class="flex justify-between"><dt class="text-stone-500">ইউটিউব</dt><dd>@if($application->speaker->youtube_url)<a href="{{ $application->speaker->youtube_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline">লিংক</a>@else — @endif</dd></div>
             <div class="flex justify-between"><dt class="text-stone-500">ডেমো ভিডিও</dt><dd>@if($application->speaker->demo_video_url)<a href="{{ $application->speaker->demo_video_url }}" target="_blank" rel="noopener" class="text-emerald-800 underline">লিংক</a>@else — @endif</dd></div>
@@ -27,7 +36,22 @@
                 @endforeach
             </ul>
         @endif
-        <p class="mt-4 text-xs text-stone-500">নথি (এনআইডি/সার্টিফিকেট) শুধু অ্যাডমিনের জন্য — এখানে ডাউনলোড লিংক দেখানো হয় না; প্রয়োজনে সার্ভারের private ডিস্ক থেকে দেখুন।</p>
+        <div class="mt-4 rounded-md border border-line bg-paper p-3 text-sm">
+            <p class="font-semibold">জমা দেওয়া নথি (শুধু অ্যাডমিন)</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+                @if($application->nid_document_path)
+                    <a href="{{ route('admin.verification.document', [$application, 'nid']) }}" class="btn-outline btn-sm">এনআইডি দেখুন/নামান</a>
+                @else
+                    <span class="text-amber-800">এনআইডি জমা হয়নি।</span>
+                @endif
+                @if($application->certificate_document_path)
+                    <a href="{{ route('admin.verification.document', [$application, 'certificate']) }}" class="btn-outline btn-sm">সার্টিফিকেট দেখুন/নামান</a>
+                @else
+                    <span class="text-stone-500">সার্টিফিকেট জমা হয়নি।</span>
+                @endif
+            </div>
+            <p class="mt-1 text-xs text-stone-500">নথি private ডিস্কে থাকে — এই লিংক শুধু অ্যাডমিন লগইনে কাজ করে।</p>
+        </div>
     </div>
 
     @if($application->status === 'pending')

@@ -23,12 +23,13 @@ class PremiumRequest extends Model
 
     protected $fillable = [
         'speaker_id', 'premium_plan_id', 'user_id', 'status',
-        'payment_method', 'trx_id', 'price_bdt', 'starts_at', 'expires_at',
+        'payment_method', 'trx_id', 'price_bdt', 'duration_days', 'starts_at', 'expires_at',
         'admin_notes', 'reviewed_by', 'reviewed_at',
     ];
 
     protected $casts = [
         'price_bdt' => 'integer',
+        'duration_days' => 'integer',
         'starts_at' => 'datetime',
         'expires_at' => 'datetime',
         'reviewed_at' => 'datetime',

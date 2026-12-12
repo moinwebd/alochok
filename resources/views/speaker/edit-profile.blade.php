@@ -12,8 +12,33 @@
             <input id="designation" type="text" name="designation" value="{{ old('designation', $speaker->designation) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
         </div>
         <div>
+            <label for="designation_en" class="text-sm font-semibold">পদবি (ইংরেজি)</label>
+            <input id="designation_en" type="text" name="designation_en" value="{{ old('designation_en', $speaker->designation_en) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <div>
             <label for="institution" class="text-sm font-semibold">বর্তমান প্রতিষ্ঠান</label>
             <input id="institution" type="text" name="institution" value="{{ old('institution', $speaker->institution) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <div>
+            <label for="district_id" class="text-sm font-semibold">জেলা</label>
+            <select id="district_id" name="district_id" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+                <option value="">জেলা বেছে নিন</option>
+                @foreach($districts ?? [] as $district)
+                    <option value="{{ $district->id }}" @selected((int) old('district_id', $speaker->district_id ?? 0) === $district->id)>{{ $district->label() }}@if($district->division) · {{ $district->division->label() }}@endif</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
+            <label for="experience_years" class="text-sm font-semibold">অভিজ্ঞতা (বছর)</label>
+            <input id="experience_years" type="number" name="experience_years" min="0" max="80" value="{{ old('experience_years', $speaker->experience_years) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <div>
+            <label for="education_degree" class="text-sm font-semibold">শিক্ষাগত যোগ্যতা (ডিগ্রি)</label>
+            <input id="education_degree" type="text" name="education_degree" value="{{ old('education_degree', $speaker->education[0]['degree'] ?? '') }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <div>
+            <label for="education_institution" class="text-sm font-semibold">শিক্ষাপ্রতিষ্ঠান</label>
+            <input id="education_institution" type="text" name="education_institution" value="{{ old('education_institution', $speaker->education[0]['institution'] ?? '') }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
         </div>
         <div>
             <label for="fee_type" class="text-sm font-semibold">ফি</label>
@@ -34,6 +59,14 @@
         <div>
             <label for="demo_video_url" class="text-sm font-semibold">ডেমো ভিডিও লিংক</label>
             <input id="demo_video_url" type="url" name="demo_video_url" value="{{ old('demo_video_url', $speaker->demo_video_url) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <div>
+            <label for="demo_video_url_2" class="text-sm font-semibold">দ্বিতীয় ডেমো ভিডিও লিংক</label>
+            <input id="demo_video_url_2" type="url" name="demo_video_url_2" value="{{ old('demo_video_url_2', $speaker->demo_video_url_2) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        </div>
+        <div>
+            <label for="demo_audio_url" class="text-sm font-semibold">ডেমো অডিও লিংক</label>
+            <input id="demo_audio_url" type="url" name="demo_audio_url" value="{{ old('demo_audio_url', $speaker->demo_audio_url) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
         </div>
         <div>
             <label for="facebook_url" class="text-sm font-semibold">ফেসবুক পেজ</label>
@@ -61,6 +94,12 @@
         <div>
             <label for="gallery_images" class="text-sm font-semibold">গ্যালারি ছবি (প্রিমিয়াম, সর্বোচ্চ ৪টি, প্রতিটি ≤200KB)</label>
             <input id="gallery_images" type="file" name="gallery_images[]" multiple accept="image/jpeg,image/png,image/webp" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+            @foreach($speaker->gallery_images ?? [] as $image)
+                <label class="mt-2 flex items-center gap-2 text-sm">
+                    <img src="{{ \Illuminate\Support\Facades\Storage::url($image) }}" alt="" class="h-12 w-12 rounded object-cover">
+                    <input type="checkbox" name="remove_gallery[]" value="{{ $image }}"> এই ছবিটি সরান
+                </label>
+            @endforeach
         </div>
         @endif
         <div>
@@ -76,7 +115,7 @@
     <div class="mt-4">
         <span class="text-sm font-semibold">বিষয়</span>
         <div class="mt-1 flex flex-wrap gap-2">
-            @foreach(\App\Models\Speaker::TOPICS as $key => $label)
+            @foreach(\App\Models\Speaker::topicsForCategory($speaker->category ?? 'islamic') as $key => $label)
                 <label class="rounded-full border border-line px-3 py-1 text-sm"><input type="checkbox" name="topics[]" value="{{ $key }}" @checked(in_array($key, $speaker->topics ?? [])) class="mr-1"> {{ $label }}</label>
             @endforeach
         </div>
@@ -84,6 +123,10 @@
     <div class="mt-4">
         <label for="bio" class="text-sm font-semibold">নিজের সম্পর্কে</label>
         <textarea id="bio" name="bio" rows="4" class="mt-1 w-full rounded-md border border-line px-3 py-2">{{ old('bio', $speaker->bio) }}</textarea>
+    </div>
+    <div class="mt-4">
+        <label for="bio_en" class="text-sm font-semibold">নিজের সম্পর্কে (ইংরেজি)</label>
+        <textarea id="bio_en" name="bio_en" rows="4" class="mt-1 w-full rounded-md border border-line px-3 py-2">{{ old('bio_en', $speaker->bio_en) }}</textarea>
     </div>
     <button type="submit" class="btn-primary mt-4">সংরক্ষণ করুন</button>
     <a href="{{ route('speaker.dashboard') }}" class="btn-outline mt-4 inline-block">ফিরুন</a>

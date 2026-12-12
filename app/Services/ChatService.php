@@ -37,16 +37,25 @@ class ChatService
         ]);
         $thread->update(['last_message_at' => now()]);
 
-        // Notify the other side.
-        $other = $thread->organiser_id === $user->id
-            ? $thread->speaker->user
-            : $thread->organiser;
-        if ($other && $other->id !== $user->id) {
-            $other->notify(new ChatMessageNotification($thread, $message));
-        }
-        // The speaker's assistant also sees speaker-side chats.
-        if ($thread->organiser_id !== $user->id && $thread->speaker->assistant) {
-            $thread->speaker->assistant->notify(new ChatMessageNotification($thread, $message));
+        // Notify the other side. When the organiser writes, both the
+        // speaker and their assistant need to know; when the speaker
+        // side writes, the organiser does (and the other member of
+        // the speaker side, so owner and assistant stay in sync).
+        if ($thread->organiser_id === $user->id) {
+            foreach ([$thread->speaker->user, $thread->speaker->assistant] as $recipient) {
+                if ($recipient && $recipient->id !== $user->id) {
+                    \App\Support\SafeNotify::send($recipient, new ChatMessageNotification($thread, $message));
+                }
+            }
+        } else {
+            if ($thread->organiser && $thread->organiser->id !== $user->id) {
+                \App\Support\SafeNotify::send($thread->organiser, new ChatMessageNotification($thread, $message));
+            }
+            foreach ([$thread->speaker->user, $thread->speaker->assistant] as $recipient) {
+                if ($recipient && $recipient->id !== $user->id) {
+                    \App\Support\SafeNotify::send($recipient, new ChatMessageNotification($thread, $message));
+                }
+            }
         }
 
         return $message;

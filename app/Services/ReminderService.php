@@ -39,6 +39,25 @@ class ReminderService
         }
     }
 
+    /** Send the at-confirmation reminder right away. */
+    public function sendConfirmed(Booking $booking): void
+    {
+        $reminder = Reminder::where('booking_id', $booking->id)
+            ->where('type', 'confirmed')->whereNull('sent_at')->first();
+        if (! $reminder) {
+            return;
+        }
+        $notification = new ReminderDueNotification($booking, 'confirmed');
+        \App\Support\SafeNotify::send($booking->organiser, $notification);
+        if ($booking->speaker->user) {
+            \App\Support\SafeNotify::send($booking->speaker->user, $notification);
+        }
+        if ($booking->speaker->assistant) {
+            \App\Support\SafeNotify::send($booking->speaker->assistant, $notification);
+        }
+        $reminder->update(['sent_at' => now()]);
+    }
+
     /** Send every due, unsent reminder. Returns how many were sent. */
     public function sendDue(): int
     {
@@ -53,12 +72,12 @@ class ReminderService
             }
 
             $notification = new ReminderDueNotification($booking, $reminder->type);
-            $booking->organiser->notify($notification);
+            \App\Support\SafeNotify::send($booking->organiser, $notification);
             if ($booking->speaker->user) {
-                $booking->speaker->user->notify($notification);
+                \App\Support\SafeNotify::send($booking->speaker->user, $notification);
             }
             if ($booking->speaker->assistant) {
-                $booking->speaker->assistant->notify($notification);
+                \App\Support\SafeNotify::send($booking->speaker->assistant, $notification);
             }
 
             $reminder->update(['sent_at' => now()]);

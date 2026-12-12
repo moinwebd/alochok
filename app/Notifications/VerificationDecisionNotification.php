@@ -26,6 +26,8 @@ class VerificationDecisionNotification extends Notification
     }
     public function toArray($notifiable): array {
         return ['type' => 'verification_'.($this->approved ? 'approved' : 'rejected'),
-            'speaker' => $this->application->speaker->name];
+            'speaker' => $this->application->speaker->name,
+            'reason' => $this->approved ? null : $this->application->rejection_reason,
+            'url' => route('speaker.dashboard')];
     }
 }

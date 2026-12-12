@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Speaker;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Speaker\Concerns\ResolvesSpeakerProfile;
 use App\Models\ActivityLog;
 use App\Models\Booking;
 use App\Models\PremiumPlan;
 use App\Models\PremiumRequest;
-use App\Models\Speaker;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -19,10 +19,14 @@ use Illuminate\Http\Request;
  */
 class PremiumController extends Controller
 {
+    use ResolvesSpeakerProfile;
+
     public function index(Request $request)
     {
-        $speaker = $this->speakerFor($request->user());
-        abort_unless($speaker, 404);
+        [$speaker, $redirect] = $this->speakerOrRedirect($request);
+        if ($redirect) {
+            return $redirect;
+        }
 
         $plans = PremiumPlan::active()->orderBy('price_bdt')->get();
         $requests = $speaker->premiumRequests()->with('plan')->latest()->paginate(10);
@@ -33,23 +37,32 @@ class PremiumController extends Controller
 
     public function store(Request $request)
     {
-        $speaker = $this->speakerFor($request->user());
-        abort_unless($speaker, 404);
+        [$speaker, $redirect] = $this->speakerOrRedirect($request);
+        if ($redirect) {
+            return $redirect;
+        }
         abort_unless($speaker->verified, 422, 'শুধু যাচাইকৃত প্রোফাইলের জন্য প্রিমিয়াম অনুরোধ করা যায়।');
 
         $data = $request->validate([
             'premium_plan_id' => 'required|exists:premium_plans,id',
             'payment_method' => 'required|in:bkash,nagad',
-            'trx_id' => 'required|string|max:100',
+            'trx_id' => [
+                'required', 'string', 'max:100',
+                \Illuminate\Validation\Rule::unique('premium_requests', 'trx_id')
+                    ->where(fn ($q) => $q->where('payment_method', $request->input('payment_method'))
+                        ->where('status', '!=', 'rejected')),
+            ],
+        ], [
+            'trx_id.unique' => 'এই TrxID দিয়ে আগেই একটি প্রিমিয়াম অনুরোধ করা হয়েছে।',
         ]);
 
         $plan = PremiumPlan::findOrFail($data['premium_plan_id']);
         abort_unless($plan->is_active, 422, 'এই প্ল্যানটি এখন সক্রিয় নয়।');
-        abort_unless(! $speaker->isPremium(), 422, 'প্রোফাইলটি ইতিমধ্যে প্রিমিয়াম।');
 
-        $exists = $speaker->premiumRequests()->pending()
-            ->where('premium_plan_id', $plan->id)->exists();
-        abort_unless(! $exists, 422, 'এই প্ল্যানের একটি অনুরোধ ইতিমধ্যে অপেক্ষমাণ আছে।');
+        // Renewing while still premium is allowed — approval extends
+        // the current expiry. But only one pending request at a time.
+        $exists = $speaker->premiumRequests()->pending()->exists();
+        abort_unless(! $exists, 422, 'একটি প্রিমিয়াম অনুরোধ ইতিমধ্যে অপেক্ষমাণ আছে — সেটি নিষ্পত্তি হলে আবার অনুরোধ করুন।');
 
         PremiumRequest::create([
             'speaker_id' => $speaker->id,
@@ -59,6 +72,7 @@ class PremiumController extends Controller
             'payment_method' => $data['payment_method'],
             'trx_id' => $data['trx_id'],
             'price_bdt' => $plan->price_bdt,
+            'duration_days' => $plan->duration_days,
         ]);
         ActivityLog::record($request->user(), 'premium.requested', $speaker, [
             'plan' => $plan->name, 'trx_id' => $data['trx_id'],
@@ -70,12 +84,12 @@ class PremiumController extends Controller
     /** Monthly visit + booking report — a premium benefit. */
     public function report(Request $request)
     {
-        $speaker = $this->speakerFor($request->user());
-        abort_unless($speaker, 404);
+        [$speaker, $redirect] = $this->speakerOrRedirect($request);
+        if ($redirect) {
+            return $redirect;
+        }
 
-        $month = $request->filled('month')
-            ? Carbon::parse($request->input('month'))->startOfMonth()
-            : today()->startOfMonth();
+        $month = $this->parseMonth($request->input('month'));
         $from = $month->copy()->startOfMonth();
         $to = $month->copy()->endOfMonth();
 
@@ -97,11 +111,4 @@ class PremiumController extends Controller
         return view('speaker.premium.report', compact('speaker', 'stats', 'bookings'));
     }
 
-    private function speakerFor($user): ?Speaker
-    {
-        if ($user->speaker) {
-            return $user->speaker;
-        }
-        return $user->assistedSpeakers()->first();
-    }
 }

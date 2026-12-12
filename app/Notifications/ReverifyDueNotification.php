@@ -19,7 +19,7 @@ class ReverifyDueNotification extends Notification
 
     public function toArray($notifiable): array
     {
-        return ['type' => 'reverify_due', 'speaker' => $this->speaker->name,
+        return ['type' => 'reverify_due', 'speaker' => $this->speaker->name, 'speaker_id' => $this->speaker->id,
             'due' => $this->speaker->reverify_due_at?->toDateString()];
     }
 }

@@ -7,6 +7,7 @@ use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\Question;
 use App\Models\Speaker;
+use App\Notifications\QuestionActivityNotification;
 use Illuminate\Http\Request;
 
 /**
@@ -23,19 +24,24 @@ class QuestionController extends Controller
         abort_unless($speaker->status === 'published' && $speaker->verified, 404);
         $user = $request->user();
         abort_unless($user, 403);
+        abort_if($user->managesSpeaker($speaker), 403, 'নিজের প্রোফাইলে প্রশ্ন করা যায় না।');
 
         $data = $request->validate([
             'question' => 'required|string|max:2000',
         ]);
 
-        Question::create([
+        $question = Question::create([
             'speaker_id' => $speaker->id,
             'asker_id' => $user->id,
             'question' => $data['question'],
             'status' => 'pending',
         ]);
 
-        return back()->with('status', 'প্রশ্ন পাঠানো হয়েছে। বক্তা উত্তর দিলে ও প্রকাশের অনুমতি দিলে তা এখানে দেখা যাবে।');
+        // Tell the speaker (and assistant) a question is waiting.
+        \App\Support\SafeNotify::send($speaker->user, new QuestionActivityNotification($question, 'asked'));
+        \App\Support\SafeNotify::send($speaker->assistant, new QuestionActivityNotification($question, 'asked'));
+
+        return back()->with('status', 'প্রশ্ন পাঠানো হয়েছে। বক্তা উত্তর দিলে বিজ্ঞপ্তি পাবেন, আর আয়োজক ড্যাশবোর্ডে উত্তর দেখতে পাবেন।');
     }
 
     /** Speaker / assistant answers a question (and may consent to publish). */
@@ -60,6 +66,7 @@ class QuestionController extends Controller
             'speaker' => $question->speaker->name,
             'consent' => $question->speaker_consent,
         ]);
+        \App\Support\SafeNotify::send($question->asker, new QuestionActivityNotification($question, 'answered'));
 
         return back()->with('status', 'উত্তর সংরক্ষিত হয়েছে।');
     }
@@ -89,6 +96,7 @@ class QuestionController extends Controller
 
         $question->update(['status' => 'published', 'published_at' => now()]);
         ActivityLog::record($request->user(), 'question.published', $question);
+        \App\Support\SafeNotify::send($question->asker, new QuestionActivityNotification($question, 'published'));
 
         return back()->with('status', 'প্রশ্নোত্তর প্রকাশিত হয়েছে।');
     }
@@ -102,6 +110,7 @@ class QuestionController extends Controller
             'rejection_reason' => $data['rejection_reason'] ?? null,
         ]);
         ActivityLog::record($request->user(), 'question.rejected', $question);
+        \App\Support\SafeNotify::send($question->asker, new QuestionActivityNotification($question, 'rejected'));
 
         return back()->with('status', 'প্রশ্নটি বাতিল করা হয়েছে।');
     }
@@ -110,6 +119,11 @@ class QuestionController extends Controller
     public function toBlog(Request $request, Question $question)
     {
         abort_unless($question->isPublished(), 422, 'শুধু প্রকাশিত প্রশ্নোত্তর ব্লগে নেওয়া যায়।');
+
+        $existing = BlogPost::where('question_id', $question->id)->first();
+        if ($existing) {
+            return back()->with('status', 'এই প্রশ্নোত্তরটি আগেই ব্লগে প্রকাশিত হয়েছে।');
+        }
 
         $category = BlogCategory::firstOrCreate(
             ['slug' => 'prosno-uttor'],
@@ -120,7 +134,7 @@ class QuestionController extends Controller
             'category_id' => $category->id,
             'author_id' => $question->answered_by ?? $request->user()->id,
             'title' => 'প্রশ্ন: '.mb_substr($question->question, 0, 120),
-            'slug' => 'prosno-'.$question->id.'-'.now()->format('Ymd'),
+            'slug' => 'prosno-'.$question->id,
             'excerpt' => mb_substr($question->question, 0, 200),
             'body' => "প্রশ্ন: ".$question->question."\n\nউত্তর (".$question->speaker->name."): ".$question->answer,
             'status' => 'published',

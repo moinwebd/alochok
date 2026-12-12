@@ -5,7 +5,7 @@
 <h1 class="text-3xl font-bold text-emerald-950">বুকিং — {{ $booking->date->format('d M Y') }}</h1>
 <div class="mt-4 max-w-2xl rounded-lg border border-line bg-white p-6">
     <dl class="space-y-2 text-sm">
-        <div class="flex justify-between"><dt class="text-stone-500">বক্তা</dt><dd class="font-semibold"><a href="{{ route('speakers.show', $booking->speaker->slug) }}" class="hover:underline">{{ $booking->speaker->name }}</a></dd></div>
+        <div class="flex justify-between"><dt class="text-stone-500">বক্তা</dt><dd class="font-semibold">@if($booking->speaker->status === 'published' && $booking->speaker->verified)<a href="{{ route('speakers.show', $booking->speaker->slug) }}" class="hover:underline">{{ $booking->speaker->name }}</a>@else{{ $booking->speaker->name }}@endif</dd></div>
         <div class="flex justify-between"><dt class="text-stone-500">আয়োজক</dt><dd>{{ $booking->organiser->name }}</dd></div>
         <div class="flex justify-between"><dt class="text-stone-500">অবস্থা</dt><dd>{{ __('ui.status.'.$booking->status) }}</dd></div>
         <div class="flex justify-between"><dt class="text-stone-500">অনুষ্ঠানের ধরন</dt><dd>{{ $booking->event_type ?? '—' }}</dd></div>
@@ -28,7 +28,7 @@
             @csrf
             <label for="meeting_link" class="text-sm font-semibold">অনলাইন অনুষ্ঠানের মিটিং লিংক (যেমন Google Meet)</label>
             <div class="mt-2 flex gap-2">
-                <input id="meeting_link" type="url" name="meeting_link" required value="{{ old('meeting_link', $booking->meeting_link) }}" placeholder="https://meet.google.com/..." class="min-w-0 flex-1 rounded-md border border-line px-3 py-2">
+                <input id="meeting_link" type="url" name="meeting_link" value="{{ old('meeting_link', $booking->meeting_link) }}" placeholder="https://meet.google.com/... (খালি রাখলে লিংক সরবে)" class="min-w-0 flex-1 rounded-md border border-line px-3 py-2">
                 <button type="submit" class="btn-primary btn-sm">সংরক্ষণ করুন</button>
             </div>
             <p class="mt-1 text-xs text-stone-500">লিংকটি দেখতে পাবেন শুধু এই বুকিংয়ের আয়োজক ও আপনি — প্রকাশ্যে কখনো নয়।</p>
@@ -58,10 +58,18 @@
         </div>
     @endif
 
-    @if(in_array($booking->status, ['requested', 'confirmed']))
+    @if(in_array($booking->status, ['requested', 'confirmed']) && (auth()->id() === $booking->organiser_id || auth()->user()->isAdmin()))
         <form method="POST" action="{{ route('bookings.payment.store', $booking) }}" class="mt-5 rounded-md border border-line bg-white p-4">
             @csrf
             <h2 class="font-semibold text-emerald-900">অগ্রিম পেমেন্ট রেকর্ড করুন</h2>
+            @if(config('payments.bkash_number') || config('payments.nagad_number'))
+                <p class="mt-1 text-sm text-stone-700">টাকা পাঠান:
+                    @if(config('payments.bkash_number')) বিকাশ <strong>{{ config('payments.bkash_number') }}</strong>@endif
+                    @if(config('payments.nagad_number')) · নগদ <strong>{{ config('payments.nagad_number') }}</strong>@endif
+                </p>
+            @else
+                <p class="mt-1 rounded-md border border-amber-200 bg-amber-100 px-3 py-2 text-sm text-amber-900">প্রাপকের বিকাশ/নগদ নম্বর এখনো প্রকাশ করা হয়নি — টাকা পাঠানোর আগে অ্যাডমিনের সঙ্গে যোগাযোগ করে নম্বর নিশ্চিত করুন। ভুল নম্বরে টাকা পাঠাবেন না।</p>
+            @endif
             <p class="mt-1 text-xs text-stone-500">শুধু রেকর্ড — বিকাশ/নগদে টাকা পাঠানোর পর TrxID লিখুন। অ্যাডমিন যাচাই করে অনুমোদন করবেন।</p>
             <div class="mt-2 grid gap-2 sm:grid-cols-3">
                 <input type="number" name="amount_bdt" required min="1" placeholder="পরিমাণ (৳)" class="rounded-md border border-line px-3 py-2">
@@ -75,12 +83,29 @@
             <button type="submit" class="btn-outline btn-sm mt-3">রেকর্ড জমা দিন</button>
         </form>
     @endif
+    @if($booking->canBeReviewedBy(auth()->user()))
+        <form method="POST" action="{{ route('reviews.store', $booking->id) }}" class="mt-5 rounded-md border border-line bg-paper p-4">
+            @csrf
+            <h2 class="font-semibold text-emerald-900">আপনার অভিজ্ঞতা জানান</h2>
+            <div class="mt-2 flex flex-wrap items-end gap-3">
+                <label class="text-sm">রেটিং *
+                    <select name="rating" required class="mt-1 block rounded-md border border-line px-3 py-2">
+                        @for($i = 5; $i >= 1; $i--)<option value="{{ $i }}">{{ $i }} / ৫</option>@endfor
+                    </select>
+                </label>
+                <label class="flex-1 text-sm">মন্তব্য
+                    <input type="text" name="body" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+                </label>
+                <button type="submit" class="btn-primary btn-sm">রিভিউ জমা দিন</button>
+            </div>
+        </form>
+    @endif
     <div class="mt-5 flex flex-wrap gap-2">
         @if($booking->chatThread)
             <a href="{{ route('chat.show', $booking->chatThread) }}" class="btn-primary btn-sm">চ্যাট খুলুন</a>
         @endif
         @if(in_array($booking->status, ['requested', 'confirmed']))
-            <form method="POST" action="{{ route('bookings.cancel', $booking) }}" data-confirm="বুকিংটি বাতিল করতে চান?">@csrf<button type="submit" class="btn-outline-danger btn-sm">বুকিং বাতিল করুন</button></form>
+            <form method="POST" action="{{ route('bookings.cancel', $booking) }}" data-confirm="বুকিংটি বাতিল করতে চান?" class="flex gap-1">@csrf<input type="text" name="reason" required placeholder="বাতিলের কারণ *" class="rounded-md border border-line px-2 py-1 text-sm"><button type="submit" class="btn-outline-danger btn-sm">বুকিং বাতিল করুন</button></form>
         @endif
         <a href="{{ route('home') }}" class="btn-outline btn-sm">হোমপেজে ফিরুন</a>
     </div>

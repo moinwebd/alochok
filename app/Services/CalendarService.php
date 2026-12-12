@@ -12,6 +12,7 @@ use App\Models\WaitlistEntry;
 use App\Notifications\BookingCancelledNotification;
 use App\Notifications\BookingConfirmedNotification;
 use App\Notifications\BookingRequestedNotification;
+use App\Notifications\DecisionNotification;
 use App\Notifications\WaitlistOfferedNotification;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +42,7 @@ class CalendarService
      * Request a booking. Holds the date (slot -> pending) for 72h.
      * Throws ValidationException when the date is taken or unbookable.
      */
-    public function requestBooking(Speaker $speaker, User $organiser, array $data, bool $byAdmin = false): Booking
+    public function requestBooking(Speaker $speaker, User $organiser, array $data, bool $byAdmin = false, ?WaitlistEntry $waitlistOffer = null): Booking
     {
         $date = Carbon::parse($data['date'])->startOfDay();
 
@@ -51,7 +52,7 @@ class CalendarService
             ]);
         }
 
-        return DB::transaction(function () use ($speaker, $organiser, $data, $date, $byAdmin) {
+        return DB::transaction(function () use ($speaker, $organiser, $data, $date, $byAdmin, $waitlistOffer) {
             // Lock the slot row so two simultaneous requests cannot
             // both hold the same day.
             $slot = ScheduleSlot::where('speaker_id', $speaker->id)
@@ -60,7 +61,15 @@ class CalendarService
                 ->first();
 
             $taken = $slot && in_array($slot->status, ['pending', 'booked', 'blocked'], true);
-            if ($taken && ! ($slot->status === 'pending' && $speaker->allow_multiple_per_day)) {
+            // A waitlist offer holds the freed date for its organiser:
+            // the slot is pending with the offer marker, and only that
+            // organiser may convert it into a booking.
+            $isOwnOfferHold = $slot
+                && $slot->status === 'pending'
+                && ! $slot->booking_id
+                && $waitlistOffer
+                && $slot->note === 'waitlist_offer:'.$waitlistOffer->id;
+            if ($taken && ! $isOwnOfferHold && ! ($slot->status === 'pending' && $speaker->allow_multiple_per_day)) {
                 throw ValidationException::withMessages([
                     'date' => 'এই তারিখটি ইতিমধ্যে বুকড / অনুরোধ ঝুলে আছে। অপেক্ষমাণ তালিকায় নাম রাখতে পারেন।',
                 ]);
@@ -82,8 +91,12 @@ class CalendarService
             ]);
 
             $this->setSlot($speaker->id, $date->toDateString(), [
-                'status' => 'pending', 'booking_id' => $booking->id, 'district' => $data['district'] ?? null,
+                'status' => 'pending', 'booking_id' => $booking->id, 'district' => $data['district'] ?? null, 'note' => null,
             ]);
+
+            // Every booking opens its chat thread immediately, so the
+            // organiser and speaker can talk from the booking page.
+            app(ChatService::class)->threadFor($speaker, $organiser, $booking);
 
             ActivityLog::record($organiser, 'booking.requested', $booking, [
                 'speaker' => $speaker->name, 'date' => $date->toDateString(),
@@ -99,6 +112,16 @@ class CalendarService
     /** Confirm a requested booking: slot -> booked, reminders scheduled. */
     public function confirmBooking(Booking $booking, User $actor): Booking
     {
+        if ($booking->date->isPast()) {
+            throw ValidationException::withMessages([
+                'booking' => 'অনুষ্ঠানের তারিখ পেরিয়ে গেছে — এই বুকিং আর নিশ্চিত করা যাবে না।',
+            ]);
+        }
+        if ($booking->hold_expires_at && $booking->hold_expires_at->isPast()) {
+            throw ValidationException::withMessages([
+                'booking' => '৭২ ঘণ্টার ধরে-রাখার সময় শেষ — আয়োজককে নতুন অনুরোধ পাঠাতে বলুন।',
+            ]);
+        }
         if ($booking->status !== 'requested') {
             throw ValidationException::withMessages([
                 'booking' => 'শুধু অনুরোধের অবস্থায় থাকা বুকিং নিশ্চিত করা যায়।',
@@ -113,14 +136,15 @@ class CalendarService
             ]);
 
             $this->setSlot($booking->speaker_id, $booking->date->toDateString(), [
-                'status' => 'booked', 'booking_id' => $booking->id, 'district' => $booking->district,
+                'status' => 'booked', 'booking_id' => $booking->id, 'district' => $booking->district, 'note' => null,
             ]);
 
             app(ReminderService::class)->scheduleFor($booking);
 
             ActivityLog::record($actor, 'booking.confirmed', $booking);
-            $booking->organiser->notify(new BookingConfirmedNotification($booking));
-            $this->notifySpeaker($booking->speaker, new BookingConfirmedNotification($booking));
+            // The 'confirmed' reminder IS the confirmation notice —
+            // sending BookingConfirmedNotification too would duplicate it.
+            app(ReminderService::class)->sendConfirmed($booking->fresh());
 
             return $booking->fresh();
         });
@@ -136,7 +160,6 @@ class CalendarService
         }
 
         return DB::transaction(function () use ($booking, $actor, $reason) {
-            $wasConfirmed = $booking->status === 'confirmed';
             $booking->update([
                 'status' => 'cancelled',
                 'cancelled_reason' => $reason,
@@ -156,12 +179,12 @@ class CalendarService
 
             ActivityLog::record($actor, 'booking.cancelled', $booking, ['reason' => $reason]);
 
-            $booking->organiser->notify(new BookingCancelledNotification($booking, $reason));
+            \App\Support\SafeNotify::send($booking->organiser, new BookingCancelledNotification($booking, $reason));
             $this->notifySpeaker($booking->speaker, new BookingCancelledNotification($booking, $reason));
 
-            if ($wasConfirmed) {
-                $this->offerToNextWaitlisted($booking->speaker, $booking->date);
-            }
+            // Any cancellation that frees capacity — requested hold
+            // or confirmed booking — offers the date to the waitlist.
+            $this->offerToNextWaitlisted($booking->speaker, $booking->date);
 
             return $booking->fresh();
         });
@@ -187,6 +210,18 @@ class CalendarService
                 // booking for the same day, if one exists.
                 $this->repointSlotToLiveBooking($booking->speaker_id, $booking->date->toDateString());
                 ActivityLog::record(null, 'booking.hold_expired', $booking);
+                \App\Support\SafeNotify::send($booking->organiser, new DecisionNotification(
+                    'booking_hold_expired', 'বুকিং অনুরোধের সময় শেষ',
+                    $booking->speaker->name.'-এর '.$booking->date->format('d M Y').' তারিখের অনুরোধে ৭২ ঘণ্টায় সাড়া মেলেনি, তাই তারিখটি ছেড়ে দেওয়া হয়েছে। চাইলে নতুন অনুরোধ পাঠান।',
+                    route('speakers.show', $booking->speaker->slug),
+                    ['booking_id' => $booking->id],
+                ));
+                $this->notifySpeaker($booking->speaker, new DecisionNotification(
+                    'booking_hold_expired', 'বুকিং অনুরোধের সময় শেষ',
+                    $booking->date->format('d M Y').' তারিখের অনুরোধে ৭২ ঘণ্টায় সাড়া দেওয়া হয়নি, তাই তারিখটি ছেড়ে দেওয়া হয়েছে।',
+                    route('speaker.dashboard'),
+                    ['booking_id' => $booking->id],
+                ));
                 $released++;
             });
             $this->offerToNextWaitlisted($booking->speaker, $booking->date);
@@ -198,23 +233,57 @@ class CalendarService
     /** Offer a freed date to the first waiting organiser (24h to accept). */
     public function offerToNextWaitlisted(Speaker $speaker, Carbon $date): ?WaitlistEntry
     {
-        $entry = WaitlistEntry::where('speaker_id', $speaker->id)
-            ->whereDate('date', $date->toDateString())
-            ->waiting()
-            ->first();
-
-        if (! $entry) {
+        if (! $this->dateIsBookable($date->copy()->startOfDay())) {
             return null;
         }
 
-        $entry->update([
-            'status' => 'offered',
-            'offered_at' => now(),
-            'offered_expires_at' => now()->addHours(self::OFFER_HOURS),
-        ]);
-        $entry->organiser->notify(new WaitlistOfferedNotification($entry));
+        return DB::transaction(function () use ($speaker, $date) {
+            $entry = WaitlistEntry::where('speaker_id', $speaker->id)
+                ->whereDate('date', $date->toDateString())
+                ->waiting()
+                ->lockForUpdate()
+                ->first();
 
-        return $entry;
+            if (! $entry) {
+                return null;
+            }
+
+            $slot = ScheduleSlot::where('speaker_id', $speaker->id)
+                ->whereDate('date', $date->toDateString())
+                ->lockForUpdate()
+                ->first();
+
+            // Never offer a date that is actually taken: booked,
+            // blocked, held by a live booking (single-event speaker),
+            // or already held for another waitlist offer.
+            if ($slot && in_array($slot->status, ['booked', 'blocked'], true)) {
+                return null;
+            }
+            if ($slot && $slot->status === 'pending' && $slot->booking_id && ! $speaker->allow_multiple_per_day) {
+                return null;
+            }
+            if ($slot && $slot->status === 'pending' && ! $slot->booking_id
+                && is_string($slot->note) && str_starts_with($slot->note, 'waitlist_offer:')) {
+                return null;
+            }
+
+            $entry->update([
+                'status' => 'offered',
+                'offered_at' => now(),
+                'offered_expires_at' => now()->addHours(self::OFFER_HOURS),
+            ]);
+
+            // Hold the date for this organiser during the offer
+            // window so nobody else can take it from under them.
+            $this->setSlot($speaker->id, $date->toDateString(), [
+                'status' => 'pending', 'booking_id' => null,
+                'district' => null, 'note' => 'waitlist_offer:'.$entry->id,
+            ]);
+
+            \App\Support\SafeNotify::send($entry->organiser, new WaitlistOfferedNotification($entry));
+
+            return $entry;
+        });
     }
 
     /** Expire waitlist offers nobody accepted in time; offer the next. */
@@ -227,31 +296,75 @@ class CalendarService
             ->get();
 
         foreach ($offers as $entry) {
-            $entry->update(['status' => 'expired']);
-            $count++;
+            DB::transaction(function () use ($entry, &$count) {
+                $entry->update(['status' => 'expired']);
+                $count++;
+
+                // Release this offer's hold on the date (unless a live
+                // booking has since claimed the slot), then offer on.
+                $slot = ScheduleSlot::where('speaker_id', $entry->speaker_id)
+                    ->whereDate('date', $entry->date->toDateString())
+                    ->where('note', 'waitlist_offer:'.$entry->id)
+                    ->first();
+                if ($slot && ! $slot->booking_id) {
+                    $slot->update(['status' => 'free', 'district' => null, 'note' => null]);
+                    $this->repointSlotToLiveBooking($entry->speaker_id, $entry->date->toDateString());
+                }
+            });
             $this->offerToNextWaitlisted($entry->speaker, $entry->date);
         }
 
         return $count;
     }
 
-    /** Admin bulk-import of already-booked dates (old diary -> calendar). */
+    /** Admin/speaker bulk-import of already-booked dates (old diary). */
     public function importBookedDates(Speaker $speaker, array $dates, ?string $district = null, ?User $admin = null): int
     {
-        $count = 0;
+        return $this->importBookedDatesWithReport($speaker, $dates, $district, $admin)['imported'];
+    }
+
+    /**
+     * Import booked dates, skipping anything invalid, out of the
+     * 24-month window, duplicated, or conflicting with an existing
+     * pending/booked/blocked slot. Returns imported + skipped counts
+     * so the UI can report honestly instead of silently overwriting.
+     */
+    public function importBookedDatesWithReport(Speaker $speaker, array $dates, ?string $district = null, ?User $admin = null): array
+    {
+        $imported = 0;
+        $skipped = 0;
+        $seen = [];
         foreach ($dates as $raw) {
-            $date = Carbon::parse($raw)->startOfDay();
-            if (! $this->dateIsBookable($date) && ! $date->isFuture()) {
+            try {
+                $date = Carbon::parse($raw)->startOfDay();
+            } catch (\Throwable) {
+                $skipped++;
                 continue;
             }
-            $this->setSlot($speaker->id, $date->toDateString(), [
-                'status' => 'booked', 'district' => $district, 'note' => 'imported',
-            ]);
-            $count++;
-        }
-        ActivityLog::record($admin, 'schedule.imported', $speaker, ['count' => $count]);
+            $key = $date->toDateString();
+            if (isset($seen[$key]) || ! $this->dateIsBookable($date)) {
+                $skipped++;
+                continue;
+            }
+            $seen[$key] = true;
 
-        return $count;
+            $slot = ScheduleSlot::where('speaker_id', $speaker->id)
+                ->whereDate('date', $key)->first();
+            if ($slot && in_array($slot->status, ['pending', 'booked', 'blocked'], true)) {
+                $skipped++; // Never overwrite a live slot by import.
+                continue;
+            }
+            $this->setSlot($speaker->id, $key, [
+                'status' => 'booked', 'booking_id' => null,
+                'district' => $district, 'note' => 'imported',
+            ]);
+            $imported++;
+        }
+        ActivityLog::record($admin, 'schedule.imported', $speaker, [
+            'count' => $imported, 'skipped' => $skipped,
+        ]);
+
+        return ['imported' => $imported, 'skipped' => $skipped];
     }
 
     /** Block / unblock a day (holiday, travel, illness). */
@@ -261,14 +374,22 @@ class CalendarService
             ->whereDate('date', $date->toDateString())
             ->first();
 
-        if ($slot && $slot->status === 'booked') {
+        if ($blocked && $slot && in_array($slot->status, ['booked', 'pending'], true)) {
             throw ValidationException::withMessages([
-                'date' => 'বুকড তারিখ বন্ধ করা যাবে না — আগে বুকিং বাতিল করতে হবে।',
+                'date' => 'বুকড বা অনুরোধ ঝুলে থাকা তারিখ বন্ধ করা যাবে না — আগে বুকিং বাতিল করতে হবে।',
+            ]);
+        }
+        // An imported booked day has no booking behind it, so it can
+        // simply be freed again; a real booking must be cancelled.
+        $isImported = $slot && $slot->status === 'booked' && ! $slot->booking_id && $slot->note === 'imported';
+        if (! $blocked && $slot && in_array($slot->status, ['booked', 'pending'], true) && ! $isImported) {
+            throw ValidationException::withMessages([
+                'date' => 'এই তারিখে বুকিং বা অনুরোধ আছে — ফাঁকা করতে হলে আগে সেটি বাতিল করতে হবে।',
             ]);
         }
 
         $slot = $this->setSlot($speaker->id, $date->toDateString(), [
-            'status' => $blocked ? 'blocked' : 'free', 'booking_id' => null,
+            'status' => $blocked ? 'blocked' : 'free', 'booking_id' => null, 'note' => null,
         ]);
         ActivityLog::record($actor, $blocked ? 'schedule.blocked' : 'schedule.unblocked', $speaker, [
             'date' => $date->toDateString(),
@@ -300,6 +421,7 @@ class CalendarService
             'status' => $live->status === 'confirmed' ? 'booked' : 'pending',
             'booking_id' => $live->id,
             'district' => $live->district,
+            'note' => null,
         ]);
     }
 
@@ -326,10 +448,10 @@ class CalendarService
     private function notifySpeaker(Speaker $speaker, $notification): void
     {
         if ($speaker->user) {
-            $speaker->user->notify($notification);
+            \App\Support\SafeNotify::send($speaker->user, $notification);
         }
         if ($speaker->assistant_user_id && $speaker->assistant) {
-            $speaker->assistant->notify($notification);
+            \App\Support\SafeNotify::send($speaker->assistant, $notification);
         }
     }
 }

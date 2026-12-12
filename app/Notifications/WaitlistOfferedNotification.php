@@ -18,10 +18,11 @@ class WaitlistOfferedNotification extends Notification
             ->subject('আপনার পছন্দের তারিখ ফাঁকা হয়েছে — '.$this->entry->date->format('d M Y'))
             ->line('বক্তা: '.$this->entry->speaker->name)
             ->line('২৪ ঘণ্টার মধ্যে বুকিং নিশ্চিত করুন, নইলে পরের জন সুযোগ পাবেন।')
-            ->action('বুকিং করুন', url('/bokta/'.$this->entry->speaker->slug));
+            ->action('সুযোগটি নিন', route('organiser.dashboard'));
     }
     public function toArray($notifiable): array {
         return ['type' => 'waitlist_offered', 'speaker' => $this->entry->speaker->name,
+            'speaker_id' => $this->entry->speaker_id, 'entry_id' => $this->entry->id,
             'date' => $this->entry->date->toDateString()];
     }
 }

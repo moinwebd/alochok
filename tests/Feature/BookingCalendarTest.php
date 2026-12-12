@@ -107,8 +107,12 @@ class BookingCalendarTest extends AlochokTestCase
 
         $calendar->cancelBooking($booking->fresh(), $admin, 'আয়োজক বাতিল করেছেন।');
 
-        $this->assertSame('free', ScheduleSlot::where('speaker_id', $speaker->id)->whereDate('date', $date->toDateString())->first()->status);
+        // The freed date is held (pending) for the waitlisted
+        // organiser during the 24h offer window.
+        $slot = ScheduleSlot::where('speaker_id', $speaker->id)->whereDate('date', $date->toDateString())->first();
+        $this->assertSame('pending', $slot->status);
         $entry = WaitlistEntry::first();
+        $this->assertSame('waitlist_offer:'.$entry->id, $slot->note);
         $this->assertSame('offered', $entry->status);
         $this->assertNotNull($entry->offered_expires_at);
 

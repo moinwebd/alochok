@@ -15,35 +15,44 @@ class SpeakerController extends Controller
         $query = Speaker::published()->verified()->with(['district', 'division']);
 
         $category = $request->input('category');
-        if ($category && isset(Speaker::CATEGORIES[$category])) {
+        if (is_string($category) && isset(Speaker::CATEGORIES[$category])) {
             $query->where('category', $category);
         } else {
             $category = null;
         }
-        if ($request->filled('q')) {
+        // Only scalar filter values are honoured; array input is ignored.
+        if (is_string($request->input('q')) && $request->filled('q')) {
             $query->search($request->input('q'));
         }
-        if ($request->filled('topic')) {
+        if (is_string($request->input('topic')) && $request->filled('topic')) {
             $query->whereJsonContains('topics', $request->input('topic'));
         }
-        if ($request->filled('district')) {
+        if (is_scalar($request->input('district')) && $request->filled('district')) {
             $query->where('district_id', $request->input('district'));
         }
-        if ($request->filled('division')) {
+        if (is_scalar($request->input('division')) && $request->filled('division')) {
             $query->where('division_id', $request->input('division'));
         }
-        if ($request->filled('fee_type')) {
+        if (is_string($request->input('fee_type')) && $request->filled('fee_type')) {
             $query->where('fee_type', $request->input('fee_type'));
         }
         if ($request->filled('online')) {
             $query->where('online_available', true);
         }
-        // "Who is free on this date" — exclude speakers with a
-        // pending/booked/blocked slot that day (unless multi-per-day).
-        if ($request->filled('date')) {
-            $date = Carbon::parse($request->input('date'))->toDateString();
+        // "Who is free on this date" — exclude speakers taken that
+        // day. A pending slot does not exclude a multi-event speaker
+        // (they can still take another event); booked/blocked does.
+        $date = $this->parseDate($request->input('date'));
+        if ($date) {
             $query->whereDoesntHave('slots', function ($q) use ($date) {
-                $q->whereDate('date', $date)->whereIn('status', ['pending', 'booked', 'blocked']);
+                $q->whereDate('date', $date->toDateString())
+                    ->where(function ($q) {
+                        $q->whereIn('status', ['booked', 'blocked'])
+                            ->orWhere(function ($q) {
+                                $q->where('status', 'pending')
+                                    ->whereHas('speaker', fn ($s) => $s->where('allow_multiple_per_day', false));
+                            });
+                    });
             });
         }
 
@@ -66,9 +75,7 @@ class SpeakerController extends Controller
         $speaker->increment('views_count');
 
         // Calendar month to show (within the 24-month window).
-        $month = $request->filled('month')
-            ? Carbon::parse($request->input('month'))->startOfMonth()
-            : today()->startOfMonth();
+        $month = ($this->parseDate($request->input('month')) ?? today())->startOfMonth();
         $max = today()->addMonths(24)->startOfMonth();
         if ($month->greaterThan($max)) {
             $month = $max;
@@ -89,12 +96,26 @@ class SpeakerController extends Controller
 
     public function freeOnDate(Request $request)
     {
-        $date = $request->filled('date') ? Carbon::parse($request->input('date')) : today();
+        $date = $this->parseDate($request->input('date')) ?? today();
+        // Clamp into the bookable window: no past dates, max 24 months.
+        $date = $date->copy()->startOfDay()
+            ->max(today())
+            ->min(today()->addMonths(24)->endOfMonth());
         $category = $request->input('category');
+        if (! is_string($category) || ! isset(Speaker::CATEGORIES[$category])) {
+            $category = null;
+        }
         $speakers = Speaker::published()->verified()
-            ->when($category && isset(Speaker::CATEGORIES[$category]), fn ($q) => $q->where('category', $category))
+            ->when($category, fn ($q) => $q->where('category', $category))
             ->whereDoesntHave('slots', function ($q) use ($date) {
-                $q->whereDate('date', $date->toDateString())->whereIn('status', ['pending', 'booked', 'blocked']);
+                $q->whereDate('date', $date->toDateString())
+                    ->where(function ($q) {
+                        $q->whereIn('status', ['booked', 'blocked'])
+                            ->orWhere(function ($q) {
+                                $q->where('status', 'pending')
+                                    ->whereHas('speaker', fn ($s) => $s->where('allow_multiple_per_day', false));
+                            });
+                    });
             })
             ->orderByRaw(
                 '(select count(*) from premium_requests where premium_requests.speaker_id = speakers.id and premium_requests.status = ? and premium_requests.expires_at > ?) desc',
@@ -102,6 +123,21 @@ class SpeakerController extends Controller
             )
             ->orderBy('name')->paginate(12)->withQueryString();
 
-        return view('speakers.free-on-date', compact('speakers', 'date'));
+        $categories = Speaker::CATEGORIES;
+
+        return view('speakers.free-on-date', compact('speakers', 'date', 'categories', 'category'));
+    }
+
+    /** Parse a user-supplied date/month; invalid input means "ignore". */
+    private function parseDate($value): ?Carbon
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+        try {
+            return Carbon::parse($value);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

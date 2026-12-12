@@ -13,6 +13,11 @@
         <label for="title_en" class="text-sm font-semibold">শিরোনাম (English)</label>
         <input id="title_en" type="text" name="title_en" value="{{ old('title_en', $post->title_en) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
     </div>
+    <div>
+        <label for="slug" class="text-sm font-semibold">স্লাগ (URL)</label>
+        <input id="slug" type="text" name="slug" value="{{ old('slug', $post->slug) }}" placeholder="খালি রাখলে শিরোনাম থেকে তৈরি হবে; সম্পাদনায় খালি রাখলে আগেরটাই থাকবে" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+        @if($post->exists)<p class="mt-1 text-xs text-stone-500">স্লাগ বদলালে পুরোনো লিংক ভেঙে যাবে — দরকার না হলে বদলাবেন না।</p>@endif
+    </div>
     <div class="grid gap-4 sm:grid-cols-2">
         <div>
             <label for="category_id" class="text-sm font-semibold">বিভাগ</label>
@@ -36,9 +41,17 @@
         <textarea id="excerpt" name="excerpt" rows="2" class="mt-1 w-full rounded-md border border-line px-3 py-2">{{ old('excerpt', $post->excerpt) }}</textarea>
     </div>
     <div>
+        <label for="excerpt_en" class="text-sm font-semibold">সারাংশ (English)</label>
+        <textarea id="excerpt_en" name="excerpt_en" rows="2" class="mt-1 w-full rounded-md border border-line px-3 py-2">{{ old('excerpt_en', $post->excerpt_en) }}</textarea>
+    </div>
+    <div>
         <label for="body" class="text-sm font-semibold">লেখা *</label>
         <textarea id="body" name="body" rows="12" required class="mt-1 w-full rounded-md border border-line px-3 py-2">{{ old('body', $post->body) }}</textarea>
         <p class="mt-1 text-xs text-stone-500">বানানো সাক্ষাৎকার, উদ্ধৃতি বা ঘটনা লিখবেন না — শুধু যাচাই করা সাধারণ তথ্য ও গাইড।</p>
+    </div>
+    <div>
+        <label for="body_en" class="text-sm font-semibold">লেখা (English)</label>
+        <textarea id="body_en" name="body_en" rows="8" class="mt-1 w-full rounded-md border border-line px-3 py-2">{{ old('body_en', $post->body_en) }}</textarea>
     </div>
     <div>
         <label for="featured_image" class="text-sm font-semibold">ফিচার ছবি (≤200KB, JPEG/PNG/WebP)</label>

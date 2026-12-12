@@ -31,6 +31,9 @@ class AdminController extends Controller
             'prospectsNotContacted' => \App\Models\Prospect::where('status', 'not_contacted')->count(),
             'prospectsInProgress' => \App\Models\Prospect::whereIn('status', ['contacted', 'verification_in_progress'])->count(),
             'prospectsVerified' => \App\Models\Prospect::where('status', 'verified')->count(),
+            'unreadContact' => \App\Models\ContactMessage::whereNull('read_at')->count(),
+            'reverifyDue' => Speaker::where('verified', true)->whereNotNull('reverify_due_at')
+                ->where('reverify_due_at', '<=', now())->with('user')->orderBy('reverify_due_at')->take(10)->get(),
             'recentApplications' => VerificationApplication::pending()->with('speaker')->latest()->take(8)->get(),
             'recentBookings' => Booking::with('speaker', 'organiser')->latest()->take(8)->get(),
         ]);
