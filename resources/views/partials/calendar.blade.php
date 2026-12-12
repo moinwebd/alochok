@@ -1,7 +1,10 @@
 {{--
     Month calendar. Expects: $month (Carbon, first of month), $slots (keyed
     collection date string => ScheduleSlot), $speaker, $linkBooking (bool:
-    free days link to the booking form on the profile page).
+    free days link to the booking form on the profile page), $interactive
+    (bool, speaker dashboard: days respond to clicks — free/blocked days
+    fill the block form below via JS, booked/pending days link to the
+    booking detail; past days stay inert).
 --}}
 @php
     $start = $month->copy()->startOfMonth();
@@ -58,6 +61,41 @@
                 <a href="#booking-form" data-book-date="{{ $key }}" class="{{ $statusClass[$status] }} flex min-h-11 flex-col items-center justify-center rounded-md px-1 py-1 text-sm hover:ring-2 hover:ring-emerald-700" title="{{ $statusLabel[$status] }}">
                     <span>{{ $day }}</span>
                 </a>
+            @elseif(($interactive ?? false) && $status !== 'past')
+                @php
+                    $dayClass = $statusClass[$status].' flex min-h-11 w-full cursor-pointer flex-col items-center justify-center rounded-md px-1 py-1 text-sm hover:ring-2 hover:ring-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700';
+                    // Imported booked day: no booking behind it, so the
+                    // click fills the "free it again" form instead.
+                    $isImported = $status === 'booked' && $slot && ! $slot->booking_id && $slot->note === 'imported';
+                @endphp
+                @if($status === 'free' || $status === 'blocked' || $isImported)
+                    <button type="button" data-calendar-day data-date="{{ $key }}" data-action="{{ $status === 'free' ? 'block' : 'unblock' }}" aria-pressed="false" class="{{ $dayClass }}" title="{{ $status === 'free' ? 'ফাঁকা — ক্লিক করলে এই তারিখ বন্ধ করার ফর্মে বসবে' : ($isImported ? 'তুলে আনা বুকড তারিখ — ক্লিক করলে আবার ফাঁকা করার ফর্মে বসবে' : 'বন্ধ — ক্লিক করলে আবার ফাঁকা করার ফর্মে বসবে') }}">
+                        <span>{{ $day }}</span>
+                        @if($status === 'booked' && $district)
+                            <span class="max-w-full truncate text-[10px] leading-tight">{{ $district }}</span>
+                        @endif
+                    </button>
+                @elseif($slot?->booking_id)
+                    <a href="{{ route('bookings.show', $slot->booking_id) }}" data-calendar-day data-date="{{ $key }}" data-action="detail" class="{{ $dayClass }}" title="{{ $statusLabel[$status] }} — ক্লিক করলে বুকিংয়ের বিস্তারিত খুলবে@if($district) ({{ $district }})@endif">
+                        <span>{{ $day }}</span>
+                        @if($status === 'booked' && $district)
+                            <span class="max-w-full truncate text-[10px] leading-tight">{{ $district }}</span>
+                        @endif
+                    </a>
+                @elseif($status === 'pending')
+                    <a href="#requests" data-calendar-day data-date="{{ $key }}" data-action="requests" class="{{ $dayClass }}" title="অনুরোধ ঝুলে আছে — ক্লিক করলে বুকিং অনুরোধের তালিকায় যাবে">
+                        <span>{{ $day }}</span>
+                    </a>
+                @else
+                    {{-- Booked with no booking behind it and not imported:
+                         nothing safe to open, stays inert. --}}
+                    <span class="{{ $statusClass[$status] }} flex min-h-11 flex-col items-center justify-center rounded-md px-1 py-1 text-sm" title="{{ $statusLabel[$status] }}@if($district) — {{ $district }} @endif">
+                        <span>{{ $day }}</span>
+                        @if($status === 'booked' && $district)
+                            <span class="max-w-full truncate text-[10px] leading-tight">{{ $district }}</span>
+                        @endif
+                    </span>
+                @endif
             @else
                 <span class="{{ $statusClass[$status] }} flex min-h-11 flex-col items-center justify-center rounded-md px-1 py-1 text-sm" title="{{ $statusLabel[$status] }}@if($district) — {{ $district }} @endif">
                     <span>{{ $day }}</span>

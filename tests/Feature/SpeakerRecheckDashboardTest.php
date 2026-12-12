@@ -201,12 +201,15 @@ class SpeakerRecheckDashboardTest extends AlochokTestCase
             ]);
         }
 
-        $this->actingAs($speaker->user)->get(route('speaker.dashboard'))
-            ->assertOk()
+        $response = $this->actingAs($speaker->user)->get(route('speaker.dashboard'));
+        $response->assertOk()
             ->assertSee('আপনার পছন্দের তারিখ ফাঁকা হয়েছে')
             ->assertSee('আপনার প্রশ্নোত্তর প্রকাশিত হয়েছে')
-            ->assertDontSee('নতুন বুকিং অনুরোধ এসেছে')
-            ->assertDontSee($date);
+            ->assertDontSee('নতুন বুকিং অনুরোধ এসেছে');
+        // No raw ISO date as visible text (calendar day buttons
+        // legitimately carry it in their data-date attribute).
+        $visible = preg_replace('/data-date="[^"]*"/', '', $response->getContent());
+        $this->assertStringNotContainsString($date, $visible);
     }
 
     public function test_get_started_pending_and_approved_no_profile_do_not_loop(): void

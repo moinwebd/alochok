@@ -110,9 +110,13 @@
     <p class="mt-1 text-sm text-amber-900">৭২ ঘণ্টার মধ্যে সাড়া দিন — নইলে তারিখটি নিজে থেকে ছেড়ে দেওয়া হবে।@if(($requestsTotal ?? $requests->count()) > $requests->count()) সবচেয়ে কাছের {{ $requests->count() }}টি দেখানো হচ্ছে — মোট {{ $requestsTotal }}টি অপেক্ষমাণ আছে।@endif</p>
     <ul class="mt-3 space-y-2">
         @foreach($requests as $booking)
-            <li class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-white p-3 text-sm">
+            <li class="relative flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-white p-3 text-sm hover:border-amber-400">
+                {{-- Stretched link: the whole row opens the booking
+                     detail; inner forms/buttons sit above it (z-10)
+                     and keep working. --}}
+                <a href="{{ route('bookings.show', $booking) }}" class="absolute inset-0 rounded-md" aria-label="{{ $booking->date->format('d M Y') }} তারিখের বুকিং অনুরোধের বিস্তারিত দেখুন" title="ক্লিক করলে বুকিংয়ের বিস্তারিত খুলবে"></a>
                 <span class="min-w-0 break-words"><strong>{{ $booking->date->format('d M Y') }}</strong> · {{ $booking->district ?? '—' }} · {{ $booking->event_type ?? '' }} · আয়োজক: {{ $booking->organiser->name }}</span>
-                <span class="flex flex-wrap items-center gap-2">
+                <span class="relative z-10 flex flex-wrap items-center gap-2">
                     <form method="POST" action="{{ route('speaker.bookings.confirm', $booking) }}">@csrf<button type="submit" class="btn-primary btn-sm">নিশ্চিত করুন</button></form>
                     <form method="POST" action="{{ route('bookings.cancel', $booking) }}" data-confirm="এই বুকিং অনুরোধটি বাতিল করতে চান?" class="flex flex-wrap items-center gap-2">
                         @csrf
@@ -130,8 +134,9 @@
 
 <section id="calendar" class="mt-8 scroll-mt-24">
     <h2 class="text-xl font-bold text-emerald-950">আমার ক্যালেন্ডার</h2>
-    <div class="mt-3">@include('partials.calendar', ['month' => $month, 'slots' => $slots, 'speaker' => $speaker, 'linkBooking' => false, 'anchor' => 'calendar'])</div>
-    <form method="POST" action="{{ route('speaker.block') }}" class="mt-3 flex max-w-xl flex-wrap items-end gap-2 rounded-lg border border-line bg-white p-4">
+    <div class="mt-3">@include('partials.calendar', ['month' => $month, 'slots' => $slots, 'speaker' => $speaker, 'linkBooking' => false, 'interactive' => true, 'anchor' => 'calendar'])</div>
+    <p class="mt-2 text-sm text-stone-600">দিনে ক্লিক করলে নিচের ফর্মে তারিখ বসবে; বুকড দিনে ক্লিক করলে বুকিংয়ের বিস্তারিত খুলবে।</p>
+    <form id="block-form" method="POST" action="{{ route('speaker.block') }}" class="mt-3 flex max-w-xl scroll-mt-24 flex-wrap items-end gap-2 rounded-lg border border-line bg-white p-4">
         @csrf
         <div>
             <label for="block-date" class="text-sm font-semibold">তারিখ</label>
@@ -158,9 +163,10 @@
     @if($upcomingTotal > $upcoming->count())<p class="mt-1 text-sm text-stone-600">সবচেয়ে কাছের {{ $upcoming->count() }}টি দেখানো হচ্ছে — বাকিগুলো ক্যালেন্ডারে মাস বদলে দেখুন।</p>@endif
     <ul class="mt-3 space-y-2">
         @foreach($upcoming as $booking)
-            <li class="rounded-lg border border-line bg-white p-4 text-sm">
+            <li class="relative rounded-lg border border-line bg-white p-4 text-sm hover:border-emerald-700">
+                <a href="{{ route('bookings.show', $booking) }}" class="absolute inset-0 rounded-lg" aria-label="{{ $booking->date->format('d M Y') }} তারিখের বুকিংয়ের বিস্তারিত দেখুন" title="ক্লিক করলে বুকিংয়ের বিস্তারিত খুলবে"></a>
                 <strong>{{ $booking->date->format('d M Y') }}</strong> · {{ $booking->district ?? '—' }} · {{ $booking->venue ?? '' }} · {{ $booking->event_type ?? '' }}
-                <a href="{{ route('bookings.show', $booking) }}" class="ml-2 text-emerald-800 underline">বিস্তারিত</a>
+                <a href="{{ route('bookings.show', $booking) }}" class="relative z-10 ml-2 text-emerald-800 underline">বিস্তারিত</a>
             </li>
         @endforeach
     </ul>
@@ -295,4 +301,40 @@
     </ul>
 </section>
 @endif
+
+{{-- Calendar day click -> fill the block/unblock form below.
+     Booked/pending days are plain links and need no JS. No-ops
+     when the calendar or form is absent. --}}
+<script>
+(function () {
+    var form = document.getElementById('block-form');
+    var dateInput = document.getElementById('block-date');
+    var dateToInput = document.getElementById('block-date-to');
+    var stateSelect = document.getElementById('blocked');
+    var days = document.querySelectorAll('button[data-calendar-day]');
+    if (!form || !dateInput || !stateSelect || days.length === 0) return;
+
+    var selectedClasses = ['ring-2', 'ring-emerald-700', 'ring-offset-1'];
+
+    days.forEach(function (day) {
+        day.addEventListener('click', function () {
+            dateInput.value = day.getAttribute('data-date');
+            if (dateToInput) dateToInput.value = '';
+            stateSelect.value = day.getAttribute('data-action') === 'unblock' ? '0' : '1';
+            dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+            stateSelect.dispatchEvent(new Event('change', { bubbles: true }));
+
+            days.forEach(function (other) {
+                other.classList.remove.apply(other.classList, selectedClasses);
+                other.setAttribute('aria-pressed', 'false');
+            });
+            day.classList.add.apply(day.classList, selectedClasses);
+            day.setAttribute('aria-pressed', 'true');
+
+            form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            dateInput.focus({ preventScroll: true });
+        });
+    });
+})();
+</script>
 @endsection
