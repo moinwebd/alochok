@@ -56,14 +56,40 @@ class DashboardLayoutTest extends AlochokTestCase
         $html = $this->actingAs($speaker->user)->get(route('speaker.dashboard'))
             ->assertOk()->getContent();
 
-        // Nav only where it fits; hamburger below that.
-        $this->assertStringContainsString('hidden shrink-0 items-center gap-1 xl:flex', $html);
+        // Previous header restored (Moin, 12 Dec 2026): max-w-6xl
+        // container, nav from lg, chat from sm, ALOCHOK from sm,
+        // hamburger below lg only — with the no-wrap fix kept.
+        $this->assertStringContainsString('max-w-6xl flex-nowrap', $html);
+        $this->assertStringContainsString('hidden shrink-0 items-center gap-0.5 lg:flex', $html);
+        $this->assertStringContainsString('logo-english hidden sm:inline', $html);
+        $this->assertMatchesRegularExpression(
+            '/href="[^"]*\/chat" class="btn-outline btn-sm hidden sm:inline-block"/',
+            $html
+        );
         $this->assertStringContainsString('data-nav-toggle', $html);
-        $this->assertStringContainsString('max-w-7xl flex-nowrap', $html);
+        $this->assertStringContainsString('btn-outline btn-sm lg:hidden', $html);
+        $this->assertStringNotContainsString('xl:flex', $html);
+        $this->assertStringNotContainsString('2xl:inline-block', $html);
+        $this->assertStringNotContainsString('max-w-7xl', $html);
 
         $css = file_get_contents(resource_path('css/app.css'));
         $this->assertMatchesRegularExpression('/\.nav-link \{[^}]*whitespace-nowrap/', $css);
         $this->assertStringContainsString('.site-header .btn-outline', $css);
+        // lg-range tightening so the logged-in header fits on one line.
+        $this->assertStringContainsString('@media (min-width: 1024px) and (max-width: 1279.98px)', $css);
+    }
+
+    public function test_dashboard_quick_action_row_is_restored(): void
+    {
+        $speaker = $this->publishedSpeaker();
+
+        $this->actingAs($speaker->user)->get(route('speaker.dashboard'))
+            ->assertOk()
+            ->assertSee('প্রোফাইল সম্পাদনা')
+            ->assertSee('প্রিমিয়াম প্রোফাইল')
+            ->assertSee('মাসের রিপোর্ট')
+            ->assertSee('পুরোনো শিডিউল তুলুন')
+            ->assertSee('পাবলিক প্রোফাইল দেখুন');
     }
 
     public function test_summary_cards_count_real_bookings(): void

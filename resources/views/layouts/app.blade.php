@@ -33,24 +33,24 @@
         $unreadCount = auth()->check() ? auth()->user()->unreadNotifications()->count() : 0;
     @endphp
     <header class="site-header" data-site-header>
-        <div class="mx-auto flex max-w-7xl flex-nowrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <a href="{{ route('home') }}" class="flex shrink-0 items-baseline gap-2.5 whitespace-nowrap" aria-label="আলোচক — হোম">
+        <div class="mx-auto flex max-w-6xl flex-nowrap items-center justify-between gap-2 px-4 py-3 sm:px-6 xl:gap-3">
+            <a href="{{ route('home') }}" class="flex shrink-0 items-baseline gap-2 whitespace-nowrap xl:gap-2.5" aria-label="আলোচক — হোম">
                 <span class="logo-bengali">আলোচক</span>
-                <span class="logo-english hidden xl:inline">ALOCHOK</span>
+                <span class="logo-english hidden sm:inline">ALOCHOK</span>
             </a>
-            <nav class="hidden shrink-0 items-center gap-1 xl:flex" aria-label="{{ __('ui.nav.main') }}">
+            <nav class="hidden shrink-0 items-center gap-0.5 lg:flex xl:gap-1.5" aria-label="{{ __('ui.nav.main') }}">
                 @foreach($navLinks as $link)
                     <a href="{{ route($link['route']) }}" @class(['nav-link', 'nav-link-active' => $link['active']]) @if($link['active']) aria-current="page" @endif>{{ $link['label'] }}</a>
                 @endforeach
             </nav>
-            <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
-                <form method="POST" action="{{ route('locale.switch') }}" class="hidden sm:block">
+            <div class="flex shrink-0 items-center gap-1.5 xl:gap-2">
+                <form method="POST" action="{{ route('locale.switch') }}">
                     @csrf
                     <input type="hidden" name="locale" value="{{ app()->getLocale() === 'bn' ? 'en' : 'bn' }}">
                     <button type="submit" class="btn-outline btn-sm">{{ app()->getLocale() === 'bn' ? 'English' : 'বাংলা' }}</button>
                 </form>
                 @auth
-                    <a href="{{ route('chat.index') }}" class="btn-outline btn-sm hidden 2xl:inline-block">চ্যাট</a>
+                    <a href="{{ route('chat.index') }}" class="btn-outline btn-sm hidden sm:inline-block">চ্যাট</a>
                     <a href="{{ route('notifications.index') }}" class="btn-outline btn-sm" aria-label="{{ __('ui.nav.notifications') }}">
                         বিজ্ঞপ্তি @if($unreadCount > 0) ({{ $unreadCount }}) @endif
                     </a>
@@ -71,13 +71,13 @@
                     <a href="{{ route('login') }}" class="btn-outline btn-sm">{{ __('ui.nav.login') }}</a>
                     <a href="{{ route('register') }}" class="btn-primary btn-sm">{{ __('ui.nav.register') }}</a>
                 @endauth
-                <button type="button" data-nav-toggle aria-expanded="false" aria-label="মেনু" class="btn-outline btn-sm xl:hidden">
+                <button type="button" data-nav-toggle aria-expanded="false" aria-label="মেনু" class="btn-outline btn-sm lg:hidden">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
                     <span class="sr-only">মেনু</span>
                 </button>
             </div>
         </div>
-        <div data-mobile-nav class="hidden border-t border-line bg-white px-4 py-3 sm:px-6 xl:hidden">
+        <div data-mobile-nav class="hidden border-t border-line bg-white px-4 py-3 sm:px-6 lg:hidden">
             <nav aria-label="{{ __('ui.nav.main') }}">
                 @foreach($navLinks as $link)
                     <a href="{{ route($link['route']) }}" @class(['flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50', 'bg-emerald-100 font-bold text-emerald-950' => $link['active']]) @if($link['active']) aria-current="page" @endif>{{ $link['label'] }}</a>
@@ -95,11 +95,6 @@
                     <a href="{{ route('chat.index') }}" class="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50">চ্যাট</a>
                     <a href="{{ route('notifications.index') }}" class="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50">বিজ্ঞপ্তি @if($unreadCount > 0) ({{ $unreadCount }}) @endif</a>
                 @endauth
-                <form method="POST" action="{{ route('locale.switch') }}" class="sm:hidden">
-                    @csrf
-                    <input type="hidden" name="locale" value="{{ app()->getLocale() === 'bn' ? 'en' : 'bn' }}">
-                    <button type="submit" class="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50">{{ app()->getLocale() === 'bn' ? 'English' : 'বাংলা' }}</button>
-                </form>
             </nav>
         </div>
     </header>

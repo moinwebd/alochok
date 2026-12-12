@@ -276,4 +276,28 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+
+    // Copy-link share button (blog article page). Falls back to
+    // selecting a temporary input where the Clipboard API is absent.
+    document.querySelectorAll('[data-copy-link]').forEach((button) => {
+        button.addEventListener('click', async () => {
+            const url = button.dataset.copyLink || window.location.href;
+            const label = button.querySelector('[data-copy-label]');
+            const original = label?.textContent;
+            try {
+                await navigator.clipboard.writeText(url);
+            } catch {
+                const input = document.createElement('input');
+                input.value = url;
+                document.body.appendChild(input);
+                input.select();
+                document.execCommand('copy');
+                input.remove();
+            }
+            if (label) {
+                label.textContent = 'লিংক কপি হয়েছে';
+                window.setTimeout(() => { label.textContent = original; }, 2000);
+            }
+        });
+    });
 });

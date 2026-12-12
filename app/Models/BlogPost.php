@@ -69,6 +69,65 @@ class BlogPost extends Model
         return app()->getLocale() === 'en' && $this->body_en ? $this->body_en : $this->body;
     }
 
+    /**
+     * Honest reading time from the actual body length
+     * (~180 Bengali words a minute), never below one minute.
+     */
+    public function readingMinutes(): int
+    {
+        $words = preg_split('/\s+/u', trim(strip_tags($this->displayBody())), -1, PREG_SPLIT_NO_EMPTY);
+
+        return max(1, (int) ceil(count($words ?: []) / 180));
+    }
+
+    public function readingTimeLabel(): string
+    {
+        $minutes = strtr((string) $this->readingMinutes(), [
+            '0' => '০', '1' => '১', '2' => '২', '3' => '৩', '4' => '৪',
+            '5' => '৫', '6' => '৬', '7' => '৭', '8' => '৮', '9' => '৯',
+        ]);
+
+        return $minutes.' মিনিটে পড়ুন';
+    }
+
+    /**
+     * Body split into renderable blocks for the article page.
+     * Paragraphs are separated by blank lines in the stored text;
+     * a short standalone line that does not end like a sentence is
+     * treated as a real heading (with an anchor id), everything
+     * else stays a paragraph. Nothing is invented — the table of
+     * contents is built only from these detected headings.
+     *
+     * @return array<int, array{type: string, text: string, id: ?string}>
+     */
+    public function bodyBlocks(): array
+    {
+        $paragraphs = preg_split('/\R{2,}/u', trim($this->displayBody())) ?: [];
+        $blocks = [];
+        $headingIndex = 0;
+
+        foreach ($paragraphs as $paragraph) {
+            $text = trim($paragraph);
+            if ($text === '') {
+                continue;
+            }
+
+            $isHeading = mb_strlen($text) <= 70
+                && ! str_contains($text, "\n")
+                && ! preg_match('/[।.!?:;]$/u', $text)
+                && ! preg_match('/^[০-৯0-9]+[.।)]/u', $text);
+
+            if ($isHeading) {
+                $headingIndex++;
+                $blocks[] = ['type' => 'heading', 'text' => $text, 'id' => 'section-'.$headingIndex];
+            } else {
+                $blocks[] = ['type' => 'paragraph', 'text' => $text, 'id' => null];
+            }
+        }
+
+        return $blocks;
+    }
+
     public function metaTitle(): string
     {
         return $this->meta_title ?: $this->title;

@@ -29,6 +29,24 @@ class BlogSeeder extends Seeder
             ['name' => 'প্রশ্নোত্তর', 'name_en' => 'Q&A'],
         );
 
+        // Editorial categories from Moin's Blog Knowledge Hub brief
+        // (12 Dec 2026). Created empty for future articles — the
+        // public blog nav only lists categories that actually have
+        // published posts, so these never appear as having content
+        // until real articles are published in them.
+        foreach ([
+            ['slug' => 'bokta-jachai', 'name' => 'বক্তা যাচাই', 'name_en' => 'Speaker Verification'],
+            ['slug' => 'booking-jogajog', 'name' => 'বুকিং ও যোগাযোগ', 'name_en' => 'Booking & Contact'],
+            ['slug' => 'onusthan-ayojon', 'name' => 'অনুষ্ঠান আয়োজন', 'name_en' => 'Event Organising'],
+            ['slug' => 'tips', 'name' => 'টিপস', 'name_en' => 'Tips'],
+            ['slug' => 'platform-update', 'name' => 'প্ল্যাটফর্ম আপডেট', 'name_en' => 'Platform Updates'],
+        ] as $category) {
+            BlogCategory::firstOrCreate(
+                ['slug' => $category['slug']],
+                ['name' => $category['name'], 'name_en' => $category['name_en']],
+            );
+        }
+
         BlogPost::updateOrCreate(
             ['slug' => 'kivabe-mahfiler-bokta-book-korben'],
             [

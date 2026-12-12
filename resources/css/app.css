@@ -436,7 +436,7 @@
        Quiet deep-emerald links; the active page sits in a soft
        green pill with an amber dot. */
     .nav-link {
-        @apply inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2 text-[15px] font-semibold whitespace-nowrap text-emerald-950/70 transition duration-200 hover:bg-emerald-50 hover:text-emerald-900;
+        @apply inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-2 text-[15px] font-semibold whitespace-nowrap text-emerald-950/70 transition duration-200 hover:bg-emerald-50 hover:text-emerald-900;
     }
 
     /* Header actions never wrap into two lines (logged-in header
@@ -444,6 +444,29 @@
     .site-header .btn-outline,
     .site-header .btn-primary {
         white-space: nowrap;
+    }
+
+    /* lg range (1024–1279px): the previous header returns — nav
+       from lg, chat/dashboard from sm, ALOCHOK from sm, language
+       toggle always — tightened just enough that the logged-in
+       header (logo + 5 nav links + 5 action buttons) fits the
+       max-w-6xl container on one line without wrapping or
+       overflowing. xl and up keep the previous generous spacing. */
+    @media (min-width: 1024px) and (max-width: 1279.98px) {
+        .site-header .nav-link {
+            padding-inline: 0.5rem;
+            font-size: 14px;
+        }
+
+        .site-header .btn-sm {
+            padding-inline: 0.625rem;
+            font-size: 13px;
+        }
+
+        .site-header .logo-english {
+            font-size: 11px;
+            letter-spacing: 0.14em;
+        }
     }
 
     .nav-link-active {
@@ -1135,6 +1158,72 @@
 
     .speaker-card-premium:hover {
         --tw-ring-color: rgba(217, 155, 66, 0.85);
+    }
+
+    /* ---------- Blog Knowledge Hub (12 Dec 2026) ----------
+       Editorial cards on the same tokens. No stock photos: an
+       article without a featured image gets a branded khatam
+       lattice panel with the category initial, never a fake
+       photo. */
+    .blog-thumb {
+        @apply relative block aspect-[16/9] w-full overflow-hidden bg-emerald-100;
+    }
+
+    .blog-thumb img {
+        @apply h-full w-full object-cover transition duration-300;
+    }
+
+    .blog-card:hover .blog-thumb img {
+        transform: scale(1.03);
+    }
+
+    .blog-thumb-placeholder {
+        @apply flex h-full w-full items-center justify-center;
+        background-color: #e6efe9;
+        background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='72'%20height='72'%20viewBox='0%200%2072%2072'%3E%3Cg%20fill='none'%20stroke='%23123d35'%20stroke-opacity='0.12'%3E%3Crect%20x='22'%20y='22'%20width='28'%20height='28'/%3E%3Crect%20x='22'%20y='22'%20width='28'%20height='28'%20transform='rotate(45%2036%2036)'/%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    .blog-thumb-initial {
+        @apply flex h-16 w-16 items-center justify-center rounded-full bg-white/85 text-3xl font-bold text-emerald-800 ring-1 ring-emerald-800/15;
+    }
+
+    /* Category nav pill — active state mirrors the header nav. */
+    .blog-cat-link {
+        @apply inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-[15px] font-semibold whitespace-nowrap text-emerald-950/75 ring-1 ring-line transition duration-200 hover:bg-emerald-50 hover:text-emerald-900;
+    }
+
+    .blog-cat-link-active {
+        @apply bg-emerald-800 font-bold text-white ring-emerald-800 hover:bg-emerald-800 hover:text-white;
+    }
+
+    .blog-cat-count {
+        @apply rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-900;
+    }
+
+    .blog-cat-link-active .blog-cat-count {
+        @apply bg-white/20 text-white;
+    }
+
+    /* Article body: comfortable Bengali reading measure and rhythm. */
+    .article-body {
+        @apply text-[17px] leading-[1.9] text-stone-800;
+    }
+
+    .article-body p {
+        @apply mt-5 first:mt-0;
+    }
+
+    .article-body h2 {
+        @apply mt-10 scroll-mt-28 text-2xl font-bold text-emerald-950 first:mt-0;
+    }
+
+    .article-body h2::before {
+        content: '';
+        display: block;
+        width: 2rem;
+        height: 2px;
+        background: #d99b42;
+        margin-bottom: 0.75rem;
     }
 
 }

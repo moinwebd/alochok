@@ -17,8 +17,18 @@
             @if($speaker->designation)<span class="text-stone-500">{{ $speaker->designation }}</span>@endif
         </p>
     </div>
+</div>
+
+{{-- Quick actions — the previous dashboard's button row, restored
+     after the sidebar removal (Moin, 12 Dec 2026). --}}
+<div class="mt-4 flex flex-wrap gap-2">
+    <a href="{{ route('speaker.profile.edit') }}" class="btn-outline btn-sm">প্রোফাইল সম্পাদনা</a>
+    <a href="{{ route('speaker.premium.index') }}" class="btn-outline btn-sm">প্রিমিয়াম প্রোফাইল</a>
+    <a href="{{ route('speaker.premium.report') }}" class="btn-outline btn-sm">মাসের রিপোর্ট</a>
+    <a href="{{ route('speaker.import') }}" class="btn-outline btn-sm">পুরোনো শিডিউল তুলুন</a>
+    <a href="{{ route('chat.index') }}" class="btn-outline btn-sm">চ্যাট</a>
     @if($speaker->status === 'published')
-        <a href="{{ route('speakers.show', $speaker->slug) }}" class="btn-outline btn-sm shrink-0">পাবলিক প্রোফাইল দেখুন</a>
+        <a href="{{ route('speakers.show', $speaker->slug) }}" class="btn-outline btn-sm">পাবলিক প্রোফাইল দেখুন</a>
     @endif
 </div>
 

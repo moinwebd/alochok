@@ -6,8 +6,8 @@ return [
 
     'nav' => [
         'speakers' => 'Speakers',
-        'free_on_date' => 'Who is free on this date',
-        'how_verification_works' => 'How verification works',
+        'free_on_date' => 'Free on date',
+        'how_verification_works' => 'Verification',
         'about' => 'About',
         'privacy_policy' => 'Privacy Policy',
         'terms' => 'Terms',
