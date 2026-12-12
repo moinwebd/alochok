@@ -2,6 +2,13 @@ import './bootstrap';
 
 // Mobile navigation toggle.
 document.addEventListener('DOMContentLoaded', () => {
+    // Sticky header gains a soft shadow once the page scrolls.
+    const header = document.querySelector('[data-site-header]');
+    if (header) {
+        const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 8);
+        onScroll();
+        window.addEventListener('scroll', onScroll, { passive: true });
+    }
     const toggle = document.querySelector('[data-nav-toggle]');
     const nav = document.querySelector('[data-mobile-nav]');
     if (toggle && nav) {
@@ -48,8 +55,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const io = new IntersectionObserver((entries) => {
                 entries.forEach((entry) => {
                     if (entry.isIntersecting) {
-                        entry.target.classList.add('is-visible');
-                        io.unobserve(entry.target);
+                        const el = entry.target;
+                        const delay = Number(el.dataset.revealDelay || 0);
+                        if (delay > 0) {
+                            el.style.transitionDelay = `${delay}ms`;
+                            // Clear after the reveal so hover transitions
+                            // on the same element stay snappy.
+                            el.addEventListener('transitionend', () => {
+                                el.style.transitionDelay = '';
+                            }, { once: true });
+                        }
+                        el.classList.add('is-visible');
+                        io.unobserve(el);
                     }
                 });
             }, { threshold: 0.1 });

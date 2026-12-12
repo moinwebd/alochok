@@ -6,29 +6,37 @@
 @source '../**/*.js';
 
 /*
- * Alochok design system (same warm paper direction as MadrasaKhoj).
+ * Alochok design system — premium editorial direction (Moin's
+ * redesign brief, 12 Dec 2026).
  *
- * Direction: calm, warm, easy on the eyes — a soft printed page, not
- * a harsh screen. Warm paper background, warm-white cards, muted sage
- * emerald (never saturated), muted gold, soft warm-gray borders and
- * secondary text. No pure black anywhere: the darkest text is a soft
- * deep green, and solid saturated pills are replaced by gentle tints.
+ * Palette anchors from the brief: Deep Emerald #123D35 (primary),
+ * Forest Green #1B5B49 (secondary), Warm Amber #D99B42 (accent),
+ * Warm Ivory #FAF8F2 (background), White #FFFFFF (cards), Soft
+ * Green #E6EFE9, Main Text #25332F, Secondary Text #737B74,
+ * Borders #E7E5DC. The anchors are mapped onto the existing token
+ * names (emerald / stone / amber scales, paper, ink, line, gold,
+ * white) so every page — home, directory, free-on-date, profile,
+ * blog, auth, admin — re-skins consistently from this one file.
  *
- * The palette is set here in @theme so it flows to every page: the
- * default emerald / stone / amber / sky / red scales are overridden
- * with muted, slightly warmer values, and --color-white itself is a
- * warm white — so every bg-white card, chip, header, footer and form
- * field is warm without touching each view. No gradients, no
- * decorative animation.
+ * Scale mapping notes:
+ * - emerald-800 is the brief's Deep Emerald (primary buttons,
+ *   headings); emerald-700 is Forest Green (links, focus, hover);
+ *   emerald-100 is Soft Green (tints, active nav).
+ * - stone-900 is the brief's Main Text; stone-500/600 carry the
+ *   Secondary Text role, darkened a touch from #737B74 so small
+ *   Bengali meta text keeps AA contrast on ivory.
+ * - Amber #D99B42 is decorative only (rules, dots, borders) — it
+ *   fails text contrast on ivory. Amber text uses amber-800
+ *   (eyebrows) or amber-500 (large step numbers, large-text AA).
  *
- * Type: Hind Siliguri (Bengali + Latin) with Noto Sans Bengali as
- * fallback, loaded from Google Fonts in layouts/app.blade.php.
- * Inter carries the Latin brand line (alochok.com) via the
- * .logo-english class and the font-english utility. Bengali text
- * needs generous line-height —
- * 1.7 on body, 1.35 on headings — so it never feels cramped.
- * Headings are semibold (600), not bold — 600 reads calmer at
- * Bengali display sizes.
+ * No gradients, no glassmorphism, no emoji icons. The one motif is
+ * the low-opacity eight-point-star (khatam) lattice, shared with
+ * the About page, used sparingly in the hero panel and CTA band.
+ *
+ * Type: Hind Siliguri (Bengali) with Noto Sans Bengali as fallback,
+ * Inter for Latin — loaded from Google Fonts in the layouts.
+ * Bengali text needs generous line-height — 1.7 on body, 1.35 on
+ * headings — so it never feels cramped.
  */
 @theme {
     --font-sans: 'Hind Siliguri', 'Noto Sans Bengali', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -37,56 +45,67 @@
        glyphs, so Hind Siliguri follows it as fallback. */
     --font-english: 'Inter', 'Hind Siliguri', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-    /* Warm white everywhere (cards, header, footer, fields, chips). */
-    --color-white: #fdfcf7;
+    /* Pure white cards / header / fields on the ivory background. */
+    --color-white: #ffffff;
 
-    /* Muted sage emerald — the brand, softened and a touch warmer. */
-    --color-emerald-50: #edf3ec;
-    --color-emerald-100: #dfece2;
-    --color-emerald-200: #c2d8c8;
-    --color-emerald-300: #9dbfa8;
-    --color-emerald-600: #4a8a70;
-    --color-emerald-700: #3a7d63;
-    --color-emerald-800: #2f6b52;
-    --color-emerald-900: #24503f;
-    --color-emerald-950: #1d3a2d;
+    /* Emerald scale — 800 Deep Emerald (primary), 700 Forest Green
+       (secondary), 100 Soft Green (tints). */
+    --color-emerald-50: #eff5f1;
+    --color-emerald-100: #e6efe9;
+    --color-emerald-200: #c9ddd1;
+    --color-emerald-300: #9fc2b0;
+    --color-emerald-400: #5e9b82;
+    --color-emerald-500: #2e7a63;
+    --color-emerald-600: #22664f;
+    --color-emerald-700: #1b5b49;
+    --color-emerald-800: #123d35;
+    --color-emerald-900: #0e322c;
+    --color-emerald-950: #0a2721;
 
-    /* Warm stone — secondary text and borders, never cold gray. */
-    --color-stone-50: #f5f2e9;
-    --color-stone-100: #ece9dd;
-    --color-stone-200: #e2ddd0;
-    --color-stone-300: #d3cdbb;
-    --color-stone-400: #9d9684;
-    --color-stone-500: #6a6355;
-    --color-stone-600: #5d5646;
-    --color-stone-700: #57503f;
-    --color-stone-900: #2e2a22;
+    /* Stone scale — 900 Main Text, 500/600 secondary text,
+       200 the brief's border colour. */
+    --color-stone-50: #f5f4ee;
+    --color-stone-100: #efede4;
+    --color-stone-200: #e7e5dc;
+    --color-stone-300: #d8d5c8;
+    --color-stone-400: #a8aea6;
+    --color-stone-500: #6b736c;
+    --color-stone-600: #5b635e;
+    --color-stone-700: #454f4a;
+    --color-stone-800: #333e39;
+    --color-stone-900: #25332f;
 
-    /* Muted gold — soft accent, never glaring. */
-    --color-amber-100: #f7ecd2;
-    --color-amber-200: #f0dcab;
-    --color-amber-300: #e3c07e;
-    --color-amber-400: #d9a94e;
-    --color-amber-600: #a97f2e;
-    --color-amber-900: #6d4f16;
-    --color-amber-950: #4a3208;
+    /* Warm amber scale — 400 is the brief's accent (decorative);
+       500 large numbers, 800 small eyebrow text. */
+    --color-amber-100: #f9eedc;
+    --color-amber-200: #f2dfba;
+    --color-amber-300: #e9c888;
+    --color-amber-400: #d99b42;
+    --color-amber-500: #c98a33;
+    --color-amber-600: #a9722a;
+    --color-amber-700: #8f5e21;
+    --color-amber-800: #734a1a;
+    --color-amber-900: #5c3b15;
+    --color-amber-950: #3e270d;
 
-    /* Dusty teal (was cool sky blue) — gender / review badges. */
-    --color-sky-100: #e0e9e4;
-    --color-sky-900: #33584a;
+    /* Dusty teal — gender / review badges, harmonised. */
+    --color-sky-100: #e4efea;
+    --color-sky-900: #2e5246;
 
     /* Muted reds — functional errors / danger only. */
-    --color-red-50: #fdf3ef;
-    --color-red-100: #f9e9e3;
-    --color-red-600: #c0432f;
-    --color-red-700: #a83a28;
-    --color-red-800: #8f3222;
-    --color-red-900: #7a2c1e;
+    --color-red-50: #fbf1ed;
+    --color-red-100: #f7e4dc;
+    --color-red-200: #efc9bb;
+    --color-red-300: #e3a98f;
+    --color-red-600: #bc4430;
+    --color-red-700: #a03a29;
+    --color-red-800: #84301f;
+    --color-red-900: #6e2819;
 
-    --color-paper: #f7f5ee;
-    --color-ink: #33413a;
-    --color-line: #e4dfd0;
-    --color-gold: #c08a2d;
+    --color-paper: #faf8f2;
+    --color-ink: #25332f;
+    --color-line: #e7e5dc;
+    --color-gold: #d99b42;
 }
 
 @layer base {
@@ -100,11 +119,11 @@
     }
 
     ::selection {
-        background: #d9e8d2;
+        background: #d7e8dc;
     }
 
     :focus-visible {
-        outline: 2px solid #3a7d63;
+        outline: 2px solid #1b5b49;
         outline-offset: 2px;
         border-radius: 4px;
     }
@@ -124,15 +143,15 @@
        component class, so the shared base is repeated in each
        variant instead of a .btn helper. */
     .btn-primary {
-        @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-emerald-900;
+        @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-[15px] font-semibold text-white shadow-[0_1px_2px_rgba(18,61,53,0.18)] transition duration-200 hover:bg-emerald-700 active:translate-y-px;
     }
 
     .btn-gold {
-        @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-[15px] font-semibold text-emerald-950 transition-colors duration-200 hover:bg-amber-300;
+        @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-[15px] font-semibold text-emerald-950 transition duration-200 hover:bg-amber-300 active:translate-y-px;
     }
 
     .btn-outline {
-        @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-[15px] font-semibold text-emerald-900 ring-1 ring-emerald-800/30 transition-colors duration-200 hover:bg-emerald-50 hover:ring-emerald-800;
+        @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-[15px] font-semibold text-emerald-900 ring-1 ring-emerald-800/25 transition duration-200 hover:bg-emerald-50 hover:ring-emerald-700 active:translate-y-px;
     }
 
     .btn-danger {
@@ -144,25 +163,26 @@
     }
 
     .btn-sm {
-        @apply min-h-9 px-3 py-1.5 text-sm;
+        /* 44px minimum touch target, same as the base buttons. */
+        @apply min-h-11 px-3.5 py-2 text-sm;
     }
 
     /* ---------- Cards ----------
-       Warm-white surface, soft warm border, one diffused soft shadow
-       (never a hard drop shadow), slightly larger radius. */
+       Pure-white surface on ivory, hairline border, one diffused
+       deep-emerald-tinted shadow (never a hard drop shadow),
+       14px radius per the brief. */
     .card {
-        @apply rounded-[1.25rem] bg-white shadow-[0_1px_3px_rgba(58,69,60,0.05),0_10px_28px_rgba(58,69,60,0.05)] ring-1 ring-line;
+        @apply rounded-[14px] bg-white shadow-[0_1px_3px_rgba(18,61,53,0.05),0_12px_32px_rgba(18,61,53,0.06)] ring-1 ring-line;
     }
 
     .card-hover {
-        @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(58,69,60,0.06),0_16px_36px_rgba(58,69,60,0.09)] hover:ring-emerald-800/25;
+        @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(18,61,53,0.06),0_18px_40px_rgba(18,61,53,0.10)] hover:ring-emerald-700/30;
     }
 
-    /* Flat card — the same warm surface as .card but without the
-       shadow: calmer, less visual noise. Used on the representative
-       profile pages (view / edit / branding). */
+    /* Flat card — the same white surface as .card but without the
+       shadow: calmer, less visual noise. */
     .card-flat {
-        @apply rounded-2xl bg-white ring-1 ring-line;
+        @apply rounded-[14px] bg-white ring-1 ring-line;
     }
 
     /* Small section heading inside cards and form groups — one step
@@ -284,16 +304,28 @@
     }
 
     .chip {
-        @apply inline-flex items-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-emerald-900 shadow-sm ring-1 ring-line transition hover:text-emerald-800 hover:ring-emerald-700;
+        @apply inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-[15px] font-semibold text-emerald-950 shadow-[0_1px_2px_rgba(18,61,53,0.05)] ring-1 ring-line transition duration-200 hover:-translate-y-px hover:bg-emerald-50 hover:text-emerald-800 hover:ring-emerald-700/50;
     }
 
-    /* ---------- Headings ---------- */
+    /* Amber dot before a topic chip label (decorative accent). */
+    .chip::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 9999px;
+        background: #d99b42;
+        flex-shrink: 0;
+    }
+
+    /* ---------- Headings ----------
+       Eyebrow: small amber-brown caps (AA on ivory) — the bright
+       amber itself is reserved for rules and dots. */
     .eyebrow {
-        @apply text-xs font-bold tracking-[0.14em] text-emerald-800 uppercase;
+        @apply text-xs font-bold tracking-[0.14em] text-amber-800 uppercase;
     }
 
     .section-title {
-        @apply text-xl font-semibold text-emerald-950;
+        @apply text-2xl font-bold text-emerald-950;
     }
 
     .page-sub {
@@ -301,13 +333,13 @@
     }
 
     .link {
-        @apply font-semibold text-emerald-800 underline decoration-emerald-800/30 underline-offset-2 hover:decoration-emerald-800;
+        @apply font-semibold text-emerald-800 underline decoration-emerald-700/40 underline-offset-2 hover:decoration-emerald-800;
     }
 
-    /* Footer links: quiet stone, forest on hover, smooth colour
-       change — no underline, the footer stays calm. */
+    /* Footer links on the deep-emerald footer: soft ivory-green,
+       white on hover with an amber underline slide. */
     .footer-link {
-        @apply text-stone-600 transition-colors duration-200 hover:text-emerald-900;
+        @apply text-emerald-100/80 transition-colors duration-200 hover:text-white;
     }
 
     /* ---------- Brand lockup (header, footer, admin sidebar) ----------
@@ -320,34 +352,181 @@
        text-white utility (utilities beat @layer components). */
     .logo-bengali {
         font-family: 'Hind Siliguri', 'Noto Sans Bengali', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-        font-size: 25px;
+        font-size: 27px;
         font-weight: 700;
         line-height: 1.3;
         letter-spacing: -0.4px;
-        color: #20503c;
+        color: #123d35;
     }
 
     .logo-english {
         font-family: 'Inter', 'Hind Siliguri', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-        font-size: 13px;
-        font-weight: 600;
+        font-size: 12px;
+        font-weight: 700;
         line-height: 1.4;
-        letter-spacing: 0.15px;
-        color: #2f6b52;
+        letter-spacing: 0.22em;
+        color: #a9722a;
     }
 
-    /* ---------- Header navigation ---------- */
+    /* ---------- Site header ----------
+       Sticky ivory-white bar; a soft shadow appears once the page
+       scrolls (JS toggles .is-scrolled). */
+    .site-header {
+        @apply sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur transition-shadow duration-200;
+    }
+
+    .site-header.is-scrolled {
+        box-shadow: 0 8px 28px rgba(18, 61, 53, 0.08);
+    }
+
+    /* ---------- Header navigation ----------
+       Quiet deep-emerald links; the active page sits in a soft
+       green pill with an amber dot. */
     .nav-link {
-        @apply rounded-lg px-3 py-2 text-[15px] font-semibold text-emerald-950/75 transition hover:bg-emerald-50 hover:text-emerald-900;
+        @apply inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-2 text-[15px] font-semibold text-emerald-950/70 transition duration-200 hover:bg-emerald-50 hover:text-emerald-900;
     }
 
     .nav-link-active {
-        @apply bg-emerald-800 text-white hover:bg-emerald-800 hover:text-white;
+        @apply bg-emerald-100 font-bold text-emerald-950 hover:bg-emerald-100 hover:text-emerald-950;
+    }
+
+    .nav-link-active::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 9999px;
+        background: #d99b42;
+        flex-shrink: 0;
+    }
+
+    /* ---------- Homepage hero ----------
+       Asymmetric editorial hero: copy + search on the left, a
+       deep-emerald "verification ledger" panel on the right listing
+       what verification actually checks (the product's real four
+       steps — no invented claims). The khatam lattice sits at low
+       opacity in amber, shared with the About page identity. */
+    .hero-panel {
+        @apply relative overflow-hidden rounded-[18px] bg-emerald-800 text-white shadow-[0_18px_44px_rgba(18,61,53,0.22)];
+    }
+
+    .hero-panel::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='72'%20height='72'%20viewBox='0%200%2072%2072'%3E%3Cg%20fill='none'%20stroke='%23d99b42'%20stroke-opacity='0.16'%3E%3Crect%20x='22'%20y='22'%20width='28'%20height='28'/%3E%3Crect%20x='22'%20y='22'%20width='28'%20height='28'%20transform='rotate(45%2036%2036)'/%3E%3C/g%3E%3C/svg%3E");
+        pointer-events: none;
+    }
+
+    .hero-check {
+        @apply relative flex items-start gap-3 border-t border-white/10 py-3.5 first:border-t-0;
+    }
+
+    .hero-check-icon {
+        @apply mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-300 ring-1 ring-amber-400/40;
+    }
+
+    .hero-check-icon svg {
+        @apply h-3.5 w-3.5;
+    }
+
+    /* Premium search card: white surface, generous padding, the
+       two fields and the button read as one instrument. */
+    .search-card {
+        @apply rounded-2xl bg-white p-2 shadow-[0_2px_6px_rgba(18,61,53,0.06),0_20px_44px_rgba(18,61,53,0.10)] ring-1 ring-line;
+    }
+
+    .search-field {
+        @apply min-h-12 w-full rounded-xl border border-transparent bg-stone-50 px-4 text-[15px] text-ink placeholder:text-stone-500 transition focus:border-emerald-700 focus:bg-white focus:ring-2 focus:ring-emerald-700/20 focus:outline-none;
+    }
+
+    /* ---------- Stats ledger band ---------- */
+    .stat-band {
+        @apply grid grid-cols-3 divide-x divide-line rounded-2xl bg-white py-5 shadow-[0_1px_3px_rgba(18,61,53,0.05)] ring-1 ring-line;
+    }
+
+    .stat-band-num {
+        @apply text-3xl font-bold text-emerald-800 sm:text-4xl;
+        line-height: 1.2;
+    }
+
+    .stat-band-label {
+        @apply mt-0.5 text-sm text-stone-600;
+    }
+
+    /* Amber tick above each stat number. */
+    .stat-band-tick {
+        @apply mx-auto mb-2 block h-0.5 w-7 rounded-full bg-amber-400;
+    }
+
+    /* ---------- Section header (eyebrow + title + side link) ---------- */
+    .section-head {
+        @apply flex flex-wrap items-end justify-between gap-3;
+    }
+
+    .section-more {
+        @apply inline-flex min-h-11 items-center gap-1.5 text-[15px] font-bold text-emerald-800 transition hover:text-emerald-700;
+    }
+
+    .section-more svg {
+        @apply h-4 w-4 transition-transform duration-200;
+    }
+
+    .section-more:hover svg {
+        transform: translateX(3px);
+    }
+
+    /* ---------- How it works steps ---------- */
+    .step {
+        @apply border-t-2 border-line pt-5;
+    }
+
+    .step-num {
+        @apply font-english text-4xl font-extrabold text-amber-500;
+        line-height: 1.1;
+    }
+
+    /* ---------- CTA band ---------- */
+    .cta-band {
+        @apply relative overflow-hidden rounded-[18px] bg-emerald-100 px-6 py-8 ring-1 ring-emerald-200 sm:px-10;
+    }
+
+    .cta-band::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='72'%20height='72'%20viewBox='0%200%2072%2072'%3E%3Cg%20fill='none'%20stroke='%23123d35'%20stroke-opacity='0.07'%3E%3Crect%20x='22'%20y='22'%20width='28'%20height='28'/%3E%3Crect%20x='22'%20y='22'%20width='28'%20height='28'%20transform='rotate(45%2036%2036)'/%3E%3C/g%3E%3C/svg%3E");
+        pointer-events: none;
+    }
+
+    /* ---------- Speaker card (home, directory, free-on-date) ----------
+       White card, consistent height via h-full + mt-auto footer,
+       avatar with a soft ring, hover elevation. */
+    .speaker-card {
+        @apply flex h-full flex-col rounded-[14px] bg-white p-5 shadow-[0_1px_3px_rgba(18,61,53,0.05),0_12px_32px_rgba(18,61,53,0.06)] ring-1 ring-line transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(18,61,53,0.06),0_18px_40px_rgba(18,61,53,0.10)] hover:ring-emerald-700/30;
+    }
+
+    .speaker-avatar {
+        @apply flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-100 text-xl font-bold text-emerald-800 ring-2 ring-emerald-100;
+    }
+
+    .speaker-avatar img {
+        @apply h-full w-full object-cover;
+    }
+
+    /* ---------- Site footer ----------
+       Deep-emerald editorial footer with an amber top rule. */
+    .site-footer {
+        @apply bg-emerald-800 text-emerald-50;
+        border-top: 3px solid #d99b42;
+    }
+
+    .footer-head {
+        @apply text-xs font-bold tracking-[0.14em] text-amber-300 uppercase;
     }
 
     /* ---------- Tables (admin) ---------- */
     .tbl-wrap {
-        @apply overflow-x-auto rounded-[1.25rem] bg-white shadow-[0_1px_3px_rgba(58,69,60,0.05),0_10px_28px_rgba(58,69,60,0.05)] ring-1 ring-line;
+        @apply overflow-x-auto rounded-[14px] bg-white shadow-[0_1px_3px_rgba(18,61,53,0.05),0_10px_28px_rgba(18,61,53,0.05)] ring-1 ring-line;
     }
 
     .tbl {
@@ -486,7 +665,7 @@
     .stat-card {
         /* Card base inlined: Tailwind v4 @apply cannot reference
            another custom component class (.card). */
-        @apply block rounded-[1.25rem] bg-white p-4 shadow-[0_1px_3px_rgba(58,69,60,0.05),0_10px_28px_rgba(58,69,60,0.05)] ring-1 ring-line transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(58,69,60,0.06),0_16px_36px_rgba(58,69,60,0.09)] hover:ring-emerald-800/25;
+        @apply block rounded-[14px] bg-white p-4 shadow-[0_1px_3px_rgba(18,61,53,0.05),0_10px_28px_rgba(18,61,53,0.05)] ring-1 ring-line transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(18,61,53,0.06),0_16px_36px_rgba(18,61,53,0.09)] hover:ring-emerald-800/25;
     }
 
     .stat-icon {
@@ -538,7 +717,7 @@
     /* ---------- Empty state ---------- */
     .empty-state {
         /* Card base inlined: see .stat-card above. */
-        @apply flex flex-col items-center gap-2 rounded-[1.25rem] bg-white px-6 py-10 text-center shadow-[0_1px_3px_rgba(58,69,60,0.05),0_10px_28px_rgba(58,69,60,0.05)] ring-1 ring-line;
+        @apply flex flex-col items-center gap-2 rounded-[14px] bg-white px-6 py-10 text-center shadow-[0_1px_3px_rgba(18,61,53,0.05),0_10px_28px_rgba(18,61,53,0.05)] ring-1 ring-line;
     }
 
     .empty-state svg {
@@ -566,7 +745,7 @@
     /* ---------- Leaflet map: inherit the site font, rounded popups. ---------- */
     .leaflet-container {
         font-family: inherit;
-        background: #e9ece1;
+        background: #eff5f1;
     }
 
     /* Brand map pin: muted sage dot with a white ring. The divIcon
@@ -582,7 +761,7 @@
         height: 14px;
         margin: 2px;
         border-radius: 9999px;
-        background: #3a7d63;
+        background: #1b5b49;
         border: 2.5px solid #ffffff;
         box-shadow: 0 1px 5px rgba(46, 61, 53, 0.35);
     }
@@ -600,30 +779,30 @@
 
     .leaflet-popup-content a {
         font-weight: 700;
-        color: #2f6b52;
+        color: #1b5b49;
     }
 
     .leaflet-popup-content .map-popup-meta {
         margin-top: 2px;
         font-size: 12px;
-        color: #6a6355;
+        color: #6b736c;
     }
 
     /* ---------- About page (Moin, 11 Dec 2026) ----------
-       Page-scoped tokens from the brief — deep forest #174C3C, soft
-       sage #E8F0E9, warm off-white #FAFAF6, muted gold #C5A46D, dark
-       charcoal #26332D — scoped under .about-page so the rest of the
-       site keeps its own tokens. No gradients: the decoration is a
+       Page-scoped tokens, aligned to the 12 Dec 2026 palette —
+       deep emerald #123D35, soft green #E6EFE9, warm ivory
+       #FAF8F2, warm amber #D99B42, main text #25332F — scoped
+       under .about-page. No gradients: the decoration is a
        low-opacity eight-point-star (khatam) lattice, an inline SVG.
-       Gold is used only for rules, rings and borders, never for
-       text — #C5A46D on cream fails AA contrast; the eyebrow and
-       numbers use forest green instead. */
+       Amber is used only for rules, rings and borders, never for
+       text — #D99B42 on ivory fails AA contrast; the eyebrow and
+       numbers use deep emerald instead. */
     .about-page {
-        --about-forest: #174c3c;
-        --about-sage: #e8f0e9;
-        --about-cream: #fafaf6;
-        --about-gold: #c5a46d;
-        --about-ink: #26332d;
+        --about-forest: #123d35;
+        --about-sage: #e6efe9;
+        --about-cream: #faf8f2;
+        --about-gold: #d99b42;
+        --about-ink: #25332f;
     }
 
     .about-hero {
@@ -632,7 +811,7 @@
 
     .about-motif {
         background-color: var(--about-sage);
-        background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='72'%20height='72'%20viewBox='0%200%2072%2072'%3E%3Cg%20fill='none'%20stroke='%23174c3c'%20stroke-opacity='0.12'%3E%3Crect%20x='22'%20y='22'%20width='28'%20height='28'/%3E%3Crect%20x='22'%20y='22'%20width='28'%20height='28'%20transform='rotate(45%2036%2036)'/%3E%3C/g%3E%3C/svg%3E");
+        background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='72'%20height='72'%20viewBox='0%200%2072%2072'%3E%3Cg%20fill='none'%20stroke='%23123d35'%20stroke-opacity='0.12'%3E%3Crect%20x='22'%20y='22'%20width='28'%20height='28'/%3E%3Crect%20x='22'%20y='22'%20width='28'%20height='28'%20transform='rotate(45%2036%2036)'/%3E%3C/g%3E%3C/svg%3E");
     }
 
     .about-h2 {
@@ -687,7 +866,7 @@
         align-items: center;
         justify-content: center;
         border-radius: 9999px;
-        background: #fdfcf7;
+        background: #ffffff;
         color: var(--about-forest);
         font-weight: 700;
         font-size: 1rem;

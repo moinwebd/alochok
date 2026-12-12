@@ -14,7 +14,7 @@
     <meta property="og:site_name" content="Alochok">
     <meta name="twitter:card" content="summary">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-    <meta name="theme-color" content="#174c3c">
+    <meta name="theme-color" content="#123d35">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -32,11 +32,11 @@
         ];
         $unreadCount = auth()->check() ? auth()->user()->unreadNotifications()->count() : 0;
     @endphp
-    <header class="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
-        <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-            <a href="{{ route('home') }}" class="flex items-baseline gap-2">
-                <span class="text-2xl font-bold leading-none text-emerald-900">আলোচক</span>
-                <span class="hidden font-english text-xs font-bold tracking-[0.2em] text-gold sm:inline">ALOCHOK</span>
+    <header class="site-header" data-site-header>
+        <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <a href="{{ route('home') }}" class="flex items-baseline gap-2.5" aria-label="আলোচক — হোম">
+                <span class="logo-bengali">আলোচক</span>
+                <span class="logo-english hidden sm:inline">ALOCHOK</span>
             </a>
             <nav class="hidden items-center gap-1.5 lg:flex" aria-label="{{ __('ui.nav.main') }}">
                 @foreach($navLinks as $link)
@@ -66,25 +66,30 @@
                     <a href="{{ route('login') }}" class="btn-outline btn-sm">{{ __('ui.nav.login') }}</a>
                     <a href="{{ route('register') }}" class="btn-primary btn-sm">{{ __('ui.nav.register') }}</a>
                 @endauth
-                <button type="button" data-nav-toggle aria-expanded="false" aria-label="মেনু" class="btn-outline btn-sm lg:hidden">মেনু</button>
+                <button type="button" data-nav-toggle aria-expanded="false" aria-label="মেনু" class="btn-outline btn-sm lg:hidden">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                    <span class="sr-only">মেনু</span>
+                </button>
             </div>
         </div>
-        <div data-mobile-nav class="hidden border-t border-line px-4 py-3 lg:hidden">
-            @foreach($navLinks as $link)
-                <a href="{{ route($link['route']) }}" class="block py-2 font-medium">{{ $link['label'] }}</a>
-            @endforeach
-            @auth
-                <a href="{{ route('chat.index') }}" class="block py-2 font-medium">চ্যাট</a>
-            @endauth
+        <div data-mobile-nav class="hidden border-t border-line bg-white px-4 py-3 sm:px-6 lg:hidden">
+            <nav aria-label="{{ __('ui.nav.main') }}">
+                @foreach($navLinks as $link)
+                    <a href="{{ route($link['route']) }}" @class(['flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50', 'bg-emerald-100 font-bold text-emerald-950' => $link['active']]) @if($link['active']) aria-current="page" @endif>{{ $link['label'] }}</a>
+                @endforeach
+                @auth
+                    <a href="{{ route('chat.index') }}" class="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50">চ্যাট</a>
+                @endauth
+            </nav>
         </div>
     </header>
 
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
         @if(session('status'))
-            <div class="mb-5 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900" role="status">{{ session('status') }}</div>
+            <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900" role="status">{{ session('status') }}</div>
         @endif
         @if($errors->any())
-            <div class="mb-5 rounded-md border border-red-100 bg-red-50 px-4 py-3 text-red-800" role="alert">
+            <div class="mb-5 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-red-800" role="alert">
                 <ul class="list-disc pl-5">
                     @foreach($errors->all() as $error)
                         <li>{{ $error }}</li>
@@ -95,35 +100,38 @@
         @yield('content')
     </main>
 
-    <footer class="border-t border-line bg-white">
-        <div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3">
+    <footer class="site-footer">
+        <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-3 sm:px-6">
             <div>
-                <p class="text-xl font-bold text-emerald-900">আলোচক</p>
-                <p class="mt-2 text-sm leading-relaxed text-stone-600">{{ __('ui.footer.tagline') }}</p>
+                <p class="flex items-baseline gap-2.5">
+                    <span class="text-2xl font-bold text-white">আলোচক</span>
+                    <span class="font-english text-xs font-bold tracking-[0.22em] text-amber-300">ALOCHOK</span>
+                </p>
+                <p class="mt-3 max-w-xs text-sm leading-relaxed text-emerald-100/80">{{ __('ui.footer.tagline') }}</p>
             </div>
             <div>
-                <p class="font-semibold text-emerald-900">{{ __('ui.footer.explore') }}</p>
-                <ul class="mt-2 space-y-1 text-sm">
-                    <li><a class="hover:underline" href="{{ route('speakers.index') }}">{{ __('ui.nav.speakers') }}</a></li>
-                    <li><a class="hover:underline" href="{{ route('speakers.free_on_date') }}">{{ __('ui.nav.free_on_date') }}</a></li>
-                    <li><a class="hover:underline" href="{{ route('blog.index') }}">ব্লগ</a></li>
-                    <li><a class="hover:underline" href="{{ route('how_verification_works') }}">{{ __('ui.nav.how_verification_works') }}</a></li>
-                    <li><a class="hover:underline" href="{{ route('applications.create') }}">{{ __('ui.nav.apply') }}</a></li>
+                <p class="footer-head">{{ __('ui.footer.explore') }}</p>
+                <ul class="mt-4 space-y-2.5 text-[15px]">
+                    <li><a class="footer-link" href="{{ route('speakers.index') }}">{{ __('ui.nav.speakers') }}</a></li>
+                    <li><a class="footer-link" href="{{ route('speakers.free_on_date') }}">{{ __('ui.nav.free_on_date') }}</a></li>
+                    <li><a class="footer-link" href="{{ route('blog.index') }}">ব্লগ</a></li>
+                    <li><a class="footer-link" href="{{ route('how_verification_works') }}">{{ __('ui.nav.how_verification_works') }}</a></li>
+                    <li><a class="footer-link" href="{{ route('applications.create') }}">{{ __('ui.nav.apply') }}</a></li>
                 </ul>
             </div>
             <div>
-                <p class="font-semibold text-emerald-900">{{ __('ui.footer.contact') }}</p>
-                <ul class="mt-2 space-y-1 text-sm">
-                    <li><a class="hover:underline" href="{{ route('about') }}">{{ __('ui.nav.about') }}</a></li>
-                    <li><a class="hover:underline" href="{{ route('privacy.show') }}">{{ __('ui.nav.privacy_policy') }}</a></li>
-                    <li><a class="hover:underline" href="{{ route('terms.show') }}">{{ __('ui.nav.terms') }}</a></li>
-                    <li><a class="hover:underline" href="{{ route('contact') }}">{{ __('ui.nav.contact') }}</a></li>
-                    <li class="pt-2 text-stone-500">{{ __('ui.footer.coverage') }} · {{ __('ui.footer.started') }}</li>
+                <p class="footer-head">{{ __('ui.footer.contact') }}</p>
+                <ul class="mt-4 space-y-2.5 text-[15px]">
+                    <li><a class="footer-link" href="{{ route('about') }}">{{ __('ui.nav.about') }}</a></li>
+                    <li><a class="footer-link" href="{{ route('privacy.show') }}">{{ __('ui.nav.privacy_policy') }}</a></li>
+                    <li><a class="footer-link" href="{{ route('terms.show') }}">{{ __('ui.nav.terms') }}</a></li>
+                    <li><a class="footer-link" href="{{ route('contact') }}">{{ __('ui.nav.contact') }}</a></li>
+                    <li class="pt-2 text-sm text-emerald-100/60">{{ __('ui.footer.coverage') }} · {{ __('ui.footer.started') }}</li>
                 </ul>
             </div>
         </div>
-        <div class="border-t border-line py-4 text-center text-xs text-stone-500">
-            আলোচক — যাচাই করা পরিচয়, সৎ শিডিউল। · Alochok
+        <div class="border-t border-white/10 py-5 text-center text-sm text-emerald-100/60">
+            আলোচক — যাচাই করা পরিচয়, সৎ শিডিউল। · <span class="font-english">Alochok</span>
         </div>
     </footer>
 </body>
