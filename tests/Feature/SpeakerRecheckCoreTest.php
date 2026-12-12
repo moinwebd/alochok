@@ -417,8 +417,8 @@ class SpeakerRecheckCoreTest extends AlochokTestCase
         $menu = $this->contextFor($unverified->user, 'speaker')->menu();
         $hrefs = collect($menu)->flatMap(fn ($s) => $s['items'])->pluck('href')->all();
 
-        $base = route('speaker.dashboard', ['speaker_id' => $verified->id]);
-        $this->assertContains($base.'#calendar', $hrefs);
+        $base = route('speaker.calendar', ['speaker_id' => $verified->id]);
+        $this->assertContains($base, $hrefs);
         $this->assertContains($base.'#requests', $hrefs);
     }
 }

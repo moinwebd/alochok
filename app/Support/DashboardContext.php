@@ -335,20 +335,19 @@ class DashboardContext
         $managed = $this->managedSpeakers();
         $hasProfile = $managed->isNotEmpty();
 
-        // The #calendar / #requests sections only exist on the
-        // verified-profile dashboard. When the selected profile is
+        // The booking calendar is its own page, live only for a
+        // verified profile. When the selected profile is
         // unverified but another managed profile IS verified, point
-        // the anchors at that profile's dashboard (speaker_id
-        // selects it); with no verified profile at all they would
-        // be dead, so point at the dashboard itself, which
+        // at that profile's calendar (speaker_id selects it); with
+        // no verified profile at all the calendar would only
+        // bounce back, so point at the dashboard itself, which
         // explains the get-started state.
-        $anchorBase = $dashboard;
-        if ($selected && $selected->verified) {
-            $anchorBase = $dashboard;
-        } elseif ($verified = $managed->firstWhere('verified', true)) {
-            $anchorBase = route('speaker.dashboard', ['speaker_id' => $verified->id]);
+        $calendarBase = route('speaker.calendar');
+        if (! ($selected && $selected->verified)
+            && $verified = $managed->firstWhere('verified', true)) {
+            $calendarBase = route('speaker.calendar', ['speaker_id' => $verified->id]);
         }
-        $anchorsLive = $selected && $selected->verified
+        $calendarLive = $selected && $selected->verified
             || $managed->contains(fn ($profile) => $profile->verified);
 
         // With no managed profile at all, profile / import /
@@ -361,8 +360,8 @@ class DashboardContext
         if ($hasProfile) {
             $mainItems[] = $this->item('আমার প্রোফাইল', route('speaker.profile.edit'), 'profile', $route === 'speaker.profile.edit');
         }
-        $mainItems[] = $this->item('ক্যালেন্ডার', $anchorsLive ? $anchorBase.'#calendar' : $dashboard, 'calendar', false, 0, null, 'calendar');
-        $mainItems[] = $this->item('বুকিং অনুরোধ', $anchorsLive ? $anchorBase.'#requests' : $dashboard, 'inbox', $route === 'bookings.show', $this->pendingRequests(), 'requests', 'requests');
+        $mainItems[] = $this->item('বুকিং ক্যালেন্ডার', $calendarLive ? $calendarBase : $dashboard, 'calendar', $route === 'speaker.calendar', 0, null, 'calendar');
+        $mainItems[] = $this->item('বুকিং অনুরোধ', $calendarLive ? $calendarBase.'#requests' : $dashboard, 'inbox', $route === 'bookings.show', $this->pendingRequests(), 'requests', 'requests');
         if ($hasProfile) {
             $mainItems[] = $this->item('তারিখ আমদানি', route('speaker.import'), 'upload', $route === 'speaker.import');
         }

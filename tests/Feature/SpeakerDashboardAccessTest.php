@@ -86,8 +86,8 @@ class SpeakerDashboardAccessTest extends AlochokTestCase
         $speaker->update(['assistant_user_id' => $assistant->id]);
 
         $this->actingAs($speaker->user)->get(route('speaker.dashboard'))
-            ->assertOk()->assertSee('আমার ক্যালেন্ডার');
-        $this->actingAs($assistant)->get(route('speaker.dashboard'))
+            ->assertOk()->assertSee('বুকিং ক্যালেন্ডার');
+        $this->actingAs($assistant)->get(route('speaker.calendar'))
             ->assertOk()->assertSee('আমার ক্যালেন্ডার');
         $this->actingAs($assistant)->get(route('speaker.profile.edit'))->assertOk();
     }

@@ -85,6 +85,17 @@ trait ResolvesSpeakerProfile
             return [null, $redirect];
         }
 
+        // Profile selector may submit straight to the current page
+        // (calendar, profile, import, premium...): honour a managed
+        // speaker_id here so switching never bounces via dashboard.
+        if (is_scalar($request->input('speaker_id'))) {
+            $chosen = $this->managedSpeakers($request->user())
+                ->firstWhere('id', (int) $request->input('speaker_id'));
+            if ($chosen) {
+                session(['managed_speaker_id' => $chosen->id]);
+            }
+        }
+
         $speaker = $this->speakerFor($request->user());
         if ($speaker) {
             return [$speaker, null];

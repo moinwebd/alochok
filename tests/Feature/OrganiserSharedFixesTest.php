@@ -384,15 +384,15 @@ class OrganiserSharedFixesTest extends AlochokTestCase
         $newSpeaker = $this->speakerUser();
         $menu = $this->contextFor($newSpeaker, 'speaker')->menu();
         $hrefs = collect($menu)->flatMap(fn ($s) => $s['items'])->pluck('href')->all();
-        $this->assertNotContains(route('speaker.dashboard').'#calendar', $hrefs);
-        $this->assertNotContains(route('speaker.dashboard').'#requests', $hrefs);
+        $this->assertNotContains(route('speaker.calendar'), $hrefs);
+        $this->assertNotContains(route('speaker.calendar').'#requests', $hrefs);
 
-        // Verified profile: anchors are live.
+        // Verified profile: calendar page links are live.
         $speaker = $this->publishedSpeaker();
         $menu = $this->contextFor($speaker->user, 'speaker')->menu();
         $hrefs = collect($menu)->flatMap(fn ($s) => $s['items'])->pluck('href')->all();
-        $this->assertContains(route('speaker.dashboard').'#calendar', $hrefs);
-        $this->assertContains(route('speaker.dashboard').'#requests', $hrefs);
+        $this->assertContains(route('speaker.calendar'), $hrefs);
+        $this->assertContains(route('speaker.calendar').'#requests', $hrefs);
     }
 
     public function test_chat_index_shows_unread_preview_and_booking(): void

@@ -15,7 +15,7 @@ use App\Services\CalendarService;
  */
 class SpeakerDashboardClickTest extends AlochokTestCase
 {
-    public function test_dashboard_calendar_days_and_booking_rows_are_clickable(): void
+    public function test_calendar_page_days_and_booking_rows_are_clickable(): void
     {
         $this->travelTo(now()->setDate(2026, 12, 12)->startOfDay());
 
@@ -34,7 +34,7 @@ class SpeakerDashboardClickTest extends AlochokTestCase
         );
         $requested = $calendar->requestBooking($speaker, $this->organiser(), ['date' => '2026-12-22', 'district' => 'খুলনা']);
 
-        $response = $this->actingAs($speaker->user)->get(route('speaker.dashboard'));
+        $response = $this->actingAs($speaker->user)->get(route('speaker.calendar'));
         $response->assertOk();
 
         // Free future day -> block-form button.

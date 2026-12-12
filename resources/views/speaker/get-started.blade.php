@@ -9,24 +9,13 @@
     $isAssistant = $user->isAssistant();
 @endphp
 
-<p class="eyebrow">বক্তা ড্যাশবোর্ড</p>
-<h1 class="mt-2 text-3xl font-bold text-emerald-950">স্বাগতম, {{ $user->name }}</h1>
-<p class="mt-1 max-w-2xl text-stone-600">আপনার বক্তা অ্যাকাউন্টের কার্যক্রম এখানে পরিচালনা করুন। যাচাই সম্পন্ন হলেই ক্যালেন্ডার ও বুকিং অনুরোধ চালু হবে।</p>
-@if(($managedSpeakers ?? collect())->count() > 1)
-    <form method="GET" action="{{ route('speaker.dashboard') }}" class="mt-3 flex flex-wrap items-center gap-2 text-sm">
-        <label for="speaker_id" class="font-semibold">কোন প্রোফাইল চালাবেন:</label>
-        <select id="speaker_id" name="speaker_id" class="rounded-md border border-line px-3 py-2">
-            @foreach($managedSpeakers as $managed)
-                <option value="{{ $managed->id }}" @selected($speaker && $managed->id === $speaker->id)>{{ $managed->name }}{{ $managed->user_id === auth()->id() ? ' (নিজের)' : ' (সহকারী)' }}</option>
-            @endforeach
-        </select>
-        <button type="submit" class="btn-outline btn-sm">বদলান</button>
-    </form>
-@endif
+<x-speaker.page-header
+    title="স্বাগতম, {{ $user->name }}"
+    subtitle="আপনার বক্তা অ্যাকাউন্টের কার্যক্রম এখানে পরিচালনা করুন। যাচাই সম্পন্ন হলেই বুকিং ক্যালেন্ডার ও বুকিং অনুরোধ চালু হবে।" />
 
+@include('speaker.partials.profile-selector', ['selectorAction' => route('speaker.dashboard')])
 
-
-<div class="mt-6 grid items-start gap-4 xl:grid-cols-2">
+<div class="mt-6 grid items-start gap-6 xl:grid-cols-2">
     <x-dashboard.profile-completion
         :percent="$overview['percent']"
         :missing="$overview['missing']"
@@ -38,7 +27,7 @@
 </div>
 
 @if($isAssistant && ! $speaker)
-    <section class="card mt-6 max-w-3xl p-6">
+    <section class="speaker-section mt-6 max-w-3xl">
         <span class="badge-pending">সহকারী অ্যাকাউন্ট</span>
         <h2 class="mt-3 text-xl font-bold text-emerald-950">এখনো কোনো বক্তার প্রোফাইলের দায়িত্ব দেওয়া হয়নি</h2>
         <p class="mt-2 leading-relaxed text-stone-600">
@@ -52,7 +41,7 @@
         </div>
     </section>
 @elseif($status === 'pending')
-    <section class="card mt-6 max-w-3xl p-6">
+    <section class="speaker-section mt-6 max-w-3xl">
         <span class="badge-pending">আবেদন যাচাই চলছে</span>
         <h2 class="mt-3 text-xl font-bold text-emerald-950">আপনার আবেদন জমা হয়েছে</h2>
         <p class="mt-2 leading-relaxed text-stone-600">
@@ -89,7 +78,7 @@
         @endif
     </section>
 @elseif($status === 'rejected')
-    <section class="card mt-6 max-w-3xl p-6">
+    <section class="speaker-section mt-6 max-w-3xl">
         <span class="badge-rejected">আবেদন বাতিল হয়েছে</span>
         <h2 class="mt-3 text-xl font-bold text-emerald-950">আবার আবেদন করতে পারবেন</h2>
         @if($application->rejection_reason)
@@ -120,7 +109,7 @@
         </div>
     </section>
 @elseif($status === 'approved')
-    <section class="card mt-6 max-w-3xl p-6">
+    <section class="speaker-section mt-6 max-w-3xl">
         <span class="badge-approved">আবেদন অনুমোদিত</span>
         @if($speaker)
         <h2 class="mt-3 text-xl font-bold text-emerald-950">আবেদন অনুমোদিত — প্রোফাইলের যাচাই শেষ ধাপে</h2>
@@ -145,7 +134,7 @@
         @endif
     </section>
 @else
-    <section class="card mt-6 max-w-3xl p-6">
+    <section class="speaker-section mt-6 max-w-3xl">
         <span class="badge-soft">শুরু করুন</span>
         <h2 class="mt-3 text-xl font-bold text-emerald-950">
             @if($speaker)

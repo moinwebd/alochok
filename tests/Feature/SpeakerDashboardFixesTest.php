@@ -159,7 +159,7 @@ class SpeakerDashboardFixesTest extends AlochokTestCase
         Storage::disk('public')->assertMissing('a.jpg');
     }
 
-    public function test_waitlist_is_visible_on_speaker_dashboard(): void
+    public function test_waitlist_is_visible_on_speaker_calendar_page(): void
     {
         $speaker = $this->publishedSpeaker();
         $organiser = $this->organiser();
@@ -170,7 +170,7 @@ class SpeakerDashboardFixesTest extends AlochokTestCase
             'organiser_id' => $organiser->id, 'date' => $date,
             'status' => 'waiting', 'position' => 1]);
 
-        $this->actingAs($speaker->user)->get(route('speaker.dashboard'))
+        $this->actingAs($speaker->user)->get(route('speaker.calendar'))
             ->assertOk()
             ->assertSee('অপেক্ষমাণ তালিকা')
             ->assertSee($organiser->name)
@@ -295,7 +295,7 @@ class SpeakerDashboardFixesTest extends AlochokTestCase
             $speaker, $this->organiser(),
             ['date' => now()->addDays(20)->toDateString(), 'district' => 'ঢাকা']);
 
-        $this->actingAs($speaker->user)->get(route('speaker.dashboard'))
+        $this->actingAs($speaker->user)->get(route('speaker.calendar'))
             ->assertOk()->assertSee('অনুরোধ বাতিল করুন');
         $this->post(route('bookings.cancel', $booking), ['reason' => 'ওই দিন ব্যস্ত আছি।'])
             ->assertRedirect();

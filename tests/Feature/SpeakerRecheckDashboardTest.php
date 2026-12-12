@@ -39,7 +39,7 @@ class SpeakerRecheckDashboardTest extends AlochokTestCase
             'status' => 'booked', 'district' => 'আজের-জেলা',
         ]);
 
-        $this->actingAs($speaker->user)->get(route('speaker.dashboard'))
+        $this->actingAs($speaker->user)->get(route('speaker.calendar'))
             ->assertOk()
             ->assertSee('বুকড — আজের-জেলা', false)
             ->assertSee('আজের-জেলা')
@@ -51,7 +51,7 @@ class SpeakerRecheckDashboardTest extends AlochokTestCase
             'speaker_id' => $speaker2->id, 'date' => today()->toDateString(),
             'status' => 'blocked',
         ]);
-        $this->actingAs($speaker2->user)->get(route('speaker.dashboard'))
+        $this->actingAs($speaker2->user)->get(route('speaker.calendar'))
             ->assertOk()
             ->assertSee('title="বন্ধ', false);
     }
@@ -85,7 +85,7 @@ class SpeakerRecheckDashboardTest extends AlochokTestCase
             'date' => now()->subDays(9)->toDateString(), 'status' => 'completed',
         ]);
 
-        $response = $this->actingAs($speaker->user)->get(route('speaker.dashboard'));
+        $response = $this->actingAs($speaker->user)->get(route('speaker.calendar'));
         $response->assertOk()->assertSee('চলমান অনুরোধকারী');
         // Stale names may still appear in recent activity, but
         // never in the actionable requests list.
@@ -110,7 +110,7 @@ class SpeakerRecheckDashboardTest extends AlochokTestCase
             ]);
         }
 
-        $response = $this->actingAs($speaker->user)->get(route('speaker.dashboard'));
+        $response = $this->actingAs($speaker->user)->get(route('speaker.calendar'));
         $response->assertOk()->assertSee('মোট 51টি অপেক্ষমাণ');
         $this->assertCount(50, $response->viewData('requests'));
         $this->assertSame(51, $response->viewData('requestsTotal'));
@@ -425,7 +425,7 @@ class SpeakerRecheckDashboardTest extends AlochokTestCase
 
         foreach (['next month', '2026-13', '2026-02-30', '+2 months', 'garbage'] as $bad) {
             $response = $this->actingAs($speaker->user)
-                ->get(route('speaker.dashboard', ['month' => $bad]));
+                ->get(route('speaker.calendar', ['month' => $bad]));
             $response->assertOk();
             $this->assertSame(
                 today()->startOfMonth()->toDateString(),
@@ -435,7 +435,7 @@ class SpeakerRecheckDashboardTest extends AlochokTestCase
         }
 
         $valid = today()->addMonths(2)->startOfMonth();
-        $response = $this->get(route('speaker.dashboard', [
+        $response = $this->get(route('speaker.calendar', [
             'month' => $valid->format('Y-m'),
         ]));
         $response->assertOk();
@@ -497,11 +497,14 @@ class SpeakerRecheckDashboardTest extends AlochokTestCase
             ->assertSee('id="questions"', false)
             ->assertSee('উত্তর সম্পাদনা করুন')
             ->assertSee('maxlength="5000"', false)
-            // Stored position 7 displays sequentially as 1, with expiry.
-            ->assertSee('তালিকায় অবস্থান: 1')
-            ->assertSee('সুযোগের মেয়াদ:')
             ->assertSee('নিশ্চিত আসন্ন বুকিং')
             ->getContent();
+        // Waitlist moved to the booking-calendar page: stored
+        // position 7 displays sequentially as 1, with expiry.
+        $this->get(route('speaker.calendar'))
+            ->assertOk()
+            ->assertSee('তালিকায় অবস্থান: 1')
+            ->assertSee('সুযোগের মেয়াদ:');
         // Drawer a11y sync script ships in the layout.
         $this->assertStringContainsString("setAttribute('inert'", $html);
         $this->assertStringContainsString("setAttribute('aria-hidden', 'true')", $html);

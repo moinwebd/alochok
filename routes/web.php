@@ -110,6 +110,7 @@ Route::middleware('auth:web')->group(function () {
 
     // Speaker / assistant dashboard.
     Route::get('/bokta/dashboard', [SpeakerDashboardController::class, 'index'])->name('speaker.dashboard');
+    Route::get('/bokta/calendar', [SpeakerDashboardController::class, 'calendar'])->name('speaker.calendar');
     Route::post('/booking/{booking}/nischit', [SpeakerDashboardController::class, 'confirm'])->middleware('throttle:booking-confirmations')->name('speaker.bookings.confirm');
     Route::post('/booking/{booking}/meeting-link', [SpeakerDashboardController::class, 'setMeetingLink'])->middleware('throttle:meeting-links')->name('speaker.bookings.meeting_link');
 
@@ -128,7 +129,7 @@ Route::middleware('auth:web')->group(function () {
 });
 
 // Public speaker profile — registered AFTER /bokta/dashboard,
-// /bokta/premium and /bokta/profile so those are never captured
+// /bokta/calendar, /bokta/premium and /bokta/profile so those are never captured
 // as a speaker slug.
 Route::get('/bokta/{speaker:slug}', [SpeakerController::class, 'show'])->name('speakers.show');
 

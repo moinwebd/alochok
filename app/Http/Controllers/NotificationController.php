@@ -129,6 +129,13 @@ class NotificationController extends Controller
 
         $url = $data['url'] ?? null;
         if (is_string($url) && $url !== '') {
+            // Stored URLs from before the booking-calendar split
+            // pointed at dashboard sections; send them to the new
+            // calendar page (same section) instead of a dead anchor.
+            if (preg_match('~/bokta/dashboard/?#(calendar|requests)$~', $url, $m)) {
+                return route('speaker.calendar').'#'.$m[1];
+            }
+
             // A stored public-profile URL 404s once the speaker is
             // unpublished/unverified — fall back to the dashboard.
             if (preg_match('~/bokta/([^/?#]+)~', $url, $m)) {

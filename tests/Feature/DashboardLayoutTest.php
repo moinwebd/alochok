@@ -56,14 +56,16 @@ class DashboardLayoutTest extends AlochokTestCase
             ->assertDontSee('আয় ও পেমেন্ট')
             ->assertDontSee('পেমেন্ট ইতিহাস')
             ->assertSee('স্বাগতম, পরীক্ষা বক্তা')
-            ->assertSee('আপনার বক্তা অ্যাকাউন্টের কার্যক্রম এখানে পরিচালনা করুন')
+            ->assertSee('আপনার বক্তা অ্যাকাউন্টের সারসংক্ষেপ এখানে')
             // Sidebar/topbar keep chat / notifications / logout.
             ->assertSee('চ্যাট')
             ->assertSee('বিজ্ঞপ্তি')
             ->assertSee('লগআউট')
-            // Dashboard sections and anchors remain.
-            ->assertSee('id="calendar"', false)
-            ->assertSee('id="requests"', false);
+            // Calendar/requests moved to their own page; the
+            // dashboard links there instead of duplicating them.
+            ->assertDontSee('id="calendar"', false)
+            ->assertDontSee('id="requests"', false)
+            ->assertSee(route('speaker.calendar'), false);
     }
 
     public function test_header_nav_labels_never_wrap(): void

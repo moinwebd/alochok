@@ -228,14 +228,27 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        // Calendar / requests are sections of the dashboard page;
+        // The booking calendar moved to its own page. Old links to
+        // the dashboard's #calendar / #requests sections (saved
+        // notifications, bookmarks) land on the new page instead.
+        if (window.location.pathname.endsWith('/bokta/dashboard')
+            && (window.location.hash === '#calendar' || window.location.hash === '#requests')) {
+            window.location.replace(
+                window.location.pathname.replace(/\/bokta\/dashboard$/, '/bokta/calendar')
+                + window.location.hash
+            );
+        }
+
+        // Calendar / requests share the booking-calendar page;
         // reflect the current hash in the sidebar active state.
         const sectionLinks = dashboardShell.querySelectorAll('[data-dashboard-nav]');
         const syncSectionActive = () => {
-            if (!window.location.pathname.endsWith('/bokta/dashboard')) return;
-            const key = window.location.hash === '#calendar'
-                ? 'calendar'
-                : window.location.hash === '#requests' ? 'requests' : 'dashboard';
+            const onCalendar = window.location.pathname.endsWith('/bokta/calendar');
+            const onDashboard = window.location.pathname.endsWith('/bokta/dashboard');
+            if (!onCalendar && !onDashboard) return;
+            const key = onCalendar
+                ? (window.location.hash === '#requests' ? 'requests' : 'calendar')
+                : 'dashboard';
             sectionLinks.forEach((link) => {
                 const active = link.dataset.dashboardNav === key;
                 link.classList.toggle('is-active', active);

@@ -22,36 +22,68 @@ class DashboardController extends Controller
 {
     use ResolvesSpeakerProfile;
 
-    /** Speaker dashboard: calendar month + pending requests. */
+    /**
+     * Speaker dashboard: a clean overview — summary, profile
+     * completion, recent activity and Q&A. The booking calendar,
+     * requests, upcoming bookings and waitlist live on their own
+     * page (speaker.calendar) so neither page is crowded.
+     */
     public function index(Request $request)
     {
         if ($redirect = $this->wrongAreaRedirect($request)) {
             return $redirect;
         }
 
-        $user = $request->user();
-        // Profile selector for accounts managing more than one
-        // profile (own + assisted, or several assisted).
-        $managedSpeakers = $this->managedSpeakers($user);
-        if (is_scalar($request->input('speaker_id'))) {
-            $chosen = $managedSpeakers->firstWhere('id', (int) $request->input('speaker_id'));
-            if ($chosen) {
-                session(['managed_speaker_id' => $chosen->id]);
-            }
-        }
-        $speaker = $this->speakerFor($user);
-        $application = $speaker
-            ? $speaker->applications()->latest('id')->first()
-            : $this->latestApplication($user);
+        [$user, $managedSpeakers, $speaker, $application] = $this->resolveDashboardSpeaker($request);
 
-        // No profile yet (the normal state right after registering),
-        // or a profile still waiting on verification: show where the
-        // account stands and what to do next — never a 404.
         if (! $speaker || ! $speaker->verified) {
-            $overview = $this->applicationOverview($user, $speaker, $application);
-            $activities = $this->recentActivity($user, $speaker);
+            return $this->getStarted($user, $speaker, $application, $managedSpeakers);
+        }
 
-            return view('speaker.get-started', compact('user', 'speaker', 'application', 'managedSpeakers', 'overview', 'activities'));
+        $pendingQuestionsQuery = $speaker->questions()->with('asker')
+            ->where('status', 'pending')->oldest()->oldest('id');
+        $pendingQuestionsTotal = (clone $pendingQuestionsQuery)->count();
+        $pendingQuestions = $pendingQuestionsQuery->take(50)->get();
+        $answeredQuestionsQuery = $speaker->questions()->with('asker')
+            ->where('status', 'answered')->latest();
+        $answeredQuestionsTotal = (clone $answeredQuestionsQuery)->count();
+        $answeredQuestions = $answeredQuestionsQuery->take(25)->get();
+        $publishedQuestionsTotal = $speaker->publishedQuestions()->count();
+        $publishedQuestions = $speaker->publishedQuestions()->latest()->take(25)->get();
+
+        $summary = $this->dashboardSummary($speaker);
+        $completion = $speaker->profileCompletion();
+        $activities = $this->recentActivity($user, $speaker);
+        $premiumBasicsMissing = $speaker->isPremium()
+            ? DirectoryRanking::premiumBasicsMissing($speaker)
+            : [];
+        $reverificationPending = $speaker->applications()
+            ->where('is_reverification', true)->where('status', 'pending')->exists();
+        $reverifyDue = $speaker->reverify_due_at !== null
+            && $speaker->reverify_due_at->lessThanOrEqualTo(now());
+
+        return view('speaker.dashboard', compact('user', 'speaker', 'application', 'pendingQuestions', 'pendingQuestionsTotal', 'answeredQuestions', 'answeredQuestionsTotal', 'publishedQuestions', 'publishedQuestionsTotal', 'managedSpeakers', 'summary', 'completion', 'activities', 'premiumBasicsMissing', 'reverificationPending', 'reverifyDue'));
+    }
+
+    /**
+     * Booking calendar page: interactive month calendar,
+     * block/unblock form, booking requests, upcoming confirmed
+     * bookings, waitlist and imported booked dates.
+     */
+    public function calendar(Request $request)
+    {
+        if ($redirect = $this->wrongAreaRedirect($request)) {
+            return $redirect;
+        }
+
+        [$user, $managedSpeakers, $speaker, $application] = $this->resolveDashboardSpeaker($request);
+
+        // No profile / not verified yet: the calendar is not live.
+        // Send them to the dashboard, which explains exactly where
+        // the account stands — never a 404 or an empty calendar.
+        if (! $speaker || ! $speaker->verified) {
+            return redirect()->route('speaker.dashboard')
+                ->with('status', 'যাচাই সম্পন্ন হলেই বুকিং ক্যালেন্ডার চালু হবে — আপনার আবেদনের বর্তমান অবস্থা ড্যাশবোর্ডে দেখুন।');
         }
 
         // Clamp like the public profile: current month .. +24 months.
@@ -80,20 +112,6 @@ class DashboardController extends Controller
             ->orderBy('date');
         $upcomingTotal = (clone $upcomingQuery)->count();
         $upcoming = $upcomingQuery->take(25)->get();
-        // Pending and answered questions are queried separately so a
-        // pile of answered ones can never push pending ones out.
-        // Oldest first: the longest-waiting asker gets answered
-        // first, and the cap can never starve old questions.
-        $pendingQuestionsQuery = $speaker->questions()->with('asker')
-            ->where('status', 'pending')->oldest()->oldest('id');
-        $pendingQuestionsTotal = (clone $pendingQuestionsQuery)->count();
-        $pendingQuestions = $pendingQuestionsQuery->take(50)->get();
-        $answeredQuestionsQuery = $speaker->questions()->with('asker')
-            ->where('status', 'answered')->latest();
-        $answeredQuestionsTotal = (clone $answeredQuestionsQuery)->count();
-        $answeredQuestions = $answeredQuestionsQuery->take(25)->get();
-        $publishedQuestionsTotal = $speaker->publishedQuestions()->count();
-        $publishedQuestions = $speaker->publishedQuestions()->latest()->take(25)->get();
         $importedSlotsQuery = $speaker->slots()
             ->where('status', 'booked')->whereNull('booking_id')->where('note', 'imported')
             ->whereDate('date', '>=', today())->orderBy('date');
@@ -107,8 +125,6 @@ class DashboardController extends Controller
             ->whereDate('date', '>=', today())
             ->orderBy('date')->orderBy('position')->get();
         $waitlistDistricts = $speaker->slots()
-            // whereDate per day: the date cast stores midnight
-            // datetimes, so a plain whereIn('date', ...) misses.
             ->where(function ($q) use ($waitlist) {
                 foreach ($waitlist->map(fn ($w) => $w->date->toDateString())->unique() as $day) {
                     $q->orWhereDate('date', $day);
@@ -121,22 +137,41 @@ class DashboardController extends Controller
             ->map(fn ($s) => $s->district);
 
         $summary = $this->dashboardSummary($speaker);
-        $completion = $speaker->profileCompletion();
-        $activities = $this->recentActivity($user, $speaker);
-        // Premium strip placement is guaranteed once the basic
-        // quality gate is met; show exactly what is missing.
-        $premiumBasicsMissing = $speaker->isPremium()
-            ? DirectoryRanking::premiumBasicsMissing($speaker)
-            : [];
-        // Re-verification visibility: a pending re-verification or
-        // a passed due date must be visible on the dashboard, not
-        // only in a notification the speaker may have missed.
-        $reverificationPending = $speaker->applications()
-            ->where('is_reverification', true)->where('status', 'pending')->exists();
-        $reverifyDue = $speaker->reverify_due_at !== null
-            && $speaker->reverify_due_at->lessThanOrEqualTo(now());
 
-        return view('speaker.dashboard', compact('user', 'speaker', 'application', 'month', 'slots', 'requests', 'upcoming', 'upcomingTotal', 'pendingQuestions', 'pendingQuestionsTotal', 'answeredQuestions', 'answeredQuestionsTotal', 'publishedQuestions', 'publishedQuestionsTotal', 'managedSpeakers', 'importedSlots', 'importedSlotsTotal', 'waitlist', 'waitlistDistricts', 'summary', 'completion', 'activities', 'premiumBasicsMissing', 'requestsTotal', 'reverificationPending', 'reverifyDue'));
+        return view('speaker.calendar', compact('user', 'speaker', 'application', 'month', 'slots', 'requests', 'requestsTotal', 'upcoming', 'upcomingTotal', 'managedSpeakers', 'importedSlots', 'importedSlotsTotal', 'waitlist', 'waitlistDistricts', 'summary'));
+    }
+
+    /**
+     * Resolve the account + selected managed profile for the
+     * dashboard and calendar pages (profile selector included).
+     *
+     * @return array{0: User, 1: \Illuminate\Support\Collection, 2: ?Speaker, 3: ?VerificationApplication}
+     */
+    private function resolveDashboardSpeaker(Request $request): array
+    {
+        $user = $request->user();
+        $managedSpeakers = $this->managedSpeakers($user);
+        if (is_scalar($request->input('speaker_id'))) {
+            $chosen = $managedSpeakers->firstWhere('id', (int) $request->input('speaker_id'));
+            if ($chosen) {
+                session(['managed_speaker_id' => $chosen->id]);
+            }
+        }
+        $speaker = $this->speakerFor($user);
+        $application = $speaker
+            ? $speaker->applications()->latest('id')->first()
+            : $this->latestApplication($user);
+
+        return [$user, $managedSpeakers, $speaker, $application];
+    }
+
+    /** Get-started state: no profile yet, or waiting on verification. */
+    private function getStarted(User $user, ?Speaker $speaker, ?VerificationApplication $application, $managedSpeakers)
+    {
+        $overview = $this->applicationOverview($user, $speaker, $application);
+        $activities = $this->recentActivity($user, $speaker);
+
+        return view('speaker.get-started', compact('user', 'speaker', 'application', 'managedSpeakers', 'overview', 'activities'));
     }
 
     /**

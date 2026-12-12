@@ -191,6 +191,47 @@
         @apply text-base font-semibold text-emerald-950;
     }
 
+    /* ---------- Speaker area: one clean pattern for every page ----------
+       Section card, form label/input/help and quiet list row, so
+       dashboard, calendar, profile, import, premium and report all
+       read the same way. Speaker-scoped names: organiser/admin/
+       public styles are untouched. */
+    .speaker-section {
+        @apply scroll-mt-24 rounded-[14px] bg-white p-5 shadow-[0_1px_3px_rgba(18,61,53,0.05),0_12px_32px_rgba(18,61,53,0.06)] ring-1 ring-line sm:p-6;
+    }
+
+    .speaker-section-title {
+        @apply text-lg font-bold text-emerald-950;
+    }
+
+    .speaker-section-note {
+        @apply mt-1 max-w-2xl text-sm leading-relaxed text-stone-600;
+    }
+
+    .speaker-label {
+        @apply text-sm font-semibold text-emerald-950;
+    }
+
+    .speaker-input {
+        @apply mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-[15px] text-emerald-950 placeholder:text-stone-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/25;
+    }
+
+    .speaker-help {
+        @apply mt-1 text-xs leading-relaxed text-stone-500;
+    }
+
+    .speaker-row {
+        @apply min-w-0 rounded-xl border border-line bg-white p-4 text-sm;
+    }
+
+    .speaker-empty {
+        @apply rounded-xl border border-dashed border-line bg-stone-50/60 px-4 py-5 text-center text-sm leading-relaxed text-stone-600;
+    }
+
+    .speaker-alert {
+        @apply rounded-[14px] border border-amber-200 bg-amber-100 px-4 py-3 leading-relaxed text-amber-900;
+    }
+
     /* Dashed upload area for logo/cover: the file input and its
        button sit inside a clearly marked box, with the preview
        above it. */
