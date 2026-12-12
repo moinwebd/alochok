@@ -513,6 +513,158 @@
         @apply h-full w-full object-cover;
     }
 
+    /* ---------- Speaker directory ----------
+       Desktop keeps a 260px filter rail beside the results. Below
+       lg the same panel becomes an off-canvas drawer (tablet) or
+       bottom sheet (mobile), driven by a checkbox so it still opens
+       without JS; app.js adds Escape, scroll-lock and focus care. */
+    .directory-layout {
+        @apply relative mt-6 grid min-w-0 gap-6;
+    }
+
+    @media (min-width: 1024px) {
+        .directory-layout {
+            grid-template-columns: 260px minmax(0, 1fr);
+            align-items: start;
+        }
+    }
+
+    .directory-sidebar {
+        @apply bg-white shadow-[0_18px_48px_rgba(18,61,53,0.18)] ring-1 ring-line;
+    }
+
+    @media (max-width: 1023.98px) {
+        .directory-sidebar {
+            position: fixed;
+            z-index: 50;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            visibility: hidden;
+            transition:
+                transform 0.28s ease,
+                visibility 0s linear 0.28s;
+        }
+
+        .directory-layout:has(> .directory-filter-toggle:checked) .directory-sidebar {
+            transform: none;
+            visibility: visible;
+            transition:
+                transform 0.28s ease,
+                visibility 0s;
+        }
+
+        .directory-filter-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            background: rgba(10, 39, 33, 0.52);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        .directory-layout:has(> .directory-filter-toggle:checked) .directory-filter-overlay {
+            opacity: 1;
+            pointer-events: auto;
+        }
+    }
+
+    /* Tablet: left drawer, leaving the two-column card grid room. */
+    @media (min-width: 768px) and (max-width: 1023.98px) {
+        .directory-sidebar {
+            inset: 0 auto 0 0;
+            width: min(360px, 88vw);
+            transform: translateX(-105%);
+        }
+    }
+
+    /* Mobile: bottom sheet with a generous touch area. */
+    @media (max-width: 767.98px) {
+        .directory-sidebar {
+            inset: auto 0 0 0;
+            max-height: 88dvh;
+            border-radius: 20px 20px 0 0;
+            transform: translateY(105%);
+        }
+    }
+
+    @media (min-width: 1024px) {
+        .directory-sidebar {
+            @apply sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-[14px] shadow-[0_1px_3px_rgba(18,61,53,0.05),0_12px_32px_rgba(18,61,53,0.06)];
+        }
+
+        .directory-filter-overlay {
+            display: none;
+        }
+    }
+
+    /* The visually-hidden checkbox remains keyboard-focusable; show
+       that focus on the visible Filter label. */
+    .directory-layout:has(> .directory-filter-toggle:focus-visible) [data-filter-open] {
+        outline: 2px solid #1b5b49;
+        outline-offset: 2px;
+    }
+
+    .directory-filter-section {
+        @apply border-t border-line;
+    }
+
+    .directory-filter-section > summary,
+    .directory-faq > summary {
+        @apply flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-2 font-bold text-emerald-950;
+    }
+
+    .directory-filter-section > summary::-webkit-details-marker,
+    .directory-faq > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .directory-chevron {
+        @apply h-5 w-5 shrink-0 text-emerald-700 transition-transform duration-200;
+    }
+
+    .directory-filter-section[open] > summary .directory-chevron,
+    .directory-faq[open] > summary .directory-chevron {
+        transform: rotate(180deg);
+    }
+
+    .directory-option {
+        @apply flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-[15px] leading-snug text-stone-700 transition hover:bg-emerald-50 hover:text-emerald-950;
+    }
+
+    .directory-option input[type='checkbox'],
+    .directory-option input[type='radio'] {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+        accent-color: #123d35;
+    }
+
+    .directory-count {
+        @apply inline-flex min-w-6 items-center justify-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-800/10;
+    }
+
+    .directory-district-list {
+        @apply max-h-60 overflow-y-auto pr-1;
+        overscroll-behavior: contain;
+    }
+
+    .directory-chip {
+        @apply inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-100 px-3.5 py-2 text-sm font-bold text-emerald-950 ring-1 ring-emerald-800/15 transition hover:bg-emerald-200;
+    }
+
+    .directory-faq {
+        @apply rounded-[14px] bg-white px-5 py-2 shadow-[0_1px_3px_rgba(18,61,53,0.05)] ring-1 ring-line;
+    }
+
+    .directory-faq > summary {
+        @apply py-3 text-[15px] sm:text-base;
+    }
+
+    .directory-faq > p {
+        @apply border-t border-line pb-5 pt-3 leading-relaxed text-stone-600;
+    }
+
     /* ---------- Site footer ----------
        Deep-emerald editorial footer with an amber top rule. */
     .site-footer {

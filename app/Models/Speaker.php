@@ -240,6 +240,12 @@ class Speaker extends Model
 
     public function isPremium(): bool
     {
+        // Directory queries eager-load this count to avoid one query
+        // per card; other callers fall back to the relation query.
+        if (array_key_exists('active_premium_requests_count', $this->attributes)) {
+            return (int) $this->attributes['active_premium_requests_count'] > 0;
+        }
+
         return $this->activePremiumRequest() !== null;
     }
 
@@ -396,7 +402,12 @@ class Speaker extends Model
 
     public function averageRating(): ?float
     {
-        $avg = $this->approvedReviews()->avg('rating');
+        if (array_key_exists('approved_reviews_avg_rating', $this->attributes)) {
+            $avg = $this->attributes['approved_reviews_avg_rating'];
+        } else {
+            $avg = $this->approvedReviews()->avg('rating');
+        }
+
         return $avg === null ? null : round((float) $avg, 1);
     }
 

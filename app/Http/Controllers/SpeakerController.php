@@ -4,45 +4,93 @@ namespace App\Http\Controllers;
 
 use App\Models\District;
 use App\Models\Division;
+use App\Models\Review;
 use App\Models\Speaker;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 class SpeakerController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Speaker::published()->verified()->with(['district', 'division']);
+        $districts = District::orderBy('name')->get();
+        $divisions = Division::orderBy('name')->get();
+        $categories = app()->getLocale() === 'en' ? Speaker::CATEGORIES_EN : Speaker::CATEGORIES;
+        $feeTypes = Speaker::FEE_TYPES;
 
-        $category = $request->input('category');
-        if (is_string($category) && isset(Speaker::CATEGORIES[$category])) {
-            $query->where('category', $category);
-        } else {
-            $category = null;
+        // Directory filters are multi-value where the brief asks for
+        // checkboxes (category + subject), while old single-value
+        // links such as ?category=career&topic=jobs keep working.
+        // Every value is validated against a known list / real row;
+        // anything else is ignored rather than causing an error.
+        $selectedCategories = $this->stringList(
+            $request->input('category', $request->input('categories')),
+            array_keys(Speaker::CATEGORIES)
+        );
+        $allTopics = [];
+        foreach (array_keys(Speaker::CATEGORIES) as $categoryKey) {
+            $allTopics += Speaker::topicsForCategory($categoryKey);
         }
-        // Only scalar filter values are honoured; array input is ignored.
-        if (is_string($request->input('q')) && $request->filled('q')) {
-            $query->search($request->input('q'));
+        $selectedTopics = $this->stringList(
+            $request->input('topic', $request->input('topics')),
+            array_keys($allTopics)
+        );
+        $queryText = is_string($request->input('q')) ? trim($request->input('q')) : '';
+        $queryText = mb_substr($queryText, 0, 100);
+        $districtId = $this->existingId($request->input('district'), $districts->pluck('id')->all());
+        $divisionId = $this->existingId($request->input('division'), $divisions->pluck('id')->all());
+        $feeType = is_string($request->input('fee_type')) && isset($feeTypes[$request->input('fee_type')])
+            ? $request->input('fee_type')
+            : null;
+        $onlineOnly = in_array($request->input('online'), [1, '1', true, 'true', 'on'], true);
+        $date = $this->parseDate($request->input('date'));
+        if ($date && ($date->lt(today()) || $date->gt(today()->addMonths(24)->endOfMonth()))) {
+            $date = null;
         }
-        if (is_string($request->input('topic')) && $request->filled('topic')) {
-            $query->whereJsonContains('topics', $request->input('topic'));
+
+        $filters = [
+            'q' => $queryText,
+            'categories' => $selectedCategories,
+            'topics' => $selectedTopics,
+            'district_id' => $districtId,
+            'division_id' => $divisionId,
+            'fee_type' => $feeType,
+            'online' => $onlineOnly,
+            'date' => $date?->toDateString(),
+        ];
+        $filterQuery = $this->filterQuery($filters);
+
+        $query = $this->directorySpeakerQuery();
+
+        if ($selectedCategories !== []) {
+            $query->whereIn('category', $selectedCategories);
         }
-        if (is_scalar($request->input('district')) && $request->filled('district')) {
-            $query->where('district_id', $request->input('district'));
+        if ($queryText !== '') {
+            $query->search($queryText);
         }
-        if (is_scalar($request->input('division')) && $request->filled('division')) {
-            $query->where('division_id', $request->input('division'));
+        if ($selectedTopics !== []) {
+            $query->where(function (Builder $topicQuery) use ($selectedTopics) {
+                foreach ($selectedTopics as $topic) {
+                    $topicQuery->orWhereJsonContains('topics', $topic);
+                }
+            });
         }
-        if (is_string($request->input('fee_type')) && $request->filled('fee_type')) {
-            $query->where('fee_type', $request->input('fee_type'));
+        if ($districtId) {
+            $query->where('district_id', $districtId);
         }
-        if ($request->filled('online')) {
+        if ($divisionId) {
+            $query->where('division_id', $divisionId);
+        }
+        if ($feeType) {
+            $query->where('fee_type', $feeType);
+        }
+        if ($onlineOnly) {
             $query->where('online_available', true);
         }
         // "Who is free on this date" — exclude speakers taken that
         // day. A pending slot does not exclude a multi-event speaker
         // (they can still take another event); booked/blocked does.
-        $date = $this->parseDate($request->input('date'));
         if ($date) {
             $query->whereDoesntHave('slots', function ($q) use ($date) {
                 $q->whereDate('date', $date->toDateString())
@@ -57,16 +105,89 @@ class SpeakerController extends Controller
         }
 
         // Premium first, then by name — premium is a paid benefit.
-        $speakers = $query->orderByRaw(
-            '(select count(*) from premium_requests where premium_requests.speaker_id = speakers.id and premium_requests.status = ? and premium_requests.expires_at > ?) desc',
-            ['approved', now()]
-        )->orderBy('name')->paginate(12)->withQueryString();
-        $districts = District::orderBy('name')->get();
-        $divisions = Division::orderBy('name')->get();
-        $categories = Speaker::CATEGORIES;
-        $topics = Speaker::topicsForCategory($category ?? 'islamic');
+        $speakers = $query
+            ->orderByDesc('active_premium_requests_count')
+            ->orderBy('name')
+            ->paginate(12)
+            ->appends($filterQuery);
 
-        return view('speakers.index', compact('speakers', 'districts', 'divisions', 'categories', 'topics', 'category'));
+        $topicGroups = [];
+        foreach (array_keys(Speaker::CATEGORIES) as $categoryKey) {
+            $topicGroups[$categoryKey] = Speaker::topicsForCategory($categoryKey);
+        }
+
+        $categoryCounts = Speaker::published()->verified()
+            ->selectRaw('category, count(*) as aggregate')
+            ->groupBy('category')
+            ->pluck('aggregate', 'category')
+            ->map(fn ($count) => (int) $count)
+            ->all();
+
+        $statsRow = Speaker::published()->verified()
+            ->selectRaw('count(*) as total, count(distinct district_id) as districts, count(distinct category) as categories')
+            ->first();
+        $stats = [
+            'total' => (int) ($statsRow->total ?? 0),
+            'districts' => (int) ($statsRow->districts ?? 0),
+            'categories' => (int) ($statsRow->categories ?? 0),
+        ];
+
+        // Popular / recent / reviews use genuine records only and
+        // exclude sample profiles. With samples alone these stay
+        // empty, so the Blade sections are not rendered at all.
+        $popularSpeakers = $this->directorySpeakerQuery()
+            ->where('is_sample', false)
+            ->withCount(['bookings as confirmed_bookings_count' => fn (Builder $q) => $q->whereIn('status', ['confirmed', 'completed'])])
+            ->where(function (Builder $q) {
+                $q->where('views_count', '>', 0)
+                    ->orWhereHas('bookings', fn (Builder $bookingQuery) => $bookingQuery->whereIn('status', ['confirmed', 'completed']));
+            })
+            ->orderByDesc('confirmed_bookings_count')
+            ->orderByDesc('views_count')
+            ->orderBy('name')
+            ->take(4)
+            ->get();
+
+        $recentSpeakers = $this->directorySpeakerQuery()
+            ->where('is_sample', false)
+            ->latest('created_at')
+            ->latest('id')
+            ->take(4)
+            ->get();
+
+        $directoryReviews = Review::approved()
+            ->whereHas('speaker', fn (Builder $q) => $q->published()->verified()->where('is_sample', false))
+            ->with(['speaker.district', 'speaker.division', 'organiser'])
+            ->latest()
+            ->take(6)
+            ->get();
+
+        $activeChips = $this->activeChips($filters, $categories, $allTopics, $districts, $divisions, $feeTypes);
+
+        return view('speakers.index', [
+            'speakers' => $speakers,
+            'districts' => $districts,
+            'divisions' => $divisions,
+            'categories' => $categories,
+            'topicGroups' => $topicGroups,
+            'feeTypes' => $feeTypes,
+            'filters' => $filters,
+            'filterQuery' => $filterQuery,
+            'activeChips' => $activeChips,
+            'activeFilterCount' => count($activeChips),
+            'categoryCounts' => $categoryCounts,
+            'stats' => $stats,
+            'popularSpeakers' => $popularSpeakers,
+            'recentSpeakers' => $recentSpeakers,
+            'directoryReviews' => $directoryReviews,
+            // Discovery rails belong to the unfiltered first page;
+            // filtered results should contain only matching speakers.
+            'showDiscoverySections' => $activeChips === [] && $speakers->currentPage() === 1,
+            'faqs' => $this->directoryFaqs(),
+            // Backwards-compatible names for any older partials.
+            'category' => $selectedCategories[0] ?? null,
+            'topics' => $topicGroups[$selectedCategories[0] ?? 'islamic'],
+        ]);
     }
 
     public function show(Speaker $speaker, Request $request)
@@ -126,6 +247,166 @@ class SpeakerController extends Controller
         $categories = Speaker::CATEGORIES;
 
         return view('speakers.free-on-date', compact('speakers', 'date', 'categories', 'category'));
+    }
+
+    /**
+     * Public directory speakers with everything the card needs in
+     * eager-loaded form: place, premium state and review aggregate.
+     */
+    private function directorySpeakerQuery(): Builder
+    {
+        return Speaker::published()->verified()
+            ->with(['district', 'division'])
+            ->withCount([
+                'approvedReviews',
+                'premiumRequests as active_premium_requests_count' => fn (Builder $q) => $q
+                    ->where('status', 'approved')
+                    ->where('expires_at', '>', now()),
+            ])
+            ->withAvg('approvedReviews', 'rating');
+    }
+
+    /** Normalise a scalar-or-array filter to known string values. */
+    private function stringList($value, array $allowed): array
+    {
+        if (is_string($value) || is_numeric($value)) {
+            $value = [$value];
+        }
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $values = [];
+        foreach ($value as $item) {
+            if ((is_string($item) || is_numeric($item)) && in_array((string) $item, $allowed, true)) {
+                $values[] = (string) $item;
+            }
+        }
+
+        return array_values(array_unique($values));
+    }
+
+    /** Return an integer id only when it belongs to a real row. */
+    private function existingId($value, array $ids): ?int
+    {
+        if (! is_scalar($value) || ! is_numeric($value)) {
+            return null;
+        }
+        $id = (int) $value;
+
+        return in_array($id, array_map('intval', $ids), true) ? $id : null;
+    }
+
+    /** Clean query-string shape shared by chips and pagination. */
+    private function filterQuery(array $filters): array
+    {
+        $query = [];
+        if ($filters['q'] !== '') {
+            $query['q'] = $filters['q'];
+        }
+        if ($filters['categories'] !== []) {
+            $query['category'] = $filters['categories'];
+        }
+        if ($filters['topics'] !== []) {
+            $query['topic'] = $filters['topics'];
+        }
+        if ($filters['district_id']) {
+            $query['district'] = $filters['district_id'];
+        }
+        if ($filters['division_id']) {
+            $query['division'] = $filters['division_id'];
+        }
+        if ($filters['fee_type']) {
+            $query['fee_type'] = $filters['fee_type'];
+        }
+        if ($filters['online']) {
+            $query['online'] = 1;
+        }
+        if ($filters['date']) {
+            $query['date'] = $filters['date'];
+        }
+
+        return $query;
+    }
+
+    /** Selected-filter chips; each URL removes only that one value. */
+    private function activeChips(array $filters, array $categories, array $topics, $districts, $divisions, array $feeTypes): array
+    {
+        $chips = [];
+        $add = function (string $label, array $changedFilters) use (&$chips) {
+            $chips[] = [
+                'label' => $label,
+                'url' => route('speakers.index', $this->filterQuery($changedFilters)),
+            ];
+        };
+
+        if ($filters['q'] !== '') {
+            $changed = $filters;
+            $changed['q'] = '';
+            $add('নাম: '.$filters['q'], $changed);
+        }
+        foreach ($filters['categories'] as $category) {
+            $changed = $filters;
+            $changed['categories'] = array_values(array_diff($filters['categories'], [$category]));
+            $add($categories[$category] ?? $category, $changed);
+        }
+        foreach ($filters['topics'] as $topic) {
+            $changed = $filters;
+            $changed['topics'] = array_values(array_diff($filters['topics'], [$topic]));
+            $add($topics[$topic] ?? $topic, $changed);
+        }
+        if ($filters['district_id']) {
+            $changed = $filters;
+            $changed['district_id'] = null;
+            $district = $districts->firstWhere('id', $filters['district_id']);
+            $add('জেলা: '.($district?->label() ?? $filters['district_id']), $changed);
+        }
+        if ($filters['division_id']) {
+            $changed = $filters;
+            $changed['division_id'] = null;
+            $division = $divisions->firstWhere('id', $filters['division_id']);
+            $add('বিভাগ: '.($division?->label() ?? $filters['division_id']), $changed);
+        }
+        if ($filters['fee_type']) {
+            $changed = $filters;
+            $changed['fee_type'] = null;
+            $add('ফি: '.($feeTypes[$filters['fee_type']] ?? $filters['fee_type']), $changed);
+        }
+        if ($filters['online']) {
+            $changed = $filters;
+            $changed['online'] = false;
+            $add('অনলাইনে আলোচনা করেন', $changed);
+        }
+        if ($filters['date']) {
+            $changed = $filters;
+            $changed['date'] = null;
+            $add('এই তারিখে ফাঁকা: '.Carbon::parse($filters['date'])->format('d M Y'), $changed);
+        }
+
+        return $chips;
+    }
+
+    /** FAQ copy mirrors the real verification, fee and booking flow. */
+    private function directoryFaqs(): array
+    {
+        return [
+            [
+                'question' => 'কীভাবে উপযুক্ত বক্তা খুঁজব?',
+                'answer' => 'নাম দিয়ে খুঁজুন, অথবা বিভাগ, বিষয়, জেলা, ফির ধরন ও অনুষ্ঠানের তারিখ ধরে ছাঁকুন। তারিখ দিলে ওই দিনে ফাঁকা বক্তাদেরই দেখানো হয়। প্রোফাইলে যোগ্যতা, ডেমো, ফির ধরন ও আগামী ২৪ মাসের ক্যালেন্ডার দেখে সিদ্ধান্ত নিন।',
+            ],
+            [
+                'question' => '“যাচাইকৃত” ব্যাজ মানে কী?',
+                'answer' => 'চারটি ধাপ পার হলে ব্যাজ দেওয়া হয়: আবেদন ও নথি, ভিডিও কলে পরিচয় মেলানো, প্রতিষ্ঠান বা রেফারেন্স থেকে নিশ্চিত হওয়া এবং অফিসিয়াল ফেসবুক/ইউটিউব পেজ মেলানো। ব্যাজ পরিচয় ও যোগ্যতার যাচাই বোঝায়; বক্তার বক্তব্য বা মতামত যাচাইয়ের দাবি করা হয় না।',
+            ],
+            [
+                'question' => 'বক্তার ফি কীভাবে নির্ধারণ হয়?',
+                'answer' => 'প্রোফাইলে ফির ধরন লেখা থাকে — ফ্রি, নির্ধারিত ফি বা আলোচনাসাপেক্ষ। চূড়ান্ত পরিমাণ ও শর্ত বুকিং নিশ্চিত হওয়ার আগে বক্তা বা তাঁর সহকারীর সঙ্গে পরিষ্কার করে নিন। কোনো টাকা পাঠানোর আগে যাচাইকৃত প্রোফাইল ও বুকিংয়ের তারিখ মিলিয়ে নেওয়া জরুরি।',
+            ],
+            [
+                'question' => 'বুকিং কীভাবে কাজ করে?',
+                'answer' => 'প্রোফাইলের ক্যালেন্ডারে ফাঁকা দিন বেছে অনুরোধ পাঠান। অনুরোধের পর তারিখটি ৭২ ঘণ্টা ধরে রাখা হয়; এর মধ্যে সাড়া না পেলে তারিখ ছেড়ে দেওয়া হয়। বুকিং নিশ্চিত হলে দুই পক্ষ রিমাইন্ডার পান। প্রকাশ্য ক্যালেন্ডারে বুকড দিনে শুধু জেলা দেখানো হয়, আয়োজকের নাম নয়।',
+            ],
+        ];
     }
 
     /** Parse a user-supplied date/month; invalid input means "ignore". */
