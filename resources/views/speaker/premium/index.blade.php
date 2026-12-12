@@ -1,6 +1,8 @@
-@extends('layouts.app')
+@extends('layouts.dashboard')
 
 @section('title', 'প্রিমিয়াম প্রোফাইল | আলোচক')
+@section('page_title', 'প্রিমিয়াম ও পেমেন্ট')
+@section('dashboard_area', 'speaker')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">প্রিমিয়াম প্রোফাইল</h1>
 

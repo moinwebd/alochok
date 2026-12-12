@@ -1,6 +1,8 @@
-@extends('layouts.app')
+@extends('layouts.dashboard')
 
 @section('title', 'বুকিং | আলোচক')
+@section('page_title', 'বুকিং বিস্তারিত')
+@section('dashboard_area', auth()->id() === $booking->organiser_id ? 'organiser' : 'speaker')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">বুকিং — {{ $booking->date->format('d M Y') }}</h1>
 <div class="mt-4 max-w-2xl rounded-lg border border-line bg-white p-6">

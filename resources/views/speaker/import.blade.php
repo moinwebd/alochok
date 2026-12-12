@@ -1,6 +1,8 @@
-@extends('layouts.app')
+@extends('layouts.dashboard')
 
 @section('title', 'পুরোনো শিডিউল তুলুন | আলোচক')
+@section('page_title', 'তারিখ আমদানি')
+@section('dashboard_area', 'speaker')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">পুরোনো শিডিউল তুলুন</h1>
 <p class="mt-2 max-w-2xl leading-relaxed text-stone-600">আপনার ডায়েরিতে লেখা আগামী ২ বছরের বুকড তারিখগুলো এখানে বসিয়ে দিন — প্রতিটি লাইনে একটি তারিখ (YYYY-MM-DD) অথবা কমা দিয়ে আলাদা করুন। প্রথম দিন থেকেই ক্যালেন্ডার সত্যিকারের কাজের হবে।</p>

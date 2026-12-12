@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Speaker\Concerns\ResolvesSpeakerProfile;
 use App\Models\ActivityLog;
 use App\Models\Booking;
+use App\Models\ChatMessage;
 use App\Models\District;
 use App\Models\Speaker;
+use App\Models\User;
+use App\Models\VerificationApplication;
 use App\Services\CalendarService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -43,7 +46,10 @@ class DashboardController extends Controller
         // or a profile still waiting on verification: show where the
         // account stands and what to do next — never a 404.
         if (! $speaker || ! $speaker->verified) {
-            return view('speaker.get-started', compact('user', 'speaker', 'application', 'managedSpeakers'));
+            $overview = $this->applicationOverview($user, $speaker, $application);
+            $activities = $this->recentActivity($user, $speaker);
+
+            return view('speaker.get-started', compact('user', 'speaker', 'application', 'managedSpeakers', 'overview', 'activities'));
         }
 
         $month = $this->parseMonth($request->input('month'));
@@ -63,7 +69,176 @@ class DashboardController extends Controller
             ->where('status', 'booked')->whereNull('booking_id')->where('note', 'imported')
             ->whereDate('date', '>=', today())->orderBy('date')->take(50)->get();
 
-        return view('speaker.dashboard', compact('speaker', 'application', 'month', 'slots', 'requests', 'upcoming', 'questions', 'publishedQuestions', 'managedSpeakers', 'importedSlots'));
+        $summary = $this->dashboardSummary($speaker);
+        $completion = $speaker->profileCompletion();
+        $activities = $this->recentActivity($user, $speaker);
+
+        return view('speaker.dashboard', compact('user', 'speaker', 'application', 'month', 'slots', 'requests', 'upcoming', 'questions', 'publishedQuestions', 'managedSpeakers', 'importedSlots', 'summary', 'completion', 'activities'));
+    }
+
+    /**
+     * Summary cards from the speaker's real booking records.
+     * "অপেক্ষমাণ" means confirmed bookings still ahead — distinct
+     * from new requests waiting for a decision.
+     */
+    private function dashboardSummary(Speaker $speaker): array
+    {
+        $bookings = Booking::where('speaker_id', $speaker->id);
+
+        return [
+            'total' => (clone $bookings)->count(),
+            'requested' => (clone $bookings)->where('status', 'requested')->count(),
+            'completed' => (clone $bookings)->where('status', 'completed')->count(),
+            'pending' => (clone $bookings)->where('status', 'confirmed')
+                ->whereDate('date', '>=', today())->count(),
+        ];
+    }
+
+    /**
+     * Get-started overview: application/verification status and a
+     * completion percentage derived from the profile fields (or,
+     * before a profile exists, from the four verification steps).
+     * No booking statistics are shown in this state.
+     */
+    private function applicationOverview(User $user, ?Speaker $speaker, ?VerificationApplication $application): array
+    {
+        $stepLabels = [
+            'step_identity' => 'পরিচয় ও নথি',
+            'step_video_call' => 'ভিডিও কলে পরিচয় মেলানো',
+            'step_institution' => 'প্রতিষ্ঠান বা রেফারেন্স',
+            'step_social' => 'অফিসিয়াল পেজ মেলানো',
+        ];
+        $stepsDone = $application
+            ? collect(array_keys($stepLabels))->filter(fn ($field) => (bool) $application->{$field})->count()
+            : 0;
+
+        $statusLabel = match (true) {
+            $speaker?->verified => 'যাচাইকৃত',
+            $application?->status === 'pending' => 'আবেদন যাচাই চলছে',
+            $application?->status === 'rejected' => 'আবেদন বাতিল হয়েছে',
+            $application?->status === 'approved' => 'আবেদন অনুমোদিত',
+            $user->isAssistant() && ! $speaker => 'প্রোফাইলের দায়িত্ব দেওয়া হয়নি',
+            default => 'আবেদন বাকি',
+        };
+
+        if ($user->isAssistant() && ! $speaker) {
+            return [
+                'percent' => null,
+                'missing' => ['বক্তা প্রোফাইলের দায়িত্ব'],
+                'status_label' => $statusLabel,
+                'status_note' => 'অ্যাডমিন কোনো বক্তার প্রোফাইলের সহকারী হিসেবে যুক্ত করলে এখানে সেই প্রোফাইলের সম্পূর্ণতা দেখা যাবে।',
+                'action_label' => 'যোগাযোগ করুন',
+                'action_url' => route('contact'),
+            ];
+        }
+
+        if ($speaker) {
+            $completion = $speaker->profileCompletion();
+
+            return [
+                'percent' => $completion['percent'],
+                'missing' => $completion['missing'],
+                'status_label' => $statusLabel,
+                'status_note' => $application
+                    ? "যাচাইয়ের চার ধাপের মধ্যে {$stepsDone}টি সম্পন্ন। প্রোফাইলের তথ্য এখনই ঠিক করে রাখা যাবে।"
+                    : 'যাচাইয়ের আবেদন অনুমোদিত হলেই প্রোফাইল প্রকাশ হবে।',
+                'action_label' => 'প্রোফাইল হালনাগাদ করুন',
+                'action_url' => route('speaker.profile.edit'),
+            ];
+        }
+
+        return [
+            'percent' => $application ? (int) round($stepsDone / count($stepLabels) * 100) : 0,
+            'missing' => $application
+                ? array_values(array_filter($stepLabels, fn ($label, $field) => ! $application->{$field}, ARRAY_FILTER_USE_BOTH))
+                : array_values($stepLabels),
+            'status_label' => $statusLabel,
+            'status_note' => $application
+                ? "যাচাইয়ের চার ধাপের মধ্যে {$stepsDone}টি সম্পন্ন।"
+                : 'আবেদন দিয়ে প্রোফাইল তৈরি ও যাচাই শুরু হবে।',
+            'action_label' => $application?->status === 'rejected' ? 'আবার আবেদন করুন' : 'যাচাইয়ের আবেদন করুন',
+            'action_url' => route('applications.create'),
+        ];
+    }
+
+    /**
+     * Recent real activity: booking updates for this profile, new
+     * chat messages in threads the account can access, and the
+     * account's latest notifications — newest first.
+     */
+    private function recentActivity(User $user, ?Speaker $speaker): array
+    {
+        $activities = collect();
+
+        if ($speaker) {
+            $statusLabels = [
+                'requested' => 'নতুন বুকিং অনুরোধ',
+                'confirmed' => 'বুকিং নিশ্চিত হয়েছে',
+                'completed' => 'বুকিং সম্পন্ন হয়েছে',
+                'cancelled' => 'বুকিং বাতিল হয়েছে',
+                'expired' => 'বুকিং অনুরোধের সময় শেষ',
+            ];
+            Booking::where('speaker_id', $speaker->id)
+                ->with('organiser')->latest('updated_at')->take(5)->get()
+                ->each(function (Booking $booking) use ($activities, $statusLabels) {
+                    $activities->push([
+                        'icon' => $booking->status === 'completed' ? 'check' : 'inbox',
+                        'title' => ($statusLabels[$booking->status] ?? 'বুকিং হালনাগাদ').' — '.$booking->organiser->name,
+                        'meta' => $booking->date->format('d M Y').($booking->district ? ' · '.$booking->district : ''),
+                        'url' => route('bookings.show', $booking),
+                        'at' => $booking->updated_at,
+                    ]);
+                });
+        }
+
+        $speakerIds = $user->speaker()->pluck('id')
+            ->concat($user->assistedSpeakers()->pluck('id'))
+            ->unique()->all();
+        ChatMessage::query()
+            ->with(['user', 'thread'])
+            ->where('user_id', '!=', $user->id)
+            ->whereHas('thread', function ($query) use ($user, $speakerIds) {
+                $query->where('organiser_id', $user->id);
+                if ($speakerIds) {
+                    $query->orWhereIn('speaker_id', $speakerIds);
+                }
+            })
+            ->latest('id')->take(5)->get()
+            ->each(function (ChatMessage $message) use ($activities) {
+                $activities->push([
+                    'icon' => 'chat',
+                    'title' => 'নতুন বার্তা — '.$message->user->name,
+                    'meta' => \Illuminate\Support\Str::limit($message->body, 80),
+                    'url' => route('chat.show', $message->thread),
+                    'at' => $message->created_at,
+                ]);
+            });
+
+        $notificationLabels = [
+            'booking_requested' => 'নতুন বুকিং অনুরোধ এসেছে',
+            'booking_confirmed' => 'বুকিং নিশ্চিত হয়েছে',
+            'booking_cancelled' => 'বুকিং বাতিল হয়েছে',
+            'chat_message' => 'নতুন চ্যাট বার্তা',
+            'verification_approved' => 'আপনার প্রোফাইল যাচাই হয়েছে',
+            'verification_rejected' => 'আপনার যাচাই আবেদন বাতিল হয়েছে',
+            'question_asked' => 'আপনাকে একটি প্রশ্ন করা হয়েছে',
+            'premium_approved' => 'প্রিমিয়াম অনুমোদিত হয়েছে',
+            'payment_approved' => 'অগ্রিম পেমেন্ট অনুমোদিত হয়েছে',
+            'reminder' => 'অনুষ্ঠানের রিমাইন্ডার',
+        ];
+        $user->notifications()->latest()->take(5)->get()
+            ->each(function ($notification) use ($activities, $notificationLabels) {
+                $data = $notification->data ?? [];
+                $activities->push([
+                    'icon' => 'bell',
+                    'title' => $data['title'] ?? ($notificationLabels[$data['type'] ?? ''] ?? 'বিজ্ঞপ্তি'),
+                    'meta' => $data['excerpt'] ?? $data['body'] ?? ($data['date'] ?? null),
+                    'url' => route('notifications.index'),
+                    'at' => $notification->created_at,
+                ]);
+            });
+
+        return $activities->sortByDesc('at')->take(8)->values()->all();
     }
 
     public function confirm(Request $request, Booking $booking, CalendarService $calendar)

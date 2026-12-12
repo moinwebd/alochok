@@ -412,6 +412,45 @@ class Speaker extends Model
     }
 
     /**
+     * Profile completion from the actual profile fields — the
+     * dashboard widget shows this percentage and the missing list,
+     * never an invented number. Verification counts as one item;
+     * its status is also shown separately in the widget.
+     *
+     * @return array{percent: int, done: int, total: int, missing: array<int, string>}
+     */
+    public function profileCompletion(): array
+    {
+        $education = collect($this->education ?? [])
+            ->contains(fn ($row) => filled($row['degree'] ?? null) || filled($row['institution'] ?? null));
+
+        $checks = [
+            'প্রোফাইল ছবি' => filled($this->photo_path),
+            'পদবি' => filled($this->designation),
+            'প্রতিষ্ঠান' => filled($this->institution),
+            'জেলা' => filled($this->district_id),
+            'বিষয়' => ! empty($this->topics),
+            'সংক্ষিপ্ত জীবনী' => filled($this->bio),
+            'শিক্ষাগত যোগ্যতা' => $education,
+            'অভিজ্ঞতা' => $this->experience_years !== null,
+            'ডেমো ভিডিও' => filled($this->demo_video_url),
+            'অফিসিয়াল পেজের লিংক' => filled($this->facebook_url) || filled($this->youtube_url),
+            'ফি-এর ধরন' => filled($this->fee_type),
+            'পরিচয় যাচাই' => (bool) $this->verified,
+        ];
+
+        $done = collect($checks)->filter()->count();
+        $total = count($checks);
+
+        return [
+            'percent' => (int) round($done / $total * 100),
+            'done' => $done,
+            'total' => $total,
+            'missing' => array_keys(array_filter($checks, fn ($ok) => ! $ok)),
+        ];
+    }
+
+    /**
      * PUBLIC-SAFE representation. Deliberately excludes everything
      * private: there is no phone, NID, certificate, email or address
      * on a Speaker at all, and this method is the only shape the

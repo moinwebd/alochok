@@ -1,6 +1,8 @@
-@extends('layouts.app')
+@extends('layouts.dashboard')
 
 @section('title', 'বক্তা ড্যাশবোর্ড | আলোচক')
+@section('page_title', 'ড্যাশবোর্ড')
+@section('dashboard_area', 'speaker')
 @section('content')
 @php
     $status = $application?->status;
@@ -9,6 +11,7 @@
 
 <p class="eyebrow">বক্তা ড্যাশবোর্ড</p>
 <h1 class="mt-2 text-3xl font-bold text-emerald-950">স্বাগতম, {{ $user->name }}</h1>
+<p class="mt-1 max-w-2xl text-stone-600">আপনার বক্তা অ্যাকাউন্টের কার্যক্রম এখানে পরিচালনা করুন। যাচাই সম্পন্ন হলেই ক্যালেন্ডার ও বুকিং অনুরোধ চালু হবে।</p>
 @if(($managedSpeakers ?? collect())->count() > 1)
     <form method="GET" action="{{ route('speaker.dashboard') }}" class="mt-3 flex flex-wrap items-center gap-2 text-sm">
         <label for="speaker_id" class="font-semibold">কোন প্রোফাইল চালাবেন:</label>
@@ -22,8 +25,20 @@
 @endif
 
 
+
+<div class="mt-6 grid items-start gap-4 xl:grid-cols-2">
+    <x-dashboard.profile-completion
+        :percent="$overview['percent']"
+        :missing="$overview['missing']"
+        :status-label="$overview['status_label']"
+        :status-note="$overview['status_note']"
+        :action-label="$overview['action_label']"
+        :action-url="$overview['action_url']" />
+    <x-dashboard.recent-activity :activities="$activities" />
+</div>
+
 @if($isAssistant && ! $speaker)
-    <section class="card mt-6 max-w-3xl p-6">
+    <section class="card mt-6 p-6 sm:p-8">
         <span class="badge-pending">সহকারী অ্যাকাউন্ট</span>
         <h2 class="mt-3 text-xl font-bold text-emerald-950">এখনো কোনো বক্তার প্রোফাইলের দায়িত্ব দেওয়া হয়নি</h2>
         <p class="mt-2 leading-relaxed text-stone-600">
@@ -37,7 +52,7 @@
         </div>
     </section>
 @elseif($status === 'pending')
-    <section class="card mt-6 max-w-3xl p-6">
+    <section class="card mt-6 p-6 sm:p-8">
         <span class="badge-pending">আবেদন যাচাই চলছে</span>
         <h2 class="mt-3 text-xl font-bold text-emerald-950">আপনার আবেদন জমা হয়েছে</h2>
         <p class="mt-2 leading-relaxed text-stone-600">
@@ -74,7 +89,7 @@
         @endif
     </section>
 @elseif($status === 'rejected')
-    <section class="card mt-6 max-w-3xl p-6">
+    <section class="card mt-6 p-6 sm:p-8">
         <span class="badge-rejected">আবেদন বাতিল হয়েছে</span>
         <h2 class="mt-3 text-xl font-bold text-emerald-950">আবার আবেদন করতে পারবেন</h2>
         @if($application->rejection_reason)
@@ -96,7 +111,7 @@
         </div>
     </section>
 @elseif($status === 'approved')
-    <section class="card mt-6 max-w-3xl p-6">
+    <section class="card mt-6 p-6 sm:p-8">
         <span class="badge-approved">আবেদন অনুমোদিত</span>
         <h2 class="mt-3 text-xl font-bold text-emerald-950">প্রোফাইলটি খুঁজে পাওয়া যাচ্ছে না</h2>
         <p class="mt-2 leading-relaxed text-stone-600">
@@ -106,7 +121,7 @@
         <a href="{{ route('contact') }}" class="btn-primary mt-5 inline-flex">যোগাযোগ করুন</a>
     </section>
 @else
-    <section class="card mt-6 max-w-3xl p-6">
+    <section class="card mt-6 p-6 sm:p-8">
         <span class="badge-soft">শুরু করুন</span>
         <h2 class="mt-3 text-xl font-bold text-emerald-950">
             @if($speaker)
