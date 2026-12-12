@@ -43,7 +43,10 @@ class QuestionActivityNotification extends Notification
             'published' => (new MailMessage)
                 ->subject('আপনার প্রশ্নোত্তর প্রকাশিত হয়েছে — আলোচক')
                 ->line($speaker.'-এর প্রোফাইলে আপনার প্রশ্ন ও উত্তর প্রকাশিত হয়েছে।')
-                ->action('প্রোফাইল দেখুন', route('speakers.show', $this->question->speaker->slug)),
+                // Organiser dashboard, not the public profile: the
+                // stored mail URL must keep working even if the
+                // profile is later unpublished.
+                ->action('উত্তর দেখুন', route('organiser.dashboard')),
             default => (new MailMessage)
                 ->subject('আপনার প্রশ্নটি প্রকাশ করা হয়নি — আলোচক')
                 ->line('আপনার প্রশ্নটি যাচাইয়ের পর প্রকাশ করা হয়নি।'),

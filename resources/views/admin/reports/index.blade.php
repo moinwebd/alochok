@@ -26,10 +26,13 @@
                 · রিপোর্টকারী: {{ $report->reporter?->name ?? 'অতিথি (লগইন ছাড়া)' }}@if($report->reporter) ({{ $report->reporter->email }})@endif
                 · {{ $report->created_at->format('d M Y H:i') }}
             </p>
+            @if($report->admin_notes)
+                <p class="mt-1 text-sm text-stone-600">অ্যাডমিনের নোট (শুধু অ্যাডমিন দেখেন): {{ $report->admin_notes }}</p>
+            @endif
             @if($report->status === 'pending')
-                <span class="mt-2 flex gap-2">
-                    <form method="POST" action="{{ route('admin.reports.resolve', $report) }}">@csrf<button class="btn-primary btn-sm">নিষ্পত্তি</button></form>
-                    <form method="POST" action="{{ route('admin.reports.dismiss', $report) }}">@csrf<button class="btn-outline btn-sm">খারিজ</button></form>
+                <span class="mt-2 flex flex-wrap gap-2">
+                    <form method="POST" action="{{ route('admin.reports.resolve', $report) }}" class="flex gap-1">@csrf<input type="text" name="admin_notes" placeholder="অ্যাডমিনের নোট (ঐচ্ছিক)" class="rounded-md border border-line px-2 py-1 text-sm"><button class="btn-primary btn-sm">নিষ্পত্তি</button></form>
+                    <form method="POST" action="{{ route('admin.reports.dismiss', $report) }}" class="flex gap-1">@csrf<input type="text" name="admin_notes" placeholder="অ্যাডমিনের নোট (ঐচ্ছিক)" class="rounded-md border border-line px-2 py-1 text-sm"><button class="btn-outline btn-sm">খারিজ</button></form>
                 </span>
             @endif
         </div>

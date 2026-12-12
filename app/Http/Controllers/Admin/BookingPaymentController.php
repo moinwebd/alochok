@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\BookingPayment;
+use App\Models\PremiumRequest;
 use App\Notifications\DecisionNotification;
 use Illuminate\Http\Request;
 
@@ -36,7 +37,20 @@ class BookingPaymentController extends Controller
 
     public function approve(Request $request, BookingPayment $payment)
     {
-        abort_unless($payment->status === 'pending', 422, 'শুধু অপেক্ষমাণ পেমেন্ট অনুমোদন করা যায়।');
+        if ($payment->status !== 'pending') {
+            return back()->withErrors(['payment' => 'শুধু অপেক্ষমাণ পেমেন্ট অনুমোদন করা যায়।']);
+        }
+        // Re-check the TrxID at approval time across both tables.
+        $duplicate = BookingPayment::whereKeyNot($payment->id)
+                ->where('payment_method', $payment->payment_method)
+                ->where('trx_id', $payment->trx_id)
+                ->where('status', '!=', 'rejected')->exists()
+            || PremiumRequest::where('payment_method', $payment->payment_method)
+                ->where('trx_id', $payment->trx_id)
+                ->where('status', '!=', 'rejected')->exists();
+        if ($duplicate) {
+            return back()->withErrors(['payment' => 'এই TrxID দিয়ে আগেই আরেকটি পেমেন্ট/প্রিমিয়াম রেকর্ড আছে — অনুমোদনের আগে যাচাই করুন।']);
+        }
 
         $data = $request->validate([
             // Draft commission (5–10% in the plan). Recorded only.
@@ -64,7 +78,9 @@ class BookingPaymentController extends Controller
 
     public function reject(Request $request, BookingPayment $payment)
     {
-        abort_unless($payment->status === 'pending', 422, 'শুধু অপেক্ষমাণ পেমেন্ট বাতিল করা যায়।');
+        if ($payment->status !== 'pending') {
+            return back()->withErrors(['payment' => 'শুধু অপেক্ষমাণ পেমেন্ট বাতিল করা যায়।']);
+        }
 
         $data = $request->validate(['admin_notes' => 'nullable|string|max:1000']);
         $payment->update([
@@ -82,7 +98,9 @@ class BookingPaymentController extends Controller
 
     public function refund(Request $request, BookingPayment $payment)
     {
-        abort_unless($payment->status === 'approved', 422, 'শুধু অনুমোদিত পেমেন্ট ফেরত দেওয়া যায়।');
+        if ($payment->status !== 'approved') {
+            return back()->withErrors(['payment' => 'শুধু অনুমোদিত পেমেন্ট ফেরত দেওয়া যায়।']);
+        }
 
         $data = $request->validate(['admin_notes' => 'nullable|string|max:1000']);
         $payment->update([

@@ -7,9 +7,14 @@
 <h1 class="text-3xl font-bold text-emerald-950">{{ $prospect->name }}</h1>
 <p class="mt-1 text-stone-600">{{ $prospect->base_location ?? '' }} · {{ $prospect->district?->label() ?? '' }}</p>
 <p class="mt-1 text-sm">অবস্থা: <strong>{{ $prospect->statusLabel() }}</strong> · যোগাযোগের রাস্তা: {{ $prospect->contactRouteLabel() }} · চেকলিস্ট: {{ $prospect->checklistDoneCount() }} / ৬ সম্পন্ন</p>
-<p class="mt-1 text-sm font-semibold text-amber-800">এটি প্রার্থী — যাচাইকৃত বক্তা নন। পাবলিক পাতায় এর নামও দেখা যায় না।</p>
+@if($prospect->speaker?->verified && $prospect->speaker?->status === 'published')
+    <p class="mt-1 text-sm font-semibold text-emerald-800">সংযুক্ত বক্তা যাচাইকৃত ও প্রকাশিত।</p>
+@else
+    <p class="mt-1 text-sm font-semibold text-amber-800">এটি প্রার্থী — এখনো যাচাইকৃত বক্তা নন, প্রকাশিতও নন।</p>
+@endif
 @if($prospect->speaker)
-    <p class="mt-1 text-sm">সংযুক্ত খসড়া বক্তা: <a href="{{ route('admin.speakers.show', $prospect->speaker) }}" class="text-emerald-800 underline">{{ $prospect->speaker->name }}</a> (খসড়া, যাচাই হয়নি)</p>
+    <p class="mt-1 text-sm">সংযুক্ত বক্তা: <a href="{{ route('admin.speakers.show', $prospect->speaker) }}" class="text-emerald-800 underline">{{ $prospect->speaker->name }}</a>
+        ({{ $prospect->speaker->verified ? ($prospect->speaker->status === 'published' ? 'যাচাইকৃত ও প্রকাশিত' : 'যাচাইকৃত, অপ্রকাশিত') : 'খসড়া, যাচাই হয়নি' }})</p>
 @endif
 
 <div class="mt-5 grid gap-6 lg:grid-cols-2">
@@ -73,6 +78,16 @@
         <h2 class="font-semibold text-emerald-900">তথ্য হালনাগাদ</h2>
         <form method="POST" action="{{ route('admin.prospects.update', $prospect) }}" class="mt-3 grid gap-2 md:grid-cols-2">
             @csrf
+            <input type="text" name="name" value="{{ old('name', $prospect->name) }}" required placeholder="নাম *" class="rounded-md border border-line px-3 py-2">
+            <input type="text" name="name_en" value="{{ old('name_en', $prospect->name_en) }}" placeholder="English name" class="rounded-md border border-line px-3 py-2">
+            <input type="text" name="base_location" value="{{ old('base_location', $prospect->base_location) }}" placeholder="ভিত্তি/এলাকা" class="rounded-md border border-line px-3 py-2">
+            <select name="district_id" class="rounded-md border border-line px-3 py-2">
+                <option value="">জেলা বাছুন</option>
+                @foreach($districts ?? [] as $district)
+                    <option value="{{ $district->id }}" @selected(old('district_id', $prospect->district_id) == $district->id)>{{ $district->label() }}</option>
+                @endforeach
+            </select>
+            <input type="text" name="topics_text" value="{{ old('topics_text', implode(', ', $prospect->topics ?? [])) }}" placeholder="বিষয় (কমা দিয়ে আলাদা করুন)" class="rounded-md border border-line px-3 py-2 md:col-span-2">
             <input type="text" name="contact_route" value="{{ old('contact_route', $prospect->contact_route) }}" placeholder="যোগাযোগের রাস্তা" class="rounded-md border border-line px-3 py-2">
             <select name="contact_route_status" class="rounded-md border border-line px-3 py-2">
                 @foreach(\App\Models\Prospect::CONTACT_ROUTE_STATUSES as $key => $label)
@@ -93,7 +108,7 @@
         <h2 class="font-semibold text-emerald-900">যোগাযোগের রেকর্ড</h2>
         <form method="POST" action="{{ route('admin.prospects.contact', $prospect) }}" class="mt-3 grid gap-2 md:grid-cols-4">
             @csrf
-            <input type="date" name="contacted_at" value="{{ today()->toDateString() }}" required class="rounded-md border border-line px-3 py-2">
+            <input type="date" name="contacted_at" value="{{ today()->toDateString() }}" max="{{ today()->toDateString() }}" required class="rounded-md border border-line px-3 py-2">
             <select name="channel" class="rounded-md border border-line px-3 py-2">
                 @foreach(\App\Models\ProspectContactLog::CHANNELS as $key => $label)
                     <option value="{{ $key }}">{{ $label }}</option>

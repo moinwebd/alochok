@@ -22,7 +22,7 @@ class ReviewController extends Controller
             'body' => 'nullable|string|max:1000',
         ]);
 
-        $booking->review()->create([
+        $review = $booking->review()->create([
             'speaker_id' => $booking->speaker_id,
             'organiser_id' => $user->id,
             'rating' => $data['rating'],
@@ -32,6 +32,18 @@ class ReviewController extends Controller
             'body' => $data['body'] ?? null,
             'status' => 'pending',
         ]);
+
+        // Admin queue visibility: a pending review notifies admins
+        // instead of waiting for someone to visit the review page.
+        foreach (\App\Models\User::where('is_admin', true)->get() as $admin) {
+            \App\Support\SafeNotify::send($admin, new \App\Notifications\DecisionNotification(
+                'review_submitted',
+                'নতুন রিভিউ অনুমোদনের অপেক্ষায়',
+                $booking->speaker->name.' — '.$data['rating'].'/৫ রেটিংয়ের রিভিউ জমা হয়েছে। যাচাই করে অনুমোদন করুন।',
+                route('admin.reviews.index'),
+                ['booking_id' => $booking->id, 'review_id' => $review->id],
+            ));
+        }
 
         return back()->with('status', 'আপনার রিভিউ জমা হয়েছে — অনুমোদনের পর প্রকাশিত হবে।');
     }

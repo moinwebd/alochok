@@ -27,6 +27,9 @@
         'review_rejected' => 'আপনার রিভিউ প্রকাশ করা হয়নি',
         'report_resolved' => 'আপনার রিপোর্ট নিষ্পত্তি হয়েছে',
         'report_dismissed' => 'আপনার রিপোর্ট যাচাই করা হয়েছে',
+        'payment_recorded' => 'নতুন অগ্রিম পেমেন্টের রেকর্ড যাচাই বাকি',
+        'payment_refund_decision' => 'বাতিল বুকিংয়ে অনুমোদিত পেমেন্ট — ফেরতের সিদ্ধান্ত দরকার',
+        'review_submitted' => 'নতুন রিভিউ অনুমোদনের অপেক্ষায়',
     ];
     $reminderLabels = [
         'confirmed' => 'বুকিং নিশ্চিত হয়েছে',
@@ -37,7 +40,9 @@
     ];
 @endphp
 <h1 class="text-3xl font-bold text-emerald-950">বিজ্ঞপ্তি</h1>
-<form method="POST" action="{{ route('notifications.read_all') }}" class="mt-3">@csrf<button type="submit" class="btn-outline btn-sm">সব পড়া হয়েছে চিহ্নিত করুন</button></form>
+@if(($unreadCount ?? 0) > 0)
+    <form method="POST" action="{{ route('notifications.read_all') }}" class="mt-3">@csrf<button type="submit" class="btn-outline btn-sm">সব পড়া হয়েছে চিহ্নিত করুন ({{ $unreadCount }}টি অপঠিত)</button></form>
+@endif
 @if($notifications->isEmpty())
     <p class="mt-5 rounded-lg border border-line bg-white p-6 text-stone-600">কোনো বিজ্ঞপ্তি নেই।</p>
 @else
@@ -47,24 +52,21 @@
                 $d = $n->data ?? [];
                 $type = $d['type'] ?? 'notification';
                 $title = $d['title'] ?? ($type === 'reminder' ? ($reminderLabels[$d['kind'] ?? ''] ?? 'অনুষ্ঠানের রিমাইন্ডার') : ($labels[$type] ?? 'বিজ্ঞপ্তি'));
-                $url = $d['url'] ?? null;
-                if (! $url && ! empty($d['booking_id'])) $url = route('bookings.show', $d['booking_id']);
-                if (! $url && ! empty($d['thread_id'])) $url = route('chat.show', $d['thread_id']);
-                if (! $url && $type === 'waitlist_offered') $url = route('organiser.dashboard');
-                if (! $url && str_starts_with($type, 'question_')) $url = $type === 'question_asked' ? route('speaker.dashboard') : route('organiser.dashboard');
-                if (! $url && str_starts_with($type, 'verification_')) $url = route('speaker.dashboard');
+                // Target resolved server-side at render/click time
+                // so stale stored URLs cannot 404.
+                $url = $targets[$n->id] ?? null;
             @endphp
             <li class="flex items-center justify-between gap-3 rounded-lg border border-line bg-white p-4 text-sm @if($n->read_at) opacity-60 @endif">
                 <span>
                     <strong>{{ $title }}</strong>
                     @if(! empty($d['speaker'])) — {{ $d['speaker'] }}@endif
                     @if(! empty($d['date'])) · {{ $d['date'] }}@endif
-                    @if(! empty($d['from'])) · {{ $d['from'] }}@endif
+                    @if(! empty($d['from'])) · {{ $d['from'] }}@endif @if(($d['count'] ?? 1) > 1) · {{ $d['count'] }}টি বার্তা @endif
                     @if(! empty($d['excerpt']))<br><span class="text-stone-600">{{ $d['excerpt'] }}</span>@endif
                     @if(! empty($d['body']))<br><span class="text-stone-600">{{ $d['body'] }}</span>@endif
                     @if(! empty($d['reason']))<br><span class="text-stone-600">কারণ: {{ $d['reason'] }}</span>@endif
                     <br><span class="text-xs text-stone-500">{{ $n->created_at->diffForHumans() }}</span>
-                    @if($url) <a href="{{ $url }}" class="ml-2 font-semibold text-emerald-800 underline">দেখুন</a>@endif
+                    @if($url) <a href="{{ route('notifications.open', $n->id) }}" class="ml-2 font-semibold text-emerald-800 underline">দেখুন</a>@endif
                 </span>
                 @if(! $n->read_at)
                     <form method="POST" action="{{ route('notifications.read', $n->id) }}">@csrf<button type="submit" class="btn-outline btn-sm">পড়া হয়েছে</button></form>

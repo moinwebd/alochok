@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ChatMessage;
 use App\Models\ChatThread;
 use App\Services\ChatService;
 use Illuminate\Http\Request;
@@ -11,35 +12,102 @@ class ChatController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $threads = ChatThread::with(['speaker', 'organiser'])
-            ->where(function ($q) use ($user) {
-                $q->where('organiser_id', $user->id);
-                if ($user->isAdmin()) {
-                    $q->orWhereNotNull('id');
-                }
-            })
-            ->when(! $user->isAdmin(), function ($q) use ($user) {
-                // Own profile AND every assisted profile.
-                $speakerIds = $user->speaker()->pluck('id')
-                    ->concat($user->assistedSpeakers()->pluck('id'))
-                    ->unique()->all();
-                if ($speakerIds) {
-                    $q->orWhereIn('speaker_id', $speakerIds);
-                }
+        $speakerIds = $user->speaker()->pluck('id')
+            ->concat($user->assistedSpeakers()->pluck('id'))
+            ->unique()->values()->all();
+
+        $threads = ChatThread::with(['speaker', 'organiser', 'booking'])
+            ->when(! $user->isAdmin(), function ($q) use ($user, $speakerIds) {
+                $q->where(function ($q) use ($user, $speakerIds) {
+                    $q->where('organiser_id', $user->id);
+                    if ($speakerIds) {
+                        $q->orWhereIn('speaker_id', $speakerIds);
+                    }
+                });
             })
             ->orderByDesc('last_message_at')
             ->paginate(20);
 
-        return view('chat.index', compact('threads'));
+        // Per-thread unread count for the viewer's side + the last
+        // message preview, in two queries for the whole page.
+        $threadIds = $threads->pluck('id')->all();
+        $unreadCounts = [];
+        $previews = [];
+        if ($threadIds && ! $user->isAdmin()) {
+            $unreadCounts = ChatMessage::query()
+                ->join('chat_threads', 'chat_threads.id', '=', 'chat_messages.thread_id')
+                ->whereIn('chat_messages.thread_id', $threadIds)
+                ->where(function ($query) use ($user, $speakerIds) {
+                    $query->where(function ($q) use ($user) {
+                        $q->where('chat_threads.organiser_id', $user->id)
+                            ->whereColumn('chat_messages.user_id', '!=', 'chat_threads.organiser_id')
+                            ->whereNull('chat_messages.organiser_read_at');
+                    });
+                    if ($speakerIds) {
+                        $query->orWhere(function ($q) use ($speakerIds) {
+                            $q->whereIn('chat_threads.speaker_id', $speakerIds)
+                                ->whereColumn('chat_messages.user_id', '=', 'chat_threads.organiser_id')
+                                ->whereNull('chat_messages.speaker_read_at');
+                        });
+                    }
+                })
+                ->groupBy('chat_messages.thread_id')
+                ->selectRaw('chat_messages.thread_id, COUNT(*) as unread')
+                ->pluck('unread', 'chat_messages.thread_id')
+                ->all();
+        }
+        if ($threadIds) {
+            foreach (ChatMessage::with('user')->whereIn('thread_id', $threadIds)
+                ->orderByDesc('id')->get() as $message) {
+                $previews[$message->thread_id] ??= $message;
+            }
+        }
+
+        return view('chat.index', compact('threads', 'unreadCounts', 'previews'));
     }
 
     public function show(Request $request, ChatThread $thread)
     {
-        abort_unless($thread->canAccess($request->user()), 403);
-        $thread->messages()->where('user_id', '!=', $request->user()->id)
-            ->whereNull('read_at')->update(['read_at' => now()]);
+        $user = $request->user();
+        abort_unless($thread->canAccess($user), 403);
 
-        return view('chat.show', ['thread' => $thread->load('messages.user', 'speaker')]);
+        // Mark ONLY the viewer's side read. An admin who is merely
+        // observing marks nothing — the participants' unread
+        // badges must survive an admin look.
+        $isOrganiser = $thread->organiser_id === $user->id;
+        $isSpeakerSide = $thread->speaker
+            && ($thread->speaker->user_id === $user->id
+                || $thread->speaker->assistant_user_id === $user->id);
+
+        if ($isOrganiser) {
+            $thread->messages()
+                ->where('user_id', '!=', $thread->organiser_id)
+                ->whereNull('organiser_read_at')
+                ->update(['organiser_read_at' => now()]);
+            $thread->messages()
+                ->where('user_id', '!=', $thread->organiser_id)
+                ->whereNull('read_at')
+                ->update(['read_at' => now()]);
+        } elseif ($isSpeakerSide) {
+            $thread->messages()
+                ->where('user_id', $thread->organiser_id)
+                ->whereNull('speaker_read_at')
+                ->update(['speaker_read_at' => now()]);
+            $thread->messages()
+                ->where('user_id', $thread->organiser_id)
+                ->whereNull('read_at')
+                ->update(['read_at' => now()]);
+        }
+
+        if ($isOrganiser || $isSpeakerSide) {
+            // Reading the thread clears its chat notifications.
+            $user->unreadNotifications()->get()
+                ->filter(fn ($n) => ($n->data['type'] ?? null) === 'chat_message'
+                    && (int) ($n->data['thread_id'] ?? 0) === $thread->id)
+                ->each(fn ($n) => $n->markAsRead());
+        }
+
+        return view('chat.show', ['thread' => $thread->load('messages.user', 'speaker', 'organiser', 'booking')]);
     }
 
     public function store(Request $request, ChatThread $thread, ChatService $chat)

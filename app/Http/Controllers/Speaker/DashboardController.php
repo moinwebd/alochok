@@ -53,22 +53,51 @@ class DashboardController extends Controller
             return view('speaker.get-started', compact('user', 'speaker', 'application', 'managedSpeakers', 'overview', 'activities'));
         }
 
+        // Clamp like the public profile: current month .. +24 months.
         $month = $this->parseMonth($request->input('month'));
+        $month = $month->lessThan(today()->startOfMonth())
+            ? today()->startOfMonth()
+            : ($month->greaterThan(today()->addMonths(24)->startOfMonth())
+                ? today()->addMonths(24)->startOfMonth() : $month);
         $slots = $speaker->slots()
             ->whereDate('date', '>=', $month->toDateString())
             ->whereDate('date', '<=', $month->copy()->endOfMonth()->toDateString())
             ->get()->keyBy(fn ($s) => $s->date->toDateString());
         $requests = Booking::where('speaker_id', $speaker->id)
             ->where('status', 'requested')->with('organiser')->orderBy('date')->get();
-        $upcoming = Booking::where('speaker_id', $speaker->id)
+        $upcomingQuery = Booking::where('speaker_id', $speaker->id)
             ->where('status', 'confirmed')->where('date', '>=', today())
-            ->orderBy('date')->take(25)->get();
-        $questions = $speaker->questions()->with('asker')
-            ->whereIn('status', ['pending', 'answered'])->latest()->take(25)->get();
+            ->orderBy('date');
+        $upcomingTotal = (clone $upcomingQuery)->count();
+        $upcoming = $upcomingQuery->take(25)->get();
+        // Pending and answered questions are queried separately so a
+        // pile of answered ones can never push pending ones out.
+        $pendingQuestionsQuery = $speaker->questions()->with('asker')
+            ->where('status', 'pending')->latest();
+        $pendingQuestionsTotal = (clone $pendingQuestionsQuery)->count();
+        $pendingQuestions = $pendingQuestionsQuery->take(50)->get();
+        $answeredQuestionsQuery = $speaker->questions()->with('asker')
+            ->where('status', 'answered')->latest();
+        $answeredQuestionsTotal = (clone $answeredQuestionsQuery)->count();
+        $answeredQuestions = $answeredQuestionsQuery->take(25)->get();
+        $publishedQuestionsTotal = $speaker->publishedQuestions()->count();
         $publishedQuestions = $speaker->publishedQuestions()->latest()->take(25)->get();
-        $importedSlots = $speaker->slots()
+        $importedSlotsQuery = $speaker->slots()
             ->where('status', 'booked')->whereNull('booking_id')->where('note', 'imported')
-            ->whereDate('date', '>=', today())->orderBy('date')->take(50)->get();
+            ->whereDate('date', '>=', today())->orderBy('date');
+        $importedSlotsTotal = (clone $importedSlotsQuery)->count();
+        $importedSlots = $importedSlotsQuery->take(50)->get();
+        // Waitlist visibility (read-only): who is waiting for which
+        // date, in queue order. District comes from that day's slot
+        // (waitlist entries themselves store no district).
+        $waitlist = $speaker->waitlist()->with('organiser')
+            ->whereIn('status', ['waiting', 'offered'])
+            ->whereDate('date', '>=', today())
+            ->orderBy('date')->orderBy('position')->get();
+        $waitlistDistricts = $speaker->slots()
+            ->whereIn('date', $waitlist->map(fn ($w) => $w->date->toDateString())->all())
+            ->get()->keyBy(fn ($s) => $s->date->toDateString())
+            ->map(fn ($s) => $s->district);
 
         $summary = $this->dashboardSummary($speaker);
         $completion = $speaker->profileCompletion();
@@ -79,7 +108,7 @@ class DashboardController extends Controller
             ? DirectoryRanking::premiumBasicsMissing($speaker)
             : [];
 
-        return view('speaker.dashboard', compact('user', 'speaker', 'application', 'month', 'slots', 'requests', 'upcoming', 'questions', 'publishedQuestions', 'managedSpeakers', 'importedSlots', 'summary', 'completion', 'activities', 'premiumBasicsMissing'));
+        return view('speaker.dashboard', compact('user', 'speaker', 'application', 'month', 'slots', 'requests', 'upcoming', 'upcomingTotal', 'pendingQuestions', 'pendingQuestionsTotal', 'answeredQuestions', 'answeredQuestionsTotal', 'publishedQuestions', 'publishedQuestionsTotal', 'managedSpeakers', 'importedSlots', 'importedSlotsTotal', 'waitlist', 'waitlistDistricts', 'summary', 'completion', 'activities', 'premiumBasicsMissing'));
     }
 
     /**
@@ -140,6 +169,18 @@ class DashboardController extends Controller
 
         if ($speaker) {
             $completion = $speaker->profileCompletion();
+            // Assistants cannot apply (ApplicationController sends them
+            // straight back) — never offer them the re-apply action.
+            if ($user->isAssistant() && $application?->status === 'rejected') {
+                return [
+                    'percent' => $completion['percent'],
+                    'missing' => $completion['missing'],
+                    'status_label' => $statusLabel,
+                    'status_note' => 'আবেদন বাতিল হয়েছে। আবার আবেদন বক্তাকে নিজের অ্যাকাউন্ট থেকে করতে হবে — সহকারী অ্যাকাউন্ট থেকে আবেদন করা যায় না।',
+                    'action_label' => 'প্রোফাইল হালনাগাদ করুন',
+                    'action_url' => route('speaker.profile.edit'),
+                ];
+            }
 
             return [
                 'percent' => $completion['percent'],
@@ -162,8 +203,10 @@ class DashboardController extends Controller
             'status_note' => $application
                 ? "যাচাইয়ের চার ধাপের মধ্যে {$stepsDone}টি সম্পন্ন।"
                 : 'আবেদন দিয়ে প্রোফাইল তৈরি ও যাচাই শুরু হবে।',
-            'action_label' => $application?->status === 'rejected' ? 'আবার আবেদন করুন' : 'যাচাইয়ের আবেদন করুন',
-            'action_url' => route('applications.create'),
+            'action_label' => $user->isAssistant()
+                ? 'যোগাযোগ করুন'
+                : ($application?->status === 'rejected' ? 'আবার আবেদন করুন' : 'যাচাইয়ের আবেদন করুন'),
+            'action_url' => $user->isAssistant() ? route('contact') : route('applications.create'),
         ];
     }
 
@@ -261,7 +304,9 @@ class DashboardController extends Controller
     public function setMeetingLink(Request $request, Booking $booking)
     {
         abort_unless($request->user()->managesSpeaker($booking->speaker), 403);
-        abort_unless($booking->status === 'confirmed', 422, 'শুধু নিশ্চিত বুকিংয়ে মিটিং লিংক দেওয়া যায়।');
+        if ($booking->status !== 'confirmed') {
+            return back()->withErrors(['meeting_link' => 'শুধু নিশ্চিত বুকিংয়ে মিটিং লিংক দেওয়া যায়।'])->withInput();
+        }
 
         $data = $request->validate([
             'meeting_link' => 'nullable|url|max:255',
@@ -284,7 +329,9 @@ class DashboardController extends Controller
         // advance — the speaker side must not record its own payment.
         abort_unless($user && ($booking->organiser_id === $user->id
             || $user->isAdmin()), 403);
-        abort_unless(in_array($booking->status, ['requested', 'confirmed'], true), 422, 'শুধু চলমান বুকিংয়ে অগ্রিম রেকর্ড করা যায়।');
+        if (! in_array($booking->status, ['requested', 'confirmed'], true)) {
+            return back()->withErrors(['amount_bdt' => 'শুধু চলমান বুকিংয়ে অগ্রিম রেকর্ড করা যায়।'])->withInput();
+        }
 
         $data = $request->validate([
             'amount_bdt' => 'required|integer|min:1|max:1000000',
@@ -294,6 +341,11 @@ class DashboardController extends Controller
                 // The same TrxID cannot be recorded twice for the
                 // same payment method (rejected records may retry).
                 \Illuminate\Validation\Rule::unique('booking_payments', 'trx_id')
+                    ->where(fn ($q) => $q->where('payment_method', $request->input('payment_method'))
+                        ->where('status', '!=', 'rejected')),
+                // Cross-table: the same method+TrxID cannot already
+                // be a premium request (rejected may retry).
+                \Illuminate\Validation\Rule::unique('premium_requests', 'trx_id')
                     ->where(fn ($q) => $q->where('payment_method', $request->input('payment_method'))
                         ->where('status', '!=', 'rejected')),
             ],
@@ -324,8 +376,9 @@ class DashboardController extends Controller
             return $redirect;
         }
         $districts = District::with('division')->orderBy('name')->get();
+        $managedSpeakers = $this->managedSpeakers($request->user());
 
-        return view('speaker.edit-profile', compact('speaker', 'districts'));
+        return view('speaker.edit-profile', compact('speaker', 'districts', 'managedSpeakers'));
     }
 
     public function updateProfile(Request $request)
@@ -344,14 +397,17 @@ class DashboardController extends Controller
             'experience_years' => 'nullable|integer|min:0|max:80',
             'education_degree' => 'nullable|string|max:255',
             'education_institution' => 'nullable|string|max:255',
+            'education_rows' => 'nullable|array|max:10',
+            'education_rows.*.degree' => 'nullable|string|max:255',
+            'education_rows.*.institution' => 'nullable|string|max:255',
             'district_id' => 'nullable|integer|exists:districts,id',
             'bio' => 'nullable|string|max:3000',
             'bio_en' => 'nullable|string|max:3000',
             'topics' => 'nullable|array',
             'topics.*' => 'in:'.implode(',', $topicKeys),
             'fee_type' => 'nullable|in:free,fixed,negotiable',
-            'fee_online' => 'nullable|integer|min:0',
-            'fee_inperson' => 'nullable|integer|min:0',
+            'fee_online' => 'nullable|integer|min:0|max:10000000',
+            'fee_inperson' => 'nullable|integer|min:0|max:10000000',
             'online_available' => 'nullable|boolean',
             'allow_multiple_per_day' => 'nullable|boolean',
             'demo_video_url' => 'nullable|url|max:255',
@@ -360,18 +416,27 @@ class DashboardController extends Controller
             'facebook_url' => 'nullable|url|max:255',
             'youtube_url' => 'nullable|url|max:255',
             // WhatsApp: shown publicly only when premium + opted in.
-            'whatsapp_number' => 'nullable|string|max:20',
+'whatsapp_number' => ['nullable', 'string', 'min:7', 'max:20', 'regex:/^\+?[0-9][0-9\s\-]*[0-9]$/'],
             'whatsapp_opt_in' => 'nullable|boolean',
             // Premium-only extra demo slots.
             'demo_video_url_3' => 'nullable|url|max:255',
             'demo_video_url_4' => 'nullable|url|max:255',
             // Photo: ≤200KB, like MadrasaKhoj's rep uploads.
             'photo' => 'nullable|image|mimes:jpeg,png,webp|max:200',
+            'remove_photo' => 'nullable|boolean',
             // Premium-only gallery images (≤200KB each, max 4).
+            'gallery_images' => 'nullable|array',
             'gallery_images.*' => 'nullable|image|mimes:jpeg,png,webp|max:200',
             'remove_gallery' => 'nullable|array',
             'remove_gallery.*' => 'string|max:255',
         ]);
+
+        // fee_type is NOT NULL with a DB default: an empty placeholder
+        // choice keeps the current value instead of crashing or
+        // silently becoming 'free'.
+        if (($data['fee_type'] ?? null) === null) {
+            unset($data['fee_type']);
+        }
 
         // Topics: the form always submits, so no checkbox ticked
         // means "no topics" — not "keep the old ones".
@@ -379,10 +444,29 @@ class DashboardController extends Controller
 
         $degree = trim($data['education_degree'] ?? '');
         $eduInstitution = trim($data['education_institution'] ?? '');
-        unset($data['education_degree'], $data['education_institution']);
-        $data['education'] = ($degree !== '' || $eduInstitution !== '')
-            ? [['degree' => $degree ?: null, 'institution' => $eduInstitution ?: null]]
-            : null;
+        $educationRows = $data['education_rows'] ?? null;
+        unset($data['education_degree'], $data['education_institution'], $data['education_rows']);
+        if (is_array($educationRows)) {
+            // The edit form submits every row — save them all, never
+            // silently drop degrees beyond the first.
+            $rows = collect($educationRows)
+                ->map(fn ($row) => [
+                    'degree' => trim($row['degree'] ?? '') ?: null,
+                    'institution' => trim($row['institution'] ?? '') ?: null,
+                ])
+                ->filter(fn ($row) => $row['degree'] !== null || $row['institution'] !== null)
+                ->values()->all();
+            $data['education'] = $rows ?: null;
+        } else {
+            // Legacy single-row fields: replace the first row only and
+            // preserve any extra degrees already on the profile.
+            $extraRows = array_slice($speaker->education ?? [], 1);
+            $firstRow = ($degree !== '' || $eduInstitution !== '')
+                ? [['degree' => $degree ?: null, 'institution' => $eduInstitution ?: null]]
+                : [];
+            $rows = array_merge($firstRow, $extraRows);
+            $data['education'] = $rows ?: null;
+        }
 
         if (array_key_exists('district_id', $data)) {
             $data['division_id'] = $data['district_id']
@@ -396,17 +480,22 @@ class DashboardController extends Controller
             if ($oldPhoto && $oldPhoto !== $data['photo_path']) {
                 Storage::disk('public')->delete($oldPhoto);
             }
+        } elseif ($request->boolean('remove_photo') && $speaker->photo_path) {
+            Storage::disk('public')->delete($speaker->photo_path);
+            $data['photo_path'] = null;
         }
-        unset($data['photo']);
+        unset($data['photo'], $data['remove_photo']);
         // Extra demo / gallery slots are premium-only: ignore them
         // silently for free profiles so nothing leaks by mistake.
         if (! $speaker->isPremium()) {
             unset($data['demo_video_url_3'], $data['demo_video_url_4']);
         }
-        // Gallery removals (premium) happen before additions.
+        // Gallery removals happen before additions and stay allowed
+        // even after premium expires — a speaker must always be able
+        // to take their own photos down.
         $removeGallery = $data['remove_gallery'] ?? [];
         unset($data['remove_gallery']);
-        if ($removeGallery && $speaker->isPremium()) {
+        if ($removeGallery) {
             $kept = array_values(array_diff($speaker->gallery_images ?? [], $removeGallery));
             foreach (array_diff($speaker->gallery_images ?? [], $kept) as $removed) {
                 Storage::disk('public')->delete($removed);
@@ -414,11 +503,21 @@ class DashboardController extends Controller
             $data['gallery_images'] = $kept;
         }
         if ($request->hasFile('gallery_images') && $speaker->isPremium()) {
-            $existing = $data['gallery_images'] ?? ($speaker->gallery_images ?? []);
-            foreach ($request->file('gallery_images') as $file) {
-                if (count($existing) < 4) {
-                    $existing[] = $file->store('speakers/'.$speaker->id.'/gallery', 'public');
-                }
+            // $data['gallery_images'] here is the uploaded files, not
+            // the stored paths — start from the kept/stored list.
+            $existing = $removeGallery
+                ? ($data['gallery_images'] ?? [])
+                : ($speaker->gallery_images ?? []);
+            $newFiles = $request->file('gallery_images');
+            if (count($existing) + count($newFiles) > 4) {
+                // Never silently drop the extra files.
+                return back()->withErrors(['gallery_images' =>
+                    'গ্যালারিতে সর্বোচ্চ ৪টি ছবি রাখা যায় — এখন '.count($existing).'টি আছে, আর '
+                    .count($newFiles).'টি তোলা যাবে না। আগে কিছু ছবি সরিয়ে তারপর তুলুন।'])
+                    ->withInput($request->except(['photo', 'gallery_images']));
+            }
+            foreach ($newFiles as $file) {
+                $existing[] = $file->store('speakers/'.$speaker->id.'/gallery', 'public');
             }
             $data['gallery_images'] = $existing;
         } elseif (! isset($data['gallery_images'])) {
@@ -442,10 +541,28 @@ class DashboardController extends Controller
             return $redirect;
         }
         $data = $request->validate([
-            'date' => 'required|date',
+            'date' => 'required|date_format:Y-m-d',
             'blocked' => 'required|boolean',
+        ], [
+            'date.date_format' => 'তারিখ সঠিক হতে হবে (YYYY-MM-DD)।',
         ]);
-        $calendar->setBlocked($speaker, Carbon::parse($data['date']), (bool) $data['blocked'], $request->user());
+        $date = Carbon::createFromFormat('Y-m-d', $data['date'])->startOfDay();
+        if ((bool) $data['blocked']) {
+            // Blocking only makes sense inside the bookable window.
+            // (Unblocking stays unrestricted so stale days can clear.)
+            $max = today()->addMonths(24)->endOfMonth();
+            if ($date->lessThan(today())) {
+                return back()->withErrors(['date' => 'অতীতের তারিখ বন্ধ করা যাবে না — আজ বা আগামী তারিখ বেছে নিন।'])->withInput();
+            }
+            if ($date->greaterThan($max)) {
+                return back()->withErrors(['date' => 'আগামী ২৪ মাসের বাইরের তারিখ বন্ধ করা যাবে না।'])->withInput();
+            }
+        }
+        $calendar->setBlocked($speaker, $date, (bool) $data['blocked'], $request->user());
+        // setBlocked does not touch the district — clear it so a freed
+        // or blocked day never shows a stale district.
+        $speaker->slots()->whereDate('date', $date->toDateString())
+            ->update(['district' => null]);
         return back()->with('status', 'ক্যালেন্ডার হালনাগাদ হয়েছে।');
     }
 
@@ -455,7 +572,9 @@ class DashboardController extends Controller
         if ($redirect) {
             return $redirect;
         }
-        return view('speaker.import', compact('speaker'));
+        $managedSpeakers = $this->managedSpeakers($request->user());
+
+        return view('speaker.import', compact('speaker', 'managedSpeakers'));
     }
 
     public function importStore(Request $request, CalendarService $calendar)
@@ -468,10 +587,71 @@ class DashboardController extends Controller
             'dates' => 'required|string|max:10000',
             'district' => 'nullable|string|max:255',
         ]);
-        $dates = array_values(array_filter(array_map('trim', preg_split('/[\n,]+/', $data['dates']))));
-        $report = $calendar->importBookedDatesWithReport($speaker, $dates, $data['district'] ?? null, $request->user());
-        return back()->with('status', $report['imported'].'টি বুকড তারিখ ক্যালেন্ডারে তোলা হয়েছে।'
-            .($report['skipped'] ? ' '.$report['skipped'].'টি বাদ গেছে (ভুল তারিখ, ২৪ মাসের বাইরে, দ্বৈত, বা ওই দিনে আগে থেকেই বুকিং/অনুরোধ/বন্ধ আছে)।' : ''));
+        // Strict pre-validation: only real YYYY-MM-DD calendar dates
+        // reach the calendar service, so 2026-02-30 can never be
+        // silently rolled over to 2 March and 'next Friday' is
+        // rejected. Bengali digits are converted and accepted.
+        $bnDigits = ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4',
+            '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9'];
+        $valid = [];
+        $seen = [];
+        $skipped = ['invalid' => [], 'past' => [], 'out_of_range' => [], 'duplicate' => []];
+        $max = today()->addMonths(24)->endOfMonth();
+        foreach (preg_split('/\r\n|\r|\n/', $data['dates']) as $lineNo => $line) {
+            foreach (explode(',', $line) as $token) {
+                $raw = trim($token);
+                if ($raw === '') {
+                    continue;
+                }
+                $label = ($lineNo + 1).' নম্বর লাইন: '.$raw;
+                $normalized = strtr($raw, $bnDigits);
+                if (! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $normalized, $m)
+                    || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+                    $skipped['invalid'][] = $label;
+                    continue;
+                }
+                $date = Carbon::createFromFormat('Y-m-d', $normalized)->startOfDay();
+                if ($date->lessThan(today())) {
+                    $skipped['past'][] = $label;
+                    continue;
+                }
+                if ($date->greaterThan($max)) {
+                    $skipped['out_of_range'][] = $label;
+                    continue;
+                }
+                if (isset($seen[$normalized])) {
+                    $skipped['duplicate'][] = $label;
+                    continue;
+                }
+                $seen[$normalized] = true;
+                $valid[] = $normalized;
+            }
+        }
+        $report = $calendar->importBookedDatesWithReport($speaker, $valid, $data['district'] ?? null, $request->user());
+        // Anything the service skipped now is a conflict with an
+        // existing booking / request / blocked day.
+        $skipped['conflict_count'] = $report['skipped'];
+
+        $parts = [$report['imported'].'টি বুকড তারিখ ক্যালেন্ডারে তোলা হয়েছে।'];
+        $reasonLabels = [
+            'invalid' => 'ভুল ফরম্যাট বা অবাস্তব তারিখ (YYYY-MM-DD লাগবে)',
+            'past' => 'অতীতের তারিখ',
+            'out_of_range' => 'আগামী ২৪ মাসের বাইরে',
+            'duplicate' => 'তালিকায় দ্বৈত',
+        ];
+        foreach ($reasonLabels as $key => $reason) {
+            if ($skipped[$key]) {
+                $parts[] = count($skipped[$key]).'টি বাদ — '.$reason.': '
+                    .implode('; ', array_slice($skipped[$key], 0, 10))
+                    .(count($skipped[$key]) > 10 ? ' …' : '');
+            }
+        }
+        if ($report['skipped']) {
+            $parts[] = $report['skipped'].'টি বাদ — ওই দিনে আগে থেকেই বুকিং/অনুরোধ/বন্ধ আছে।';
+        }
+
+        return back()->with('status', implode(' ', $parts))
+            ->with('import_report', $skipped);
     }
 
 }

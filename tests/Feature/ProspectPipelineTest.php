@@ -36,7 +36,7 @@ class ProspectPipelineTest extends AlochokTestCase
         $this->seedProspects();
         $prospect = Prospect::first();
 
-        $this->get(route('admin.prospects.index'))->assertRedirect(route('login'));
+        $this->get(route('admin.prospects.index'))->assertRedirect(route('admin.login'));
         $this->actingAs($this->organiser())
             ->get(route('admin.prospects.index'))->assertForbidden();
         $this->actingAs($this->admin())

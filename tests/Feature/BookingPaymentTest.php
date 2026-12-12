@@ -6,6 +6,17 @@ use App\Models\BookingPayment;
 
 class BookingPaymentTest extends AlochokTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Only methods with a configured payee number can be
+        // recorded (12 Dec fix) — configure both for these tests.
+        config([
+            'payments.bkash_number' => '01700000001',
+            'payments.nagad_number' => '01700000002',
+        ]);
+    }
+
     public function test_organiser_records_payment_then_admin_approves_with_draft_commission(): void
     {
         $speaker = $this->publishedSpeaker();
@@ -58,7 +69,7 @@ class BookingPaymentTest extends AlochokTestCase
         ]);
         $second = BookingPayment::where('trx_id', 'R2')->first();
         $this->actingAs($admin)->post(route('admin.payments.refund', $second))
-            ->assertStatus(422);
+            ->assertRedirect()->assertSessionHasErrors('payment');
         $this->actingAs($admin)->post(route('admin.payments.approve', $second));
         $this->actingAs($admin)->post(route('admin.payments.refund', $second), [
             'admin_notes' => 'বুকিং বাতিল হয়েছে।',

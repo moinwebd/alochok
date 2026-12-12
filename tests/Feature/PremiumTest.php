@@ -15,7 +15,7 @@ class PremiumTest extends AlochokTestCase
             'premium_plan_id' => $plan->id,
             'payment_method' => 'bkash',
             'trx_id' => 'TRX123',
-        ])->assertStatus(422);
+        ])->assertRedirect()->assertSessionHasErrors('premium');
         $this->assertSame(0, PremiumRequest::count());
     }
 

@@ -29,7 +29,7 @@ class QuestionAnswerTest extends AlochokTestCase
         $this->assertFalse($question->fresh()->speaker_consent);
 
         $this->actingAs($admin)->post(route('admin.questions.publish', $question))
-            ->assertStatus(422);
+            ->assertRedirect()->assertSessionHasErrors('question');
         $this->assertSame('answered', $question->fresh()->status);
 
         // Speaker consents: admin publishes, and it shows publicly.

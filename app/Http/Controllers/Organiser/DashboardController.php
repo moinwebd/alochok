@@ -31,12 +31,15 @@ class DashboardController extends Controller
         }
 
         $bookings = Booking::where('organiser_id', $user->id)
-            ->with(['speaker', 'review'])->orderByDesc('created_at')->paginate(15);
+            ->with(['speaker', 'review', 'payments'])->orderByDesc('created_at')->paginate(15);
         $waitlist = WaitlistEntry::where('organiser_id', $user->id)
             ->whereIn('status', ['waiting', 'offered'])
             ->with('speaker')->orderBy('date')->get();
+        // Paginated (own page parameter, so it never collides with
+        // the bookings list) with a visible total — no silent cap.
         $questions = Question::where('asker_id', $user->id)
-            ->with('speaker')->latest('id')->take(20)->get();
+            ->with('speaker')->latest('id')
+            ->paginate(10, ['*'], 'questions_page');
 
         return view('organiser.dashboard', compact('bookings', 'waitlist', 'questions'));
     }

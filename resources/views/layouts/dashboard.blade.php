@@ -65,6 +65,15 @@
         </nav>
 
         <div class="dashboard-sidebar-foot">
+            {{-- Dual-role switcher: only when real activity exists
+                 on the other side (speaker who organises, organiser
+                 who assists a speaker, ...). --}}
+            @foreach($dashboard->switcherLinks() as $switcher)
+                <a href="{{ $switcher['href'] }}" class="dashboard-nav-item" data-area-switcher title="{{ $switcher['label'] }}">
+                    <x-dashboard.icon name="users" class="h-5 w-5 shrink-0" />
+                    <span class="dashboard-nav-label min-w-0 flex-1 truncate text-left">{{ $switcher['label'] }}</span>
+                </a>
+            @endforeach
             <form method="POST" action="{{ $dashboard->area() === 'admin' ? route('admin.logout') : route('logout') }}">
                 @csrf
                 <button type="submit" class="dashboard-nav-item dashboard-logout" title="লগআউট">
@@ -124,6 +133,9 @@
                     @else
                         <a href="{{ route('admin.dashboard') }}">অ্যাডমিন ড্যাশবোর্ড</a>
                     @endif
+                    @foreach($dashboard->switcherLinks() as $switcher)
+                        <a href="{{ $switcher['href'] }}" data-area-switcher>{{ $switcher['label'] }}</a>
+                    @endforeach
                     <a href="{{ route('home') }}">ওয়েবসাইট দেখুন</a>
                     <form method="POST" action="{{ $dashboard->area() === 'admin' ? route('admin.logout') : route('logout') }}">
                         @csrf

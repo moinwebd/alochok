@@ -13,16 +13,24 @@ use Illuminate\Support\Str;
 
 class BlogController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $posts = BlogPost::with(['category', 'author'])->latest('id')->paginate(15);
+        $status = is_string($request->input('status')) && in_array($request->input('status'), ['draft', 'published'], true)
+            ? $request->input('status') : null;
+        $posts = BlogPost::with(['category', 'author'])
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->latest('id')->paginate(15)->withQueryString();
+        // Q&A queues paginate properly (no silent 25 cap) — each
+        // queue has its own page parameter.
         $pendingQuestions = Question::whereIn('status', ['pending', 'answered'])
-            ->with('speaker')->latest('id')->take(25)->get();
+            ->with(['speaker', 'asker'])->latest('id')
+            ->paginate(15, ['*'], 'qa_page')->withQueryString();
         $publishedQuestions = Question::where('status', 'published')
-            ->with('speaker')->latest('id')->take(25)->get();
+            ->with(['speaker', 'asker'])->latest('id')
+            ->paginate(15, ['*'], 'published_page')->withQueryString();
         $categories = BlogCategory::withCount('posts')->orderBy('name')->get();
 
-        return view('admin.blog.index', compact('posts', 'pendingQuestions', 'publishedQuestions', 'categories'));
+        return view('admin.blog.index', compact('posts', 'pendingQuestions', 'publishedQuestions', 'categories', 'status'));
     }
 
     public function create()

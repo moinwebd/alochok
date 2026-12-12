@@ -66,13 +66,15 @@ class User extends Authenticatable
         return $this->hasMany(Booking::class, 'organiser_id');
     }
 
-    /** Can this user manage this speaker (owner, assistant, or admin)? */
+    /**
+     * Can this user manage this speaker as the speaker side (owner or
+     * assistant)? Admins deliberately do NOT count: admin powers live
+     * in the admin area / explicit isAdmin() allowances, so an admin
+     * can never confirm bookings, set meeting links, answer or
+     * consent to questions through the speaker's own routes.
+     */
     public function managesSpeaker(Speaker $speaker): bool
     {
-        if ($this->isAdmin()) {
-            return true;
-        }
-
         return $speaker->user_id === $this->id
             || $speaker->assistant_user_id === $this->id;
     }

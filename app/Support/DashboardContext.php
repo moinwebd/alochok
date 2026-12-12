@@ -7,6 +7,8 @@ use App\Models\BookingPayment;
 use App\Models\ChatMessage;
 use App\Models\ContactMessage;
 use App\Models\PremiumRequest;
+use App\Models\Prospect;
+use App\Models\Question;
 use App\Models\Report;
 use App\Models\Review;
 use App\Models\Speaker;
@@ -53,12 +55,16 @@ class DashboardContext
     /** speaker | organiser | admin */
     public function area(): string
     {
-        if (in_array($this->requestedArea, ['speaker', 'organiser', 'admin'], true)) {
-            return $this->requestedArea;
-        }
-
+        // An admin keeps the ADMIN shell everywhere — including the
+        // shared booking-detail and chat pages, whose views guess an
+        // area from the participants. Without this the admin lost
+        // the admin menu (and got the wrong logout route) there.
         if ($this->user->isAdmin()) {
             return 'admin';
+        }
+
+        if (in_array($this->requestedArea, ['speaker', 'organiser'], true)) {
+            return $this->requestedArea;
         }
 
         $route = $this->request->route()?->getName() ?? '';
@@ -136,36 +142,109 @@ class DashboardContext
         return $this->user->unreadNotifications()->count();
     }
 
+    /** Every profile this account manages: own + assisted. */
+    public function managedSpeakerIds(): array
+    {
+        return $this->user->speaker()->pluck('id')
+            ->concat($this->user->assistedSpeakers()->pluck('id'))
+            ->unique()->values()->all();
+    }
+
     public function pendingRequests(): int
     {
-        $speaker = $this->speaker();
-        if (! $speaker) {
+        // ALL managed profiles, not just the selected one — a
+        // request waiting on another profile must still show.
+        $speakerIds = $this->managedSpeakerIds();
+        if (! $speakerIds) {
             return 0;
         }
 
-        return Booking::where('speaker_id', $speaker->id)
+        return Booking::whereIn('speaker_id', $speakerIds)
             ->where('status', 'requested')->count();
     }
 
+    /**
+     * Unread chat messages for THIS user's side of each thread.
+     * Speaker owner and assistant share the speaker side; the
+     * organiser has their own. An admin is only an observer, so
+     * there is no admin chat badge — a platform-wide unread count
+     * would imply messages waiting for the admin personally.
+     */
     public function unreadChatMessages(): int
     {
-        $speakerIds = $this->user->speaker()->pluck('id')
-            ->concat($this->user->assistedSpeakers()->pluck('id'))
-            ->unique()->all();
+        if ($this->user->isAdmin()) {
+            return 0;
+        }
+
+        $speakerIds = $this->managedSpeakerIds();
 
         return ChatMessage::query()
-            ->where('user_id', '!=', $this->user->id)
-            ->whereNull('read_at')
-            ->whereHas('thread', function ($query) use ($speakerIds) {
-                $query->where('organiser_id', $this->user->id);
+            ->join('chat_threads', 'chat_threads.id', '=', 'chat_messages.thread_id')
+            ->where(function ($query) use ($speakerIds) {
+                // Organiser side: speaker-side messages not yet read
+                // by the organiser.
+                $query->where(function ($q) {
+                    $q->where('chat_threads.organiser_id', $this->user->id)
+                        ->whereColumn('chat_messages.user_id', '!=', 'chat_threads.organiser_id')
+                        ->whereNull('chat_messages.organiser_read_at');
+                });
+                // Speaker side: organiser messages not yet read by
+                // the speaker/assistant.
                 if ($speakerIds) {
-                    $query->orWhereIn('speaker_id', $speakerIds);
-                }
-                if ($this->user->isAdmin()) {
-                    $query->orWhereNotNull('id');
+                    $query->orWhere(function ($q) use ($speakerIds) {
+                        $q->whereIn('chat_threads.speaker_id', $speakerIds)
+                            ->whereColumn('chat_messages.user_id', '=', 'chat_threads.organiser_id')
+                            ->whereNull('chat_messages.speaker_read_at');
+                    });
                 }
             })
             ->count();
+    }
+
+    /** Real organiser activity: bookings, waitlist or questions. */
+    public function hasOrganiserActivity(): bool
+    {
+        return Booking::where('organiser_id', $this->user->id)->exists()
+            || \App\Models\WaitlistEntry::where('organiser_id', $this->user->id)->exists()
+            || \App\Models\Question::where('asker_id', $this->user->id)->exists();
+    }
+
+    /**
+     * Can this account actually enter the speaker area? Mirrors
+     * the speaker dashboard's own access rule (speaker/assistant
+     * role, or an assistant assignment) so the switcher never
+     * links into a redirect loop.
+     */
+    public function canUseSpeakerArea(): bool
+    {
+        return ! $this->user->isAdmin()
+            && ($this->user->isSpeaker() || $this->user->isAssistant()
+                || $this->user->assistedSpeakers()->exists());
+    }
+
+    /**
+     * Dual-role switcher links for the sidebar/topbar: a speaker
+     * who also organises, an organiser who assists a speaker, etc.
+     * Determined from real data, never from role alone.
+     *
+     * @return array<int, array{label: string, href: string}>
+     */
+    public function switcherLinks(): array
+    {
+        if ($this->user->isAdmin()) {
+            return [];
+        }
+
+        $links = [];
+        if ($this->area() !== 'organiser' && $this->hasOrganiserActivity()) {
+            $links[] = ['label' => 'আয়োজক ড্যাশবোর্ড', 'href' => route('organiser.dashboard')];
+        }
+        if ($this->area() !== 'speaker' && $this->canUseSpeakerArea()
+            && ($this->managedSpeakerIds() || $this->user->isSpeaker() || $this->user->isAssistant())) {
+            $links[] = ['label' => 'বক্তা ড্যাশবোর্ড', 'href' => route('speaker.dashboard')];
+        }
+
+        return $links;
     }
 
     /**
@@ -186,15 +265,17 @@ class DashboardContext
                     $this->item('ড্যাশবোর্ড', route('admin.dashboard'), 'dashboard', $route === 'admin.dashboard'),
                     $this->item('যাচাই কেন্দ্র', route('admin.verification.index'), 'badge', str_starts_with($route, 'admin.verification.'), VerificationApplication::pending()->count(), 'admin-verification'),
                     $this->item('বক্তা', route('admin.speakers.index'), 'users', str_starts_with($route, 'admin.speakers.')),
-                    $this->item('প্রার্থী তালিকা', route('admin.prospects.index'), 'user-search', str_starts_with($route, 'admin.prospects.')),
-                    $this->item('বুকিং', route('admin.bookings.index'), 'calendar-check', str_starts_with($route, 'admin.bookings.'), Booking::where('status', 'requested')->count(), 'admin-bookings'),
+                    $this->item('প্রার্থী তালিকা', route('admin.prospects.index'), 'user-search', str_starts_with($route, 'admin.prospects.'), Prospect::where('status', 'not_contacted')->count(), 'admin-prospects'),
+                    $this->item('বুকিং', route('admin.bookings.index'), 'calendar-check', str_starts_with($route, 'admin.bookings.') || $route === 'bookings.show', Booking::where('status', 'requested')->count(), 'admin-bookings'),
                     $this->item('চ্যাট', route('chat.index'), 'chat', str_starts_with($route, 'chat.'), $chat, 'chat'),
                     $this->item('বিজ্ঞপ্তি', route('notifications.index'), 'bell', $route === 'notifications.index', $notifications, 'notifications'),
                 ]],
                 ['label' => 'মডারেশন', 'items' => [
                     $this->item('রিভিউ', route('admin.reviews.index'), 'star', str_starts_with($route, 'admin.reviews.'), Review::where('status', 'pending')->count(), 'admin-reviews'),
                     $this->item('রিপোর্ট', route('admin.reports.index'), 'flag', str_starts_with($route, 'admin.reports.'), Report::where('status', 'pending')->count(), 'admin-reports'),
-                    $this->item('ব্লগ', route('admin.blog.index'), 'blog', str_starts_with($route, 'admin.blog.') || str_starts_with($route, 'admin.questions.')),
+                    // Badge = answered questions awaiting the
+                    // publish decision (the actionable Q&A queue).
+                    $this->item('ব্লগ', route('admin.blog.index'), 'blog', str_starts_with($route, 'admin.blog.') || str_starts_with($route, 'admin.questions.'), Question::where('status', 'answered')->count(), 'admin-blog-qa'),
                     $this->item('যোগাযোগ বার্তা', route('admin.contact.index'), 'mail', str_starts_with($route, 'admin.contact.'), ContactMessage::whereNull('read_at')->count(), 'admin-contact'),
                 ]],
                 ['label' => 'আর্থিক', 'items' => [
@@ -212,7 +293,7 @@ class DashboardContext
         if ($this->area() === 'organiser') {
             return [
                 ['label' => 'প্রধান মেনু', 'items' => [
-                    $this->item('ড্যাশবোর্ড', route('organiser.dashboard'), 'dashboard', $route === 'organiser.dashboard'),
+                    $this->item('ড্যাশবোর্ড', route('organiser.dashboard'), 'dashboard', $route === 'organiser.dashboard' || $route === 'bookings.show'),
                     $this->item('চ্যাট', route('chat.index'), 'chat', str_starts_with($route, 'chat.'), $chat, 'chat'),
                     $this->item('বিজ্ঞপ্তি', route('notifications.index'), 'bell', $route === 'notifications.index', $notifications, 'notifications'),
                 ]],
@@ -224,13 +305,19 @@ class DashboardContext
         }
 
         $dashboard = route('speaker.dashboard');
+        // The #calendar / #requests sections only exist on the
+        // verified-profile dashboard. In the get-started state (no
+        // profile yet, or unverified) those anchors are dead, so
+        // point at the dashboard itself, which explains the state.
+        $selected = $this->speaker();
+        $anchorsLive = $selected && $selected->verified;
 
         return [
             ['label' => 'প্রধান মেনু', 'items' => [
                 $this->item('ড্যাশবোর্ড', $dashboard, 'dashboard', $route === 'speaker.dashboard', 0, null, 'dashboard'),
                 $this->item('আমার প্রোফাইল', route('speaker.profile.edit'), 'profile', $route === 'speaker.profile.edit'),
-                $this->item('ক্যালেন্ডার', $dashboard.'#calendar', 'calendar', false, 0, null, 'calendar'),
-                $this->item('বুকিং অনুরোধ', $dashboard.'#requests', 'inbox', false, $this->pendingRequests(), 'requests', 'requests'),
+                $this->item('ক্যালেন্ডার', $anchorsLive ? $dashboard.'#calendar' : $dashboard, 'calendar', false, 0, null, 'calendar'),
+                $this->item('বুকিং অনুরোধ', $anchorsLive ? $dashboard.'#requests' : $dashboard, 'inbox', $route === 'bookings.show', $this->pendingRequests(), 'requests', 'requests'),
                 $this->item('তারিখ আমদানি', route('speaker.import'), 'upload', $route === 'speaker.import'),
                 $this->item('চ্যাট', route('chat.index'), 'chat', str_starts_with($route, 'chat.'), $chat, 'chat'),
                 $this->item('বিজ্ঞপ্তি', route('notifications.index'), 'bell', $route === 'notifications.index', $notifications, 'notifications'),

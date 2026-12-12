@@ -2,10 +2,16 @@
 
 @section('title', 'চ্যাট — '.$thread->speaker->name.' | আলোচক')
 @section('page_title', 'চ্যাট')
-@section('dashboard_area', auth()->id() === $thread->organiser_id && ! auth()->user()->managesSpeaker($thread->speaker) ? 'organiser' : 'speaker')
+@section('dashboard_area', auth()->user()->isAdmin() ? 'admin' : (auth()->id() === $thread->organiser_id && ! (auth()->id() === $thread->speaker->user_id || auth()->id() === $thread->speaker->assistant_user_id) ? 'organiser' : 'speaker'))
 @section('content')
-<h1 class="text-2xl font-bold text-emerald-950">{{ $thread->speaker->name }} <span class="text-base font-normal text-stone-500">· {{ $thread->subject ?? '' }}</span></h1>
-<p class="mt-1 text-sm text-stone-500">বার্তাগুলো শুধু দুই পক্ষ ও অ্যাডমিন দেখতে পারেন। গালি বা হয়রানি করলে অ্যাকাউন্ট বন্ধ হবে।</p>
+<h1 class="flex flex-wrap items-center gap-2 text-2xl font-bold text-emerald-950">{{ $thread->speaker->name }} @if($thread->speaker->verified)<x-verified-badge :speaker="$thread->speaker" />@endif <span class="text-base font-normal text-stone-500">· {{ $thread->subject ?? '' }}</span></h1>
+<p class="mt-1 text-sm text-stone-500">আয়োজক: {{ $thread->organiser->name }} · বার্তাগুলো শুধু দুই পক্ষ ও অ্যাডমিন দেখতে পারেন। গালি বা হয়রানি করলে অ্যাকাউন্ট বন্ধ হবে।</p>
+<p class="mt-2 flex flex-wrap gap-2">
+    <a href="{{ route('chat.index') }}" class="btn-outline btn-sm">সব চ্যাট</a>
+    @if($thread->booking)
+        <a href="{{ route('bookings.show', $thread->booking) }}" class="btn-outline btn-sm">বুকিংয়ে ফিরুন ({{ $thread->booking->date->format('d M Y') }} · {{ __('ui.status.'.$thread->booking->status) }})</a>
+    @endif
+</p>
 <div class="mt-4 max-w-2xl space-y-3 rounded-lg border border-line bg-white p-5">
     @forelse($thread->messages as $message)
         <div class="@if($message->user_id === auth()->id()) text-right @endif">

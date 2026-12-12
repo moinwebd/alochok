@@ -44,6 +44,8 @@ class BookingController extends Controller
             || $user->managesSpeaker($booking->speaker)
             || $user->isAdmin()), 403);
 
+        $booking->load(['speaker', 'organiser', 'payments', 'review', 'chatThread']);
+
         return view('bookings.show', compact('booking'));
     }
 
@@ -56,6 +58,15 @@ class BookingController extends Controller
 
         $data = $request->validate(['reason' => 'required|string|max:1000']);
         $calendar->cancelBooking($booking, $user, $data['reason'] ?? null);
+
+        // The canceller does not need a "booking cancelled"
+        // notification about their own action. CalendarService
+        // notifies both sides unconditionally, so drop the copy
+        // addressed to the actor (the other side keeps theirs).
+        $user->unreadNotifications()->get()
+            ->filter(fn ($n) => ($n->data['type'] ?? null) === 'booking_cancelled'
+                && (int) ($n->data['booking_id'] ?? 0) === $booking->id)
+            ->each(fn ($n) => $n->delete());
 
         return back()->with('status', 'বুকিং বাতিল হয়েছে।');
     }
@@ -116,7 +127,10 @@ class BookingController extends Controller
     {
         $user = $request->user();
         abort_unless($user && $entry->organiser_id === $user->id, 403);
-        abort_unless(in_array($entry->status, ['waiting', 'offered'], true), 422);
+        if (! in_array($entry->status, ['waiting', 'offered'], true)) {
+            return redirect()->route('organiser.dashboard')
+                ->withErrors(['waitlist' => 'এই অপেক্ষমাণ তালিকার এন্ট্রিটি আর সক্রিয় নেই।']);
+        }
 
         $wasOffered = $entry->status === 'offered';
         $entry->update(['status' => 'cancelled', 'offered_expires_at' => null]);
@@ -138,7 +152,12 @@ class BookingController extends Controller
     {
         $user = $request->user();
         abort_unless($user && $entry->organiser_id === $user->id, 403);
-        abort_unless($entry->status === 'offered' && $entry->offered_expires_at?->isFuture(), 410);
+        // Expired (or already taken) offer: a friendly Bengali
+        // explanation on the dashboard, not a raw 410 page.
+        if ($entry->status !== 'offered' || ! $entry->offered_expires_at?->isFuture()) {
+            return redirect()->route('organiser.dashboard')
+                ->withErrors(['waitlist' => 'দুঃখিত, এই তারিখের সুযোগটির মেয়াদ শেষ হয়ে গেছে — তারিখটি আর আপনার জন্য ধরে রাখা নেই। চাইলে আবার অপেক্ষমাণ তালিকায় নাম রাখুন বা অন্য তারিখে বুকিং অনুরোধ পাঠান।']);
+        }
 
         $booking = $calendar->requestBooking($entry->speaker, $user, [
             'date' => $entry->date->toDateString(),

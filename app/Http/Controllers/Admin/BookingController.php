@@ -12,7 +12,9 @@ class BookingController extends Controller
 {
     public function index(Request $request)
     {
-        $status = is_string($request->input('status')) ? $request->input('status') : null;
+        $status = is_string($request->input('status'))
+            && in_array($request->input('status'), ['requested', 'confirmed', 'completed', 'cancelled', 'expired'], true)
+            ? $request->input('status') : null;
         $bookings = Booking::with('speaker', 'organiser')
             ->when($status, fn ($q) => $q->where('status', $status))
             // Pending requests first so work never sinks to page 5.
@@ -36,8 +38,12 @@ class BookingController extends Controller
 
     public function complete(Request $request, Booking $booking)
     {
-        abort_unless($booking->status === 'confirmed', 422);
-        abort_if($booking->date->isFuture(), 422, 'অনুষ্ঠানের তারিখ আসার আগে বুকিং সম্পন্ন করা যাবে না।');
+        if ($booking->status !== 'confirmed') {
+            return back()->withErrors(['booking' => 'শুধু নিশ্চিত বুকিং সম্পন্ন হিসেবে চিহ্নিত করা যায়।']);
+        }
+        if ($booking->date->copy()->startOfDay()->greaterThan(today())) {
+            return back()->withErrors(['booking' => 'অনুষ্ঠানের তারিখ আসার আগে বুকিং সম্পন্ন করা যাবে না।']);
+        }
         $booking->update(['status' => 'completed']);
         $booking->reminders()->whereNull('sent_at')->delete();
         ActivityLog::record($request->user(), 'booking.completed', $booking);

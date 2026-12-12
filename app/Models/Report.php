@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class Report extends Model
 {
-    protected $fillable = ['reportable_type', 'reportable_id', 'reporter_id', 'reason', 'details', 'status'];
+    protected $fillable = ['reportable_type', 'reportable_id', 'reporter_id', 'reason', 'details', 'status', 'admin_notes'];
 
     public function reportable(): MorphTo
     {

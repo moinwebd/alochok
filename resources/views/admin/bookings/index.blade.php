@@ -14,14 +14,19 @@
 </form>
 <div class="mt-5 overflow-x-auto rounded-lg border border-line bg-white">
     <table class="w-full text-left text-sm">
-        <thead><tr class="border-b border-line"><th class="px-4 py-3">বক্তা</th><th class="px-4 py-3">তারিখ</th><th class="px-4 py-3">আয়োজক</th><th class="px-4 py-3">অবস্থা</th><th class="px-4 py-3">কাজ</th></tr></thead>
+        <thead><tr class="border-b border-line"><th class="px-4 py-3">বক্তা</th><th class="px-4 py-3">তারিখ</th><th class="px-4 py-3">জেলা</th><th class="px-4 py-3">আয়োজক</th><th class="px-4 py-3">অবস্থা</th><th class="px-4 py-3">কাজ</th></tr></thead>
         <tbody>
             @forelse($bookings as $booking)
                 <tr class="border-b border-line">
-                    <td class="px-4 py-3 font-semibold">{{ $booking->speaker->name }}</td>
+                    <td class="px-4 py-3 font-semibold"><a href="{{ route('bookings.show', $booking) }}" class="text-emerald-800 underline">{{ $booking->speaker->name }}</a></td>
                     <td class="px-4 py-3">{{ $booking->date->format('d M Y') }}</td>
+                    <td class="px-4 py-3">{{ $booking->district ?? '—' }}</td>
                     <td class="px-4 py-3">{{ $booking->organiser->name }}</td>
-                    <td class="px-4 py-3">{{ __('ui.status.'.$booking->status) }}</td>
+                    <td class="px-4 py-3">{{ __('ui.status.'.$booking->status) }}
+                        @if($booking->status === 'requested' && $booking->hold_expires_at)
+                            <br><span class="text-xs text-stone-500">ধরে-রাখা শেষ: {{ $booking->hold_expires_at->format('d M Y H:i') }}</span>
+                        @endif
+                    </td>
                     <td class="px-4 py-3">
                         <span class="flex gap-1">
                             @if($booking->status === 'requested')
@@ -37,7 +42,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="5" class="px-4 py-6 text-center text-stone-500">কোনো বুকিং নেই।</td></tr>
+                <tr><td colspan="6" class="px-4 py-6 text-center text-stone-500">কোনো বুকিং নেই।</td></tr>
             @endforelse
         </tbody>
     </table>

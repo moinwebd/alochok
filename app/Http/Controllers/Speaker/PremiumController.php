@@ -36,7 +36,9 @@ class PremiumController extends Controller
             ? DirectoryRanking::premiumBasicsMissing($speaker)
             : [];
 
-        return view('speaker.premium.index', compact('speaker', 'plans', 'requests', 'active', 'premiumBasicsMissing'));
+        $managedSpeakers = $this->managedSpeakers($request->user());
+
+        return view('speaker.premium.index', compact('speaker', 'plans', 'requests', 'active', 'premiumBasicsMissing', 'managedSpeakers'));
     }
 
     public function store(Request $request)
@@ -45,7 +47,9 @@ class PremiumController extends Controller
         if ($redirect) {
             return $redirect;
         }
-        abort_unless($speaker->verified, 422, 'শুধু যাচাইকৃত প্রোফাইলের জন্য প্রিমিয়াম অনুরোধ করা যায়।');
+        if (! $speaker->verified) {
+            return back()->withErrors(['premium' => 'শুধু যাচাইকৃত প্রোফাইলের জন্য প্রিমিয়াম অনুরোধ করা যায়।'])->withInput();
+        }
 
         $data = $request->validate([
             'premium_plan_id' => 'required|exists:premium_plans,id',
@@ -55,18 +59,27 @@ class PremiumController extends Controller
                 \Illuminate\Validation\Rule::unique('premium_requests', 'trx_id')
                     ->where(fn ($q) => $q->where('payment_method', $request->input('payment_method'))
                         ->where('status', '!=', 'rejected')),
+                // Cross-table: the same method+TrxID cannot already
+                // be a booking-payment record (rejected may retry).
+                \Illuminate\Validation\Rule::unique('booking_payments', 'trx_id')
+                    ->where(fn ($q) => $q->where('payment_method', $request->input('payment_method'))
+                        ->where('status', '!=', 'rejected')),
             ],
         ], [
             'trx_id.unique' => 'এই TrxID দিয়ে আগেই একটি প্রিমিয়াম অনুরোধ করা হয়েছে।',
         ]);
 
         $plan = PremiumPlan::findOrFail($data['premium_plan_id']);
-        abort_unless($plan->is_active, 422, 'এই প্ল্যানটি এখন সক্রিয় নয়।');
+        if (! $plan->is_active) {
+            return back()->withErrors(['premium_plan_id' => 'এই প্ল্যানটি এখন সক্রিয় নয়।'])->withInput();
+        }
 
         // Renewing while still premium is allowed — approval extends
         // the current expiry. But only one pending request at a time.
         $exists = $speaker->premiumRequests()->pending()->exists();
-        abort_unless(! $exists, 422, 'একটি প্রিমিয়াম অনুরোধ ইতিমধ্যে অপেক্ষমাণ আছে — সেটি নিষ্পত্তি হলে আবার অনুরোধ করুন।');
+        if ($exists) {
+            return back()->withErrors(['premium' => 'একটি প্রিমিয়াম অনুরোধ ইতিমধ্যে অপেক্ষমাণ আছে — সেটি নিষ্পত্তি হলে আবার অনুরোধ করুন।'])->withInput();
+        }
 
         PremiumRequest::create([
             'speaker_id' => $speaker->id,
@@ -94,6 +107,9 @@ class PremiumController extends Controller
         }
 
         $month = $this->parseMonth($request->input('month'));
+        if ($month->greaterThan(today()->startOfMonth())) {
+            $month = today()->startOfMonth();
+        }
         $from = $month->copy()->startOfMonth();
         $to = $month->copy()->endOfMonth();
 
@@ -108,11 +124,14 @@ class PremiumController extends Controller
             'completed' => $bookings->where('status', 'completed')->count(),
             'cancelled' => $bookings->where('status', 'cancelled')->count(),
             'requested' => $bookings->where('status', 'requested')->count(),
+            'expired' => $bookings->where('status', 'expired')->count(),
             'approved_payments' => $bookings->flatMap->payments->where('status', 'approved')->sum('amount_bdt'),
             'is_premium' => $speaker->isPremium(),
         ];
 
-        return view('speaker.premium.report', compact('speaker', 'stats', 'bookings'));
+        $managedSpeakers = $this->managedSpeakers($request->user());
+
+        return view('speaker.premium.report', compact('speaker', 'stats', 'bookings', 'managedSpeakers'));
     }
 
 }

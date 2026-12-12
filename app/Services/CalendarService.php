@@ -112,7 +112,10 @@ class CalendarService
     /** Confirm a requested booking: slot -> booked, reminders scheduled. */
     public function confirmBooking(Booking $booking, User $actor): Booking
     {
-        if ($booking->date->isPast()) {
+        // Compare by calendar day: the date cast is midnight, so
+        // isPast() would reject a booking for TODAY. Today is
+        // confirmable; only a day before today is not.
+        if ($booking->date->copy()->startOfDay()->lessThan(today())) {
             throw ValidationException::withMessages([
                 'booking' => 'অনুষ্ঠানের তারিখ পেরিয়ে গেছে — এই বুকিং আর নিশ্চিত করা যাবে না।',
             ]);
@@ -213,7 +216,7 @@ class CalendarService
                 \App\Support\SafeNotify::send($booking->organiser, new DecisionNotification(
                     'booking_hold_expired', 'বুকিং অনুরোধের সময় শেষ',
                     $booking->speaker->name.'-এর '.$booking->date->format('d M Y').' তারিখের অনুরোধে ৭২ ঘণ্টায় সাড়া মেলেনি, তাই তারিখটি ছেড়ে দেওয়া হয়েছে। চাইলে নতুন অনুরোধ পাঠান।',
-                    route('speakers.show', $booking->speaker->slug),
+                    route('bookings.show', $booking->id),
                     ['booking_id' => $booking->id],
                 ));
                 $this->notifySpeaker($booking->speaker, new DecisionNotification(

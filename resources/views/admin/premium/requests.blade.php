@@ -10,7 +10,7 @@
 <form method="GET" action="{{ route('admin.premium.requests') }}" class="mt-4 flex flex-wrap gap-2">
     <select name="status" class="rounded-md border border-line px-3 py-2">
         <option value="">সব অবস্থা (অপেক্ষমাণ আগে)</option>
-        <option value="pending" @selected(($status ?? null) === 'pending')>{{ __('ui.status.pending') }}</option><option value="approved" @selected(($status ?? null) === 'approved')>{{ __('ui.status.approved') }}</option><option value="rejected" @selected(($status ?? null) === 'rejected')>{{ __('ui.status.rejected') }}</option>
+        <option value="pending" @selected(($status ?? null) === 'pending')>{{ __('ui.status.pending') }}</option><option value="approved" @selected(($status ?? null) === 'approved')>{{ __('ui.status.approved') }}</option><option value="rejected" @selected(($status ?? null) === 'rejected')>{{ __('ui.status.rejected') }}</option><option value="expired" @selected(($status ?? null) === 'expired')>মেয়াদ শেষ (অনুমোদিত)</option>
     </select>
     <button type="submit" class="btn-outline btn-sm">ছাঁকুন</button>
 </form>

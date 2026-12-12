@@ -189,6 +189,8 @@ class CompletenessAuditTest extends AlochokTestCase
 
     public function test_payment_duplicate_trxid_and_speaker_cannot_record(): void
     {
+        // Only configured payee methods can be recorded (12 Dec fix).
+        config(['payments.bkash_number' => '01700000001']);
         $speaker = $this->publishedSpeaker();
         $booking = $this->confirmedBooking($speaker);
         $organiser = $booking->organiser;
@@ -370,7 +372,7 @@ class CompletenessAuditTest extends AlochokTestCase
         $plan2 = $this->premiumPlan(['name' => 'প্রিমিয়াম — বার্ষিক', 'price_bdt' => 1000, 'duration_days' => 365]);
         $this->actingAs($speaker->user)->post(route('speaker.premium.store'), [
             'premium_plan_id' => $plan2->id, 'payment_method' => 'nagad', 'trx_id' => 'PREM2',
-        ])->assertStatus(422);
+        ])->assertRedirect()->assertSessionHasErrors('premium');
 
         $admin = $this->admin();
         $first = PremiumRequest::first();
@@ -425,7 +427,7 @@ class CompletenessAuditTest extends AlochokTestCase
         $speaker = $this->publishedSpeaker();
         $booking = $this->confirmedBooking($speaker);
         $this->actingAs($this->admin())->post(route('admin.bookings.complete', $booking))
-            ->assertStatus(422);
+            ->assertRedirect()->assertSessionHasErrors('booking');
         $this->assertSame('confirmed', $booking->fresh()->status);
 
         $calendar = app(CalendarService::class);

@@ -12,7 +12,7 @@
         <tbody>
             @forelse($applications as $app)
                 <tr class="border-b border-line">
-                    <td class="px-4 py-3 font-semibold">{{ $app->speaker->name }} @if($app->duplicate_warning)<span class="badge-pending">নাম মিল আছে — যাচাই করুন</span>@endif</td>
+                    <td class="px-4 py-3 font-semibold">{{ $app->speaker->name }} @if($app->is_reverification)<span class="badge-soft">পুনঃযাচাই</span>@endif @if($app->duplicate_warning)<span class="badge-pending">নাম মিল আছে — যাচাই করুন</span>@endif</td>
                     <td class="px-4 py-3">{{ $app->user->name }}</td>
                     <td class="px-4 py-3">{{ __('ui.status.'.$app->status) }}</td>
                     <td class="px-4 py-3">{{ collect([$app->step_identity, $app->step_video_call, $app->step_institution, $app->step_social])->filter()->count() }} / ৪</td>

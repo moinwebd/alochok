@@ -90,8 +90,14 @@
         @foreach($requests as $booking)
             <li class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-white p-3 text-sm">
                 <span><strong>{{ $booking->date->format('d M Y') }}</strong> · {{ $booking->district ?? '—' }} · {{ $booking->event_type ?? '' }} · আয়োজক: {{ $booking->organiser->name }}</span>
-                <span class="flex gap-2">
+                <span class="flex flex-wrap items-center gap-2">
                     <form method="POST" action="{{ route('speaker.bookings.confirm', $booking) }}">@csrf<button type="submit" class="btn-primary btn-sm">নিশ্চিত করুন</button></form>
+                    <form method="POST" action="{{ route('bookings.cancel', $booking) }}" data-confirm="এই বুকিং অনুরোধটি বাতিল করতে চান?" class="flex flex-wrap items-center gap-2">
+                        @csrf
+                        <label class="sr-only" for="reject-reason-{{ $booking->id }}">বাতিলের কারণ</label>
+                        <input id="reject-reason-{{ $booking->id }}" type="text" name="reason" required maxlength="1000" placeholder="বাতিলের কারণ লিখুন" value="{{ old('reason') }}" class="rounded-md border border-line px-3 py-2">
+                        <button type="submit" class="btn-outline-danger btn-sm">অনুরোধ বাতিল করুন</button>
+                    </form>
                     <a href="{{ route('bookings.show', $booking) }}" class="btn-outline btn-sm">বিস্তারিত</a>
                 </span>
             </li>
@@ -102,18 +108,18 @@
 
 <section id="calendar" class="mt-8 scroll-mt-24">
     <h2 class="text-xl font-bold text-emerald-950">আমার ক্যালেন্ডার</h2>
-    <div class="mt-3">@include('partials.calendar', ['month' => $month, 'slots' => $slots, 'speaker' => $speaker, 'linkBooking' => false])</div>
+    <div class="mt-3">@include('partials.calendar', ['month' => $month, 'slots' => $slots, 'speaker' => $speaker, 'linkBooking' => false, 'anchor' => 'calendar'])</div>
     <form method="POST" action="{{ route('speaker.block') }}" class="mt-3 flex max-w-xl flex-wrap items-end gap-2 rounded-lg border border-line bg-white p-4">
         @csrf
         <div>
             <label for="block-date" class="text-sm font-semibold">তারিখ</label>
-            <input id="block-date" type="date" name="date" required class="mt-1 rounded-md border border-line px-3 py-2">
+            <input id="block-date" type="date" name="date" required min="{{ today()->toDateString() }}" max="{{ today()->addMonths(24)->endOfMonth()->toDateString() }}" value="{{ old('date') }}" class="mt-1 rounded-md border border-line px-3 py-2">
         </div>
         <div>
             <label for="blocked" class="text-sm font-semibold">অবস্থা</label>
             <select id="blocked" name="blocked" class="mt-1 rounded-md border border-line px-3 py-2">
-                <option value="1">বন্ধ করুন (ছুটি/সফর)</option>
-                <option value="0">আবার ফাঁকা করুন</option>
+                <option value="1" @selected(old('blocked', '1') === '1')>বন্ধ করুন (ছুটি/সফর)</option>
+                <option value="0" @selected(old('blocked') === '0')>আবার ফাঁকা করুন</option>
             </select>
         </div>
         <button type="submit" class="btn-outline">সংরক্ষণ</button>
@@ -122,7 +128,8 @@
 
 @if($upcoming->isNotEmpty())
 <section class="mt-6">
-    <h2 class="text-xl font-bold text-emerald-950">আসন্ন নিশ্চিত বুকিং</h2>
+    <h2 class="text-xl font-bold text-emerald-950">আসন্ন নিশ্চিত বুকিং (মোট {{ $upcomingTotal }}টি)</h2>
+    @if($upcomingTotal > $upcoming->count())<p class="mt-1 text-sm text-stone-600">সবচেয়ে কাছের {{ $upcoming->count() }}টি দেখানো হচ্ছে — বাকিগুলো ক্যালেন্ডারে মাস বদলে দেখুন।</p>@endif
     <ul class="mt-3 space-y-2">
         @foreach($upcoming as $booking)
             <li class="rounded-lg border border-line bg-white p-4 text-sm">
@@ -134,20 +141,24 @@
 </section>
 @endif
 
-@if($questions->isNotEmpty())
+@if($pendingQuestions->isNotEmpty() || $answeredQuestions->isNotEmpty())
 <section class="mt-6">
     <h2 class="text-xl font-bold text-emerald-950">প্রশ্নোত্তর — উত্তর দিন</h2>
     <p class="mt-1 text-sm text-stone-600">উত্তর প্রকাশ হবে শুধু আপনি অনুমতি দিলে। অনুমতি তুলে নিলে প্রকাশিত উত্তরও নেমে যাবে।</p>
+    @if($pendingQuestions->isNotEmpty())
+    <h3 class="mt-4 font-bold text-emerald-950">উত্তরের অপেক্ষায় (মোট {{ $pendingQuestionsTotal }}টি)</h3>
+    @if($pendingQuestionsTotal > $pendingQuestions->count())<p class="mt-1 text-sm text-stone-600">সর্বশেষ {{ $pendingQuestions->count() }}টি দেখানো হচ্ছে।</p>@endif
     <ul class="mt-3 space-y-3">
-        @foreach($questions as $question)
+        @foreach($pendingQuestions as $question)
             <li class="rounded-lg border border-line bg-white p-4 text-sm">
-                <p><strong>{{ $question->asker->name }}</strong> · {{ $question->created_at->format('d M Y') }} · অবস্থা: {{ $question->status }}</p>
+                <p><strong>{{ $question->asker->name }}</strong> · {{ $question->created_at->format('d M Y') }} · অবস্থা: {{ __('ui.status.'.$question->status) }}</p>
                 <p class="mt-1">প্রশ্ন: {{ $question->question }}</p>
                 <form method="POST" action="{{ route('questions.answer', $question) }}" class="mt-3 space-y-2">
                     @csrf
+                    <input type="hidden" name="question_id" value="{{ $question->id }}">
                     <label class="text-sm font-semibold">উত্তর *</label>
-                    <textarea name="answer" rows="3" required class="w-full rounded-md border border-line px-3 py-2">{{ old('answer', $question->answer) }}</textarea>
-                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked($question->speaker_consent)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>
+                    <textarea name="answer" rows="3" required class="w-full rounded-md border border-line px-3 py-2">{{ (string) old('question_id') === (string) $question->id ? old('answer') : $question->answer }}</textarea>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked((string) old('question_id') === (string) $question->id ? old('speaker_consent') : $question->speaker_consent)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>
                     <button type="submit" class="btn-primary btn-sm">উত্তর সংরক্ষণ করুন</button>
                 </form>
                 @if($question->status === 'answered')
@@ -160,12 +171,54 @@
             </li>
         @endforeach
     </ul>
+    @endif
+    @if($answeredQuestions->isNotEmpty())
+    <h3 class="mt-6 font-bold text-emerald-950">উত্তর দেওয়া হয়েছে (মোট {{ $answeredQuestionsTotal }}টি)</h3>
+    @if($answeredQuestionsTotal > $answeredQuestions->count())<p class="mt-1 text-sm text-stone-600">সর্বশেষ {{ $answeredQuestions->count() }}টি দেখানো হচ্ছে।</p>@endif
+    <ul class="mt-3 space-y-3">
+        @foreach($answeredQuestions as $question)
+            <li class="rounded-lg border border-line bg-white p-4 text-sm">
+                <p><strong>{{ $question->asker->name }}</strong> · {{ $question->created_at->format('d M Y') }} · অবস্থা: {{ __('ui.status.'.$question->status) }}</p>
+                <p class="mt-1">প্রশ্ন: {{ $question->question }}</p>
+                <form method="POST" action="{{ route('questions.answer', $question) }}" class="mt-3 space-y-2">
+                    @csrf
+                    <input type="hidden" name="question_id" value="{{ $question->id }}">
+                    <label class="text-sm font-semibold">উত্তর *</label>
+                    <textarea name="answer" rows="3" required class="w-full rounded-md border border-line px-3 py-2">{{ (string) old('question_id') === (string) $question->id ? old('answer') : $question->answer }}</textarea>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked((string) old('question_id') === (string) $question->id ? old('speaker_consent') : $question->speaker_consent)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>
+                    <button type="submit" class="btn-primary btn-sm">উত্তর সংরক্ষণ করুন</button>
+                </form>
+                <form method="POST" action="{{ route('questions.consent', $question) }}" class="mt-2">
+                    @csrf
+                    <input type="hidden" name="speaker_consent" value="{{ $question->speaker_consent ? 0 : 1 }}">
+                    <button type="submit" class="btn-outline btn-sm">{{ $question->speaker_consent ? 'প্রকাশের অনুমতি তুলে নিন' : 'প্রকাশের অনুমতি দিন' }}</button>
+                </form>
+            </li>
+        @endforeach
+    </ul>
+    @endif
 </section>
 @endif
+
+<section class="mt-6">
+    <h2 class="text-xl font-bold text-emerald-950">অপেক্ষমাণ তালিকা</h2>
+    @if($waitlist->isEmpty())
+        <p class="mt-2 text-sm text-stone-600">এই মুহূর্তে কোনো তারিখের জন্য কেউ অপেক্ষমাণ তালিকায় নেই। বুকড তারিখ ফাঁকা হলে তালিকার প্রথম আয়োজককে সুযোগ দেওয়া হয়।</p>
+    @else
+    <p class="mt-1 text-sm text-stone-600">বুকড তারিখ ফাঁকা হলে তালিকার ক্রম অনুযায়ী আয়োজককে সুযোগ দেওয়া হয়।</p>
+    <ul class="mt-3 space-y-2">
+        @foreach($waitlist as $entry)
+            <li class="rounded-lg border border-line bg-white p-3 text-sm">
+                <strong>{{ $entry->date->format('d M Y') }}</strong> · আয়োজক: {{ $entry->organiser->name }}@if($waitlistDistricts[$entry->date->toDateString()] ?? null) · জেলা: {{ $waitlistDistricts[$entry->date->toDateString()] }}@endif · তালিকায় অবস্থান: {{ $entry->position }} · অবস্থা: {{ __('ui.status.'.$entry->status) }}
+            </li>
+        @endforeach
+    </ul>
+    @endif
+</section>
 @if(($importedSlots ?? collect())->isNotEmpty())
 <section class="mt-6">
-    <h2 class="text-xl font-bold text-emerald-950">তুলে আনা বুকড তারিখ</h2>
-    <p class="mt-1 text-sm text-stone-600">ভুল করে তোলা তারিখ এখান থেকে সরানো যায়।</p>
+    <h2 class="text-xl font-bold text-emerald-950">তুলে আনা বুকড তারিখ (মোট {{ $importedSlotsTotal }}টি)</h2>
+    <p class="mt-1 text-sm text-stone-600">ভুল করে তোলা তারিখ এখান থেকে সরানো যায়।@if($importedSlotsTotal > $importedSlots->count()) সবচেয়ে কাছের {{ $importedSlots->count() }}টি দেখানো হচ্ছে — বাকিগুলো ক্যালেন্ডারে মাস বদলে দেখুন।@endif</p>
     <ul class="mt-3 space-y-2">
         @foreach($importedSlots as $slot)
             <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-white p-3 text-sm">
@@ -184,8 +237,8 @@
 
 @if(($publishedQuestions ?? collect())->isNotEmpty())
 <section class="mt-6">
-    <h2 class="text-xl font-bold text-emerald-950">প্রকাশিত প্রশ্নোত্তর</h2>
-    <p class="mt-1 text-sm text-stone-600">প্রকাশের অনুমতি তুলে নিলে উত্তরটি সঙ্গে সঙ্গে পাবলিক প্রোফাইল থেকে নেমে যাবে।</p>
+    <h2 class="text-xl font-bold text-emerald-950">প্রকাশিত প্রশ্নোত্তর (মোট {{ $publishedQuestionsTotal }}টি)</h2>
+    <p class="mt-1 text-sm text-stone-600">প্রকাশের অনুমতি তুলে নিলে উত্তরটি সঙ্গে সঙ্গে পাবলিক প্রোফাইল থেকে নেমে যাবে।@if($publishedQuestionsTotal > $publishedQuestions->count()) সর্বশেষ {{ $publishedQuestions->count() }}টি দেখানো হচ্ছে।@endif</p>
     <ul class="mt-3 space-y-3">
         @foreach($publishedQuestions as $question)
             <li class="rounded-lg border border-line bg-white p-4 text-sm">

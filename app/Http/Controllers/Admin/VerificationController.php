@@ -43,7 +43,9 @@ class VerificationController extends Controller
     /** Toggle one of the 4 steps + notes (admin-only). */
     public function updateSteps(Request $request, VerificationApplication $application)
     {
-        abort_unless($application->status === 'pending', 422);
+        if ($application->status !== 'pending') {
+            return back()->withErrors(['application' => 'এই আবেদনটি ইতিমধ্যে নিষ্পত্তি হয়েছে — ধাপ বদলানো যাবে না।']);
+        }
         $data = $request->validate([
             'step_identity' => 'nullable|boolean',
             'step_video_call' => 'nullable|boolean',
@@ -68,7 +70,9 @@ class VerificationController extends Controller
     {
         $service->approve($application, $request->user());
         return redirect()->route('admin.verification.index')
-            ->with('status', 'প্রোফাইল যাচাই করে প্রকাশ করা হয়েছে।');
+            ->with('status', $application->is_reverification
+                ? 'পুনঃযাচাই সম্পন্ন হয়েছে — মেয়াদ এক বছর বাড়ানো হয়েছে, প্রোফাইল প্রকাশিতই আছে।'
+                : 'প্রোফাইল যাচাই করে প্রকাশ করা হয়েছে।');
     }
 
     public function reject(Request $request, VerificationApplication $application, VerificationService $service)
@@ -76,6 +80,8 @@ class VerificationController extends Controller
         $data = $request->validate(['reason' => 'required|string|max:1000']);
         $service->reject($application, $request->user(), $data['reason']);
         return redirect()->route('admin.verification.index')
-            ->with('status', 'আবেদন বাতিল হয়েছে — কারণ জানানো হয়েছে।');
+            ->with('status', $application->is_reverification
+                ? 'পুনঃযাচাই বাতিল হয়েছে — প্রোফাইল আপাতত প্রকাশিতই আছে, ড্যাশবোর্ডে পতাকা থাকবে। আবার শুরু করুন অথবা প্রকাশ থেকে সরান।'
+                : 'আবেদন বাতিল হয়েছে — কারণ জানানো হয়েছে।');
     }
 }

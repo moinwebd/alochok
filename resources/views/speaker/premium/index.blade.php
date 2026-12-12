@@ -5,6 +5,10 @@
 @section('dashboard_area', 'speaker')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">প্রিমিয়াম প্রোফাইল</h1>
+@include('speaker.partials.profile-selector')
+@if($speaker->status !== 'published' || ! $speaker->verified)
+    <p class="mt-3 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-amber-900">খেয়াল করুন: ডিরেক্টরির “প্রিমিয়াম বক্তা” সেকশনে জায়গা পেতে প্রোফাইলকে একই সঙ্গে <strong>প্রকাশিত</strong>, <strong>যাচাইকৃত</strong> এবং <strong>সম্পূর্ণ</strong> (ছবি, জীবনী, বিষয় ও ফি দেওয়া) হতে হবে। এই মুহূর্তে আপনার প্রোফাইল {{ $speaker->status !== 'published' ? 'প্রকাশিত নয়' : 'প্রকাশিত' }}{{ $speaker->verified ? '' : ' এবং যাচাইকৃত নয়' }} — তাই প্রিমিয়াম থাকলেও সেকশনে দেখা যাবে না, যতক্ষণ না এই শর্তগুলো পূরণ হয়।</p>
+@endif
 
 @if($active)
     <p class="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">আপনার প্রোফাইল এখন <strong>প্রিমিয়াম</strong> — {{ $active->plan->name }} · মেয়াদ {{ $active->expires_at?->format('d M Y') }} পর্যন্ত। এখন নবায়ন করলে মেয়াদ বর্তমান মেয়াদের পর থেকে বাড়বে।</p>
@@ -40,13 +44,13 @@
                         <label class="text-sm font-semibold">পেমেন্ট মাধ্যম *</label>
                         <select name="payment_method" required class="mt-1 w-full rounded-md border border-line px-3 py-2">
                             <option value="">বেছে নিন</option>
-                            <option value="bkash">বিকাশ</option>
-                            <option value="nagad">নগদ</option>
+                            <option value="bkash" @selected((string) old('premium_plan_id') === (string) $plan->id && old('payment_method') === 'bkash')>বিকাশ</option>
+                            <option value="nagad" @selected((string) old('premium_plan_id') === (string) $plan->id && old('payment_method') === 'nagad')>নগদ</option>
                         </select>
                     </div>
                     <div>
                         <label class="text-sm font-semibold">TrxID *</label>
-                        <input type="text" name="trx_id" required placeholder="পেমেন্টের ট্রানজাকশন আইডি" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+                        <input type="text" name="trx_id" required placeholder="পেমেন্টের ট্রানজাকশন আইডি" value="{{ (string) old('premium_plan_id') === (string) $plan->id ? old('trx_id') : '' }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
                     </div>
                     @if(config('payments.bkash_number') || config('payments.nagad_number'))
                         <p class="text-sm text-stone-700">টাকা পাঠান:
@@ -69,7 +73,7 @@
     <ul class="mt-3 space-y-2 text-sm">
         @forelse($requests as $req)
             <li class="rounded-lg border border-line bg-white p-4">
-                {{ $req->plan->name }} · ৳{{ number_format($req->price_bdt ?? $req->plan->price_bdt) }} · {{ $req->duration_days ?? $req->plan->duration_days }} দিন · {{ $req->paymentMethodLabel() }} · TrxID: {{ $req->trx_id }} · অবস্থা: <strong>{{ $req->status }}</strong>
+                {{ $req->plan->name }} · ৳{{ number_format($req->price_bdt ?? $req->plan->price_bdt) }} · {{ $req->duration_days ?? $req->plan->duration_days }} দিন · {{ $req->paymentMethodLabel() }} · TrxID: {{ $req->trx_id }} · অবস্থা: <strong>{{ __('ui.status.'.$req->status) }}</strong>
                 @if($req->expires_at) · মেয়াদ: {{ $req->expires_at->format('d M Y') }} পর্যন্ত @endif
                 @if($req->admin_notes)<br>অ্যাডমিনের মন্তব্য: {{ $req->admin_notes }}@endif
             </li>

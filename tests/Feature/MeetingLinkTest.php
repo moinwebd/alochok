@@ -20,7 +20,7 @@ class MeetingLinkTest extends AlochokTestCase
         $this->actingAs($speaker->user)
             ->post(route('speaker.bookings.meeting_link', $requested), [
                 'meeting_link' => 'https://meet.google.com/abc-defg-hij',
-            ])->assertStatus(422);
+            ])->assertRedirect()->assertSessionHasErrors('meeting_link');
         $this->assertNull($requested->fresh()->meeting_link);
 
         // After confirmation it works.

@@ -9,7 +9,7 @@ class Review extends Model
 {
     protected $fillable = [
         'speaker_id', 'booking_id', 'organiser_id', 'rating',
-        'punctual', 'communication', 'would_recommend', 'body', 'status',
+        'punctual', 'communication', 'would_recommend', 'body', 'status', 'rejection_reason',
     ];
 
     protected $casts = [

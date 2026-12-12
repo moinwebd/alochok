@@ -43,16 +43,16 @@ Route::get('/login', [AuthenticatedSessionController::class, 'create'])->middlew
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware(['guest:web', 'throttle:login'])->name('login.store');
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth:web')->name('logout');
 Route::get('/nibondhon', [RegisteredUserController::class, 'create'])->middleware('guest:web')->name('register');
-Route::post('/nibondhon', [RegisteredUserController::class, 'store'])->middleware(['guest:web', 'throttle:10,1'])->name('register.store');
+Route::post('/nibondhon', [RegisteredUserController::class, 'store'])->middleware(['guest:web', 'throttle:registrations'])->name('register.store');
 Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->middleware('guest:web')->name('password.request');
 Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])->middleware(['guest:web', 'throttle:password-reset'])->name('password.email');
 Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])->middleware('guest:web')->name('password.reset');
 Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware(['guest:web', 'throttle:password-reset'])->name('password.update');
 Route::get('/user/confirm-password', [ConfirmablePasswordController::class, 'show'])->middleware('auth:web')->name('password.confirm');
-Route::post('/user/confirm-password', [ConfirmablePasswordController::class, 'store'])->middleware(['auth:web', 'throttle:6,1'])->name('password.confirm.store');
+Route::post('/user/confirm-password', [ConfirmablePasswordController::class, 'store'])->middleware(['auth:web', 'throttle:password-confirmations'])->name('password.confirm.store');
 Route::get('/user/confirmed-password-status', [ConfirmedPasswordStatusController::class, 'show'])->middleware('auth:web')->name('password.confirmation');
 
-Route::post('/locale', [LocaleController::class, 'switch'])->middleware('throttle:30,1')->name('locale.switch');
+Route::post('/locale', [LocaleController::class, 'switch'])->middleware('throttle:locale-switches')->name('locale.switch');
 
 // Public directory.
 Route::get('/bokta', [SpeakerController::class, 'index'])->name('speakers.index');
@@ -62,12 +62,12 @@ Route::get('/amader-somporke', [PageController::class, 'about'])->name('about');
 Route::get('/privacy-policy', [PageController::class, 'privacy'])->name('privacy.show');
 Route::get('/shortaboli', [PageController::class, 'terms'])->name('terms.show');
 Route::get('/jogajog', [PageController::class, 'contact'])->name('contact');
-Route::post('/jogajog', [PageController::class, 'contactStore'])->middleware('throttle:5,1')->name('contact.store');
+Route::post('/jogajog', [PageController::class, 'contactStore'])->middleware('throttle:contact-messages')->name('contact.store');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 
 // Anyone may report a profile (the anti-fraud promise on the
 // verification page) — guests included, throttled.
-Route::post('/bokta/{speaker:slug}/report', [ReportController::class, 'store'])->middleware('throttle:5,1')->name('reports.store');
+Route::post('/bokta/{speaker:slug}/report', [ReportController::class, 'store'])->middleware('throttle:profile-reports')->name('reports.store');
 
 // Blog — public guides + Q&A content.
 Route::get('/blog', [BlogController::class, 'index'])->name('blog.index');
@@ -76,31 +76,36 @@ Route::get('/blog/{post:slug}', [BlogController::class, 'show'])->name('blog.sho
 // Speaker application (speaker accounts only).
 Route::middleware('auth:web')->group(function () {
     Route::get('/abedon', [ApplicationController::class, 'create'])->name('applications.create');
-    Route::post('/abedon', [ApplicationController::class, 'store'])->middleware('throttle:5,1')->name('applications.store');
+    Route::post('/abedon', [ApplicationController::class, 'store'])->middleware('throttle:speaker-applications')->name('applications.store');
 
     // Booking + waitlist + review.
-    Route::post('/bokta/{speaker:slug}/booking', [BookingController::class, 'store'])->middleware('throttle:10,1')->name('bookings.store');
+    Route::post('/bokta/{speaker:slug}/booking', [BookingController::class, 'store'])->middleware('throttle:booking-requests')->name('bookings.store');
     Route::get('/booking/{booking}', [BookingController::class, 'show'])->name('bookings.show');
     Route::post('/booking/{booking}/batil', [BookingController::class, 'cancel'])->name('bookings.cancel');
-    Route::post('/booking/{booking}/payment', [SpeakerDashboardController::class, 'recordPayment'])->middleware('throttle:10,1')->name('bookings.payment.store');
-    Route::post('/bokta/{speaker:slug}/opekkha', [BookingController::class, 'waitlist'])->middleware('throttle:10,1')->name('bookings.waitlist');
+    // Advance-payment record: only a method whose payee number is
+    // actually configured may be recorded (see middleware).
+    Route::post('/booking/{booking}/payment', [SpeakerDashboardController::class, 'recordPayment'])
+        ->middleware(['throttle:payment-records', \App\Http\Middleware\EnsureConfiguredPaymentMethod::class])
+        ->name('bookings.payment.store');
+    Route::post('/bokta/{speaker:slug}/opekkha', [BookingController::class, 'waitlist'])->middleware('throttle:waitlist-joins')->name('bookings.waitlist');
     Route::post('/opekkha/{entry}/grohon', [BookingController::class, 'acceptOffer'])->name('waitlist.accept');
     Route::post('/opekkha/{entry}/chharun', [BookingController::class, 'leaveWaitlist'])->name('waitlist.leave');
-    Route::post('/booking/{booking}/review', [ReviewController::class, 'store'])->middleware('throttle:5,1')->name('reviews.store');
+    Route::post('/booking/{booking}/review', [ReviewController::class, 'store'])->middleware('throttle:review-submissions')->name('reviews.store');
 
     // Questions to a speaker (logged-in only; publish needs consent).
-    Route::post('/bokta/{speaker:slug}/proshno', [QuestionController::class, 'store'])->middleware('throttle:5,1')->name('questions.store');
+    Route::post('/bokta/{speaker:slug}/proshno', [QuestionController::class, 'store'])->middleware('throttle:question-submissions')->name('questions.store');
     Route::post('/proshno/{question}/uttor', [QuestionController::class, 'answer'])->name('questions.answer');
     Route::post('/proshno/{question}/onumoti', [QuestionController::class, 'consent'])->name('questions.consent');
 
-    // Chat (10 messages / minute per user).
+    // Chat (10 messages / minute per user, own limiter).
     Route::get('/chat', [ChatController::class, 'index'])->name('chat.index');
     Route::get('/chat/{thread}', [ChatController::class, 'show'])->name('chat.show');
-    Route::post('/chat/{thread}', [ChatController::class, 'store'])->middleware('throttle:10,1')->name('chat.store');
+    Route::post('/chat/{thread}', [ChatController::class, 'store'])->middleware('throttle:chat-messages')->name('chat.store');
 
     // Notifications.
     Route::get('/biggopti', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/biggopti/{id}/pora', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::get('/biggopti/{id}/dekho', [NotificationController::class, 'open'])->name('notifications.open');
     Route::post('/biggopti/sob-pora', [NotificationController::class, 'readAll'])->name('notifications.read_all');
 
     // Speaker / assistant dashboard.
@@ -110,7 +115,7 @@ Route::middleware('auth:web')->group(function () {
 
     // Premium profile + monthly report (speaker side).
     Route::get('/bokta/premium', [SpeakerPremiumController::class, 'index'])->name('speaker.premium.index');
-    Route::post('/bokta/premium', [SpeakerPremiumController::class, 'store'])->middleware('throttle:5,1')->name('speaker.premium.store');
+    Route::post('/bokta/premium', [SpeakerPremiumController::class, 'store'])->middleware('throttle:premium-requests')->name('speaker.premium.store');
     Route::get('/bokta/report', [SpeakerPremiumController::class, 'report'])->name('speaker.premium.report');
     Route::get('/bokta/profile', [SpeakerDashboardController::class, 'editProfile'])->name('speaker.profile.edit');
     Route::post('/bokta/profile', [SpeakerDashboardController::class, 'updateProfile'])->name('speaker.profile.update');
@@ -133,7 +138,14 @@ Route::prefix($admin)->group(function () {
     Route::get('/login', [AdminAuthController::class, 'showLogin'])->middleware('guest:web')->name('admin.login');
     Route::post('/login', [AdminAuthController::class, 'login'])->middleware(['guest:web', 'throttle:login'])->name('admin.login.store');
 
-    Route::middleware(['auth:web', 'admin'])->group(function () {
+    // No auth:web here on purpose: the framework gives it
+    // middleware priority, so it would send guests to the PUBLIC
+    // login before RedirectGuestToAdminLogin could run. That
+    // middleware handles guests; 'admin' enforces the role.
+    Route::middleware([
+        \App\Http\Middleware\RedirectGuestToAdminLogin::class,
+        'admin',
+    ])->group(function () {
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
         Route::get('/', [AdminController::class, 'dashboard'])->name('admin.dashboard');
 
@@ -159,6 +171,7 @@ Route::prefix($admin)->group(function () {
         Route::post('/bokta/{speaker}/oprokaashito', [AdminSpeakerController::class, 'unpublish'])->name('admin.speakers.unpublish');
         Route::post('/bokta/{speaker}/prokash', [AdminSpeakerController::class, 'republish'])->name('admin.speakers.republish');
         Route::post('/bokta/{speaker}/malik', [AdminSpeakerController::class, 'linkOwner'])->name('admin.speakers.link_owner');
+        Route::post('/bokta/{speaker}/punojachai', [AdminSpeakerController::class, 'startReverification'])->name('admin.speakers.reverify');
         Route::post('/bokta/{speaker}/sohokari', [AdminSpeakerController::class, 'setAssistant'])->name('admin.speakers.assistant');
         Route::post('/bokta/{speaker}/booking', [AdminSpeakerController::class, 'bookOnBehalf'])->name('admin.speakers.book');
         Route::post('/bokta/{speaker}/import', [AdminSpeakerController::class, 'importDates'])->name('admin.speakers.import');
@@ -193,7 +206,9 @@ Route::prefix($admin)->group(function () {
         Route::post('/premium/{premiumRequest}/onumodon', [AdminPremiumController::class, 'approve'])->name('admin.premium.approve');
         Route::post('/premium/{premiumRequest}/batil', [AdminPremiumController::class, 'reject'])->name('admin.premium.reject');
         Route::get('/premium/plan', [AdminPremiumController::class, 'plans'])->name('admin.premium.plans');
+        Route::post('/premium/plan', [AdminPremiumController::class, 'storePlan'])->name('admin.premium.plans.store');
         Route::post('/premium/plan/{plan}', [AdminPremiumController::class, 'updatePlan'])->name('admin.premium.plans.update');
+        Route::post('/premium/plan/{plan}/muchun', [AdminPremiumController::class, 'destroyPlan'])->name('admin.premium.plans.destroy');
 
         // Advance-payment records (scaffolding — no live gateway).
         Route::get('/payment', [AdminPaymentController::class, 'index'])->name('admin.payments.index');
@@ -204,5 +219,6 @@ Route::prefix($admin)->group(function () {
         Route::get('/log', [ActivityLogController::class, 'index'])->name('admin.activity.index');
         Route::get('/jogajog-barta', [\App\Http\Controllers\Admin\ContactMessageController::class, 'index'])->name('admin.contact.index');
         Route::post('/jogajog-barta/{message}/pora', [\App\Http\Controllers\Admin\ContactMessageController::class, 'markRead'])->name('admin.contact.read');
+        Route::post('/jogajog-barta/{message}/muchun', [\App\Http\Controllers\Admin\ContactMessageController::class, 'destroy'])->name('admin.contact.destroy');
     });
 });

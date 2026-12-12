@@ -22,9 +22,14 @@ class ReportController extends Controller
 
     public function resolve(Request $request, Report $report)
     {
-        abort_unless($report->status === 'pending', 422, 'শুধু অপেক্ষমাণ রিপোর্ট নিষ্পত্তি করা যায়।');
-        $report->update(['status' => 'resolved']);
-        ActivityLog::record($request->user(), 'report.resolved', $report);
+        if ($report->status !== 'pending') {
+            return back()->withErrors(['report' => 'শুধু অপেক্ষমাণ রিপোর্ট নিষ্পত্তি করা যায়।']);
+        }
+        $data = $request->validate(['admin_notes' => 'nullable|string|max:2000']);
+        $report->update(['status' => 'resolved', 'admin_notes' => $data['admin_notes'] ?? null]);
+        ActivityLog::record($request->user(), 'report.resolved', $report, [
+            'admin_notes' => $data['admin_notes'] ?? null,
+        ]);
         \App\Support\SafeNotify::send($report->reporter, new DecisionNotification(
             'report_resolved', 'আপনার রিপোর্ট নিষ্পত্তি হয়েছে',
             'আপনার করা রিপোর্টটি যাচাই করে নিষ্পত্তি করা হয়েছে। ধন্যবাদ।',
@@ -34,9 +39,14 @@ class ReportController extends Controller
 
     public function dismiss(Request $request, Report $report)
     {
-        abort_unless($report->status === 'pending', 422, 'শুধু অপেক্ষমাণ রিপোর্ট খারিজ করা যায়।');
-        $report->update(['status' => 'dismissed']);
-        ActivityLog::record($request->user(), 'report.dismissed', $report);
+        if ($report->status !== 'pending') {
+            return back()->withErrors(['report' => 'শুধু অপেক্ষমাণ রিপোর্ট খারিজ করা যায়।']);
+        }
+        $data = $request->validate(['admin_notes' => 'nullable|string|max:2000']);
+        $report->update(['status' => 'dismissed', 'admin_notes' => $data['admin_notes'] ?? null]);
+        ActivityLog::record($request->user(), 'report.dismissed', $report, [
+            'admin_notes' => $data['admin_notes'] ?? null,
+        ]);
         \App\Support\SafeNotify::send($report->reporter, new DecisionNotification(
             'report_dismissed', 'আপনার রিপোর্ট যাচাই করা হয়েছে',
             'আপনার করা রিপোর্টটি যাচাই করা হয়েছে — ব্যবস্থা নেওয়ার মতো কিছু পাওয়া যায়নি।',

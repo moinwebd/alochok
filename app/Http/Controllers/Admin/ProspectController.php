@@ -7,7 +7,9 @@ use App\Models\ActivityLog;
 use App\Models\Prospect;
 use App\Models\Speaker;
 use App\Models\User;
+use App\Models\District;
 use App\Models\VerificationApplication;
+use App\Services\VerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -24,11 +26,15 @@ class ProspectController extends Controller
 {
     public function index(Request $request)
     {
-        $status = $request->input('status');
+        $status = is_string($request->input('status')) ? $request->input('status') : null;
         $counts = Prospect::selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status');
         $routeCounts = Prospect::selectRaw('contact_route_status, count(*) as c')->groupBy('contact_route_status')->pluck('c', 'contact_route_status');
 
-        $prospects = Prospect::byStatus($status)->with('district')->orderBy('name')->paginate(20)->withQueryString();
+        $prospects = Prospect::query()
+            // Dashboard card combines contacted + verification in progress.
+            ->when($status === 'in_progress', fn ($q) => $q->whereIn('status', ['contacted', 'verification_in_progress']))
+            ->when($status !== 'in_progress', fn ($q) => $q->byStatus($status))
+            ->with('district')->orderBy('name')->paginate(20)->withQueryString();
 
         return view('admin.prospects.index', compact('prospects', 'counts', 'routeCounts', 'status'));
     }
@@ -36,12 +42,18 @@ class ProspectController extends Controller
     public function show(Prospect $prospect)
     {
         $prospect->load(['district', 'contactLogs.admin', 'speaker']);
-        return view('admin.prospects.show', compact('prospect'));
+        $districts = District::orderBy('name')->get();
+        return view('admin.prospects.show', compact('prospect', 'districts'));
     }
 
     public function update(Request $request, Prospect $prospect)
     {
         $data = $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'name_en' => 'nullable|string|max:255',
+            'base_location' => 'nullable|string|max:255',
+            'district_id' => 'nullable|integer|exists:districts,id',
+            'topics_text' => 'nullable|string|max:1000',
             'contact_route' => 'nullable|string|max:500',
             'contact_route_status' => 'nullable|in:found,not_found,partial',
             'contact_route_note' => 'nullable|string|max:1000',
@@ -51,6 +63,11 @@ class ProspectController extends Controller
             'website_url' => 'nullable|url|max:255',
             'notes' => 'nullable|string|max:5000',
         ]);
+        if (array_key_exists('topics_text', $data)) {
+            $data['topics'] = array_values(array_filter(array_map('trim',
+                preg_split('/[,\n]+/u', (string) $data['topics_text']))));
+            unset($data['topics_text']);
+        }
         $prospect->update($data);
         ActivityLog::record($request->user(), 'prospect.updated', $prospect);
 
@@ -65,9 +82,18 @@ class ProspectController extends Controller
             'status' => ['required', 'in:'.implode(',', Prospect::SETTABLE_STATUSES).',verified'],
             'rejection_reason' => ['nullable', 'string', 'max:1000'],
         ]);
-        if ($data['status'] === 'verified'
-            && ! ($prospect->speaker_id && $prospect->speaker?->verified)) {
-            return back()->withErrors(['status' => 'যাচাই সম্পন্ন বলা যাবে শুধু যখন সংযুক্ত বক্তা সত্যিই যাচাই করা হয়েছে।']);
+        $linkedLive = $prospect->speaker_id
+            && $prospect->speaker?->verified
+            && $prospect->speaker?->status === 'published';
+        if ($data['status'] === 'verified' && ! $linkedLive) {
+            return back()->withErrors(['status' => 'যাচাই সম্পন্ন বলা যাবে শুধু যখন সংযুক্ত বক্তা সত্যিই যাচাইকৃত ও প্রকাশিত।']);
+        }
+        // A verified prospect whose speaker is live cannot be moved
+        // backwards by hand — that would desync the pipeline from
+        // reality. Unpublish the speaker first (that syncs the
+        // prospect back automatically).
+        if ($prospect->status === 'verified' && $linkedLive && $data['status'] !== 'verified') {
+            return back()->withErrors(['status' => 'যাচাই সম্পন্ন প্রার্থীকে পেছনের অবস্থায় নেওয়া যাবে না — আগে বক্তা প্রোফাইল প্রকাশ থেকে সরান, তাহলে অবস্থা নিজে থেকেই মিলে যাবে।']);
         }
         if ($data['status'] === 'rejected' && empty(trim($data['rejection_reason'] ?? ''))) {
             return back()->withErrors(['rejection_reason' => 'বাতিলের কারণ লিখতে হবে।']);
@@ -90,6 +116,9 @@ class ProspectController extends Controller
         $checklist = $prospect->checklist();
         $checklist[$data['step']] = $data['value'];
         $prospect->update(['verification_checklist' => $checklist]);
+        ActivityLog::record($request->user(), 'prospect.checklist', $prospect, [
+            'step' => $data['step'], 'value' => $data['value'],
+        ]);
 
         return back()->with('status', 'চেকলিস্ট হালনাগাদ হয়েছে।');
     }
@@ -97,15 +126,21 @@ class ProspectController extends Controller
     public function storeContactLog(Request $request, Prospect $prospect)
     {
         $data = $request->validate([
-            'contacted_at' => ['required', 'date'],
+            'contacted_at' => ['required', 'date', 'before_or_equal:today'],
             'channel' => ['required', 'in:'.implode(',', array_keys(\App\Models\ProspectContactLog::CHANNELS))],
             'outcome' => ['required', 'in:'.implode(',', array_keys(\App\Models\ProspectContactLog::OUTCOMES))],
             'note' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'contacted_at.before_or_equal' => 'যোগাযোগের তারিখ ভবিষ্যতের হতে পারে না।',
         ]);
         $prospect->contactLogs()->create($data + ['admin_id' => $request->user()->id]);
         if ($prospect->status === 'not_contacted') {
             $prospect->update(['status' => 'contacted']);
         }
+        ActivityLog::record($request->user(), 'prospect.contact_logged', $prospect, [
+            'channel' => $data['channel'], 'outcome' => $data['outcome'],
+            'contacted_at' => $data['contacted_at'],
+        ]);
 
         return back()->with('status', 'যোগাযোগের রেকর্ড যোগ হয়েছে।');
     }
@@ -180,6 +215,7 @@ class ProspectController extends Controller
                     'speaker_id' => $speaker->id,
                     'user_id' => $owner->id,
                     'status' => 'pending',
+                    'duplicate_warning' => VerificationService::duplicateWarningFor($speaker),
                 ]);
             }
             return $speaker;

@@ -8,20 +8,36 @@ use App\Models\ActivityLog;
 use App\Models\User;
 use App\Models\VerificationApplication;
 use App\Services\CalendarService;
+use App\Services\VerificationService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class SpeakerController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $speakers = Speaker::with(['district', 'user'])->latest()->paginate(20);
-        return view('admin.speakers.index', compact('speakers'));
+        $q = is_string($request->input('q')) ? trim($request->input('q')) : null;
+        $reverify = $request->input('reverify') === 'due';
+        $speakers = Speaker::with(['district', 'user'])
+            ->when($q, fn ($query) => $query->where(fn ($w) => $w
+                ->where('name', 'like', '%'.$q.'%')
+                ->orWhere('name_en', 'like', '%'.$q.'%')))
+            // Full re-verification-due list behind the dashboard
+            // summary: published + verified + due date passed.
+            ->when($reverify, fn ($query) => $query
+                ->where('verified', true)->where('status', 'published')
+                ->whereNotNull('reverify_due_at')->where('reverify_due_at', '<=', now())
+                ->orderBy('reverify_due_at'))
+            ->when(! $reverify, fn ($query) => $query->latest())
+            ->paginate(20)->withQueryString();
+        return view('admin.speakers.index', compact('speakers', 'q', 'reverify'));
     }
 
     public function show(Speaker $speaker)
     {
-        $speaker->load(['applications', 'bookings.organiser', 'reviews', 'user', 'assistant', 'prospect', 'district']);
+        $speaker->load(['applications', 'bookings.organiser', 'reviews.organiser', 'user', 'assistant', 'prospect', 'district']);
         return view('admin.speakers.show', compact('speaker'));
     }
 
@@ -55,6 +71,7 @@ class SpeakerController extends Controller
                 'speaker_id' => $speaker->id,
                 'user_id' => $owner->id,
                 'status' => 'pending',
+                'duplicate_warning' => VerificationService::duplicateWarningFor($speaker),
             ]);
         }
         ActivityLog::record($request->user(), 'speaker.owner_linked', $speaker, ['owner_id' => $owner->id]);
@@ -62,6 +79,23 @@ class SpeakerController extends Controller
         return back()->with('status', $application
             ? 'মালিক যুক্ত হয়েছে এবং যাচাই আবেদন তৈরি হয়েছে — যাচাই কেন্দ্র থেকে ৪ ধাপ শেষ করুন।'
             : 'মালিক যুক্ত হয়েছে।');
+    }
+
+    /**
+     * Start the yearly re-verification for a verified speaker.
+     * The profile stays verified/published throughout; see
+     * VerificationService for the approve/reject semantics.
+     */
+    public function startReverification(Request $request, Speaker $speaker, VerificationService $service)
+    {
+        try {
+            $application = $service->startReverification($speaker, $request->user());
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+
+        return redirect()->route('admin.verification.show', $application)
+            ->with('status', 'পুনঃযাচাই শুরু হয়েছে — প্রোফাইল প্রকাশিতই থাকবে। ৪ ধাপ শেষ করে অনুমোদন করুন।');
     }
 
     /** Change the speaker's category (Islamic / general / career / business). */
@@ -135,27 +169,52 @@ class SpeakerController extends Controller
             'details' => 'nullable|string|max:2000',
         ]);
         $organiser = User::where('email', $data['organiser_email'])->first();
+        if ($organiser?->managesSpeaker($speaker)) {
+            return back()->withErrors(['organiser_email' => 'বক্তা বা তাঁর সহকারী নিজের প্রোফাইলে বুকিং করতে পারেন না।'])->withInput();
+        }
+
+        // Check the day BEFORE creating anything: a conflict must
+        // not leave an orphan organiser account behind.
+        $date = Carbon::parse($data['date'])->startOfDay();
+        if (! $calendar->dateIsBookable($date)) {
+            return back()->withErrors(['date' => 'এই তারিখে বুকিং করা যাবে না — শুধু আজ থেকে আগামী ২৪ মাসের মধ্যে।'])->withInput();
+        }
+        $slot = $speaker->slots()->whereDate('date', $date->toDateString())->first();
+        if ($slot && in_array($slot->status, ['booked', 'blocked'], true)
+            || ($slot && $slot->status === 'pending' && ! $speaker->allow_multiple_per_day)) {
+            return back()->withErrors(['date' => 'এই তারিখটি ইতিমধ্যে বুকড / অনুরোধ ঝুলে আছে।'])->withInput();
+        }
+
         $created = false;
-        if (! $organiser) {
-            $organiser = User::create([
-                'name' => $data['organiser_email'], 'email' => $data['organiser_email'],
-                'password' => bcrypt(str()->random(16)), 'role' => 'organiser',
-            ]);
-            $created = true;
+        try {
+            // One transaction: if request/confirm fails for any
+            // reason, the organiser account and the requested
+            // booking roll back with it — no slot held hostage.
+            DB::transaction(function () use ($request, $speaker, $calendar, $data, &$organiser, &$created) {
+                if (! $organiser) {
+                    $organiser = User::create([
+                        'name' => $data['organiser_email'], 'email' => $data['organiser_email'],
+                        'password' => bcrypt(str()->random(16)), 'role' => 'organiser',
+                    ]);
+                    $created = true;
+                }
+                $booking = $calendar->requestBooking($speaker, $organiser, [
+                    'date' => $data['date'], 'district' => $data['district'] ?? null,
+                    'event_type' => $data['event_type'] ?? null, 'details' => $data['details'] ?? null,
+                ], byAdmin: true);
+                $calendar->confirmBooking($booking, $request->user());
+            });
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->withInput();
         }
-        if ($organiser->managesSpeaker($speaker)) {
-            return back()->withErrors(['organiser_email' => 'বক্তা বা তাঁর সহকারী নিজের প্রোফাইলে বুকিং করতে পারেন না।']);
-        }
-        $booking = $calendar->requestBooking($speaker, $organiser, [
-            'date' => $data['date'], 'district' => $data['district'] ?? null,
-            'event_type' => $data['event_type'] ?? null, 'details' => $data['details'] ?? null,
-        ], byAdmin: true);
-        $calendar->confirmBooking($booking, $request->user());
         return back()->with('status', 'বুকিং বসানো ও নিশ্চিত করা হয়েছে।'.($created ? ' আয়োজকের নতুন অ্যাকাউন্ট তৈরি হয়েছে — তাঁকে "পাসওয়ার্ড ভুলে গেছেন" দিয়ে পাসওয়ার্ড বসাতে বলুন।' : ''));
     }
 
     public function importDates(Request $request, Speaker $speaker, CalendarService $calendar)
     {
+        if (! $speaker->verified || $speaker->status !== 'published') {
+            return back()->withErrors(['import' => 'শুধু যাচাইকৃত ও প্রকাশিত বক্তার শিডিউলে বুকড তারিখ তোলা যায় — আগে যাচাই শেষ করে প্রোফাইল প্রকাশ করুন।'])->withInput();
+        }
         $data = $request->validate([
             'dates' => 'required|string|max:10000',
             'district' => 'nullable|string|max:255',

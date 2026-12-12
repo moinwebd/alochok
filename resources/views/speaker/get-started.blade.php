@@ -98,12 +98,21 @@
                 <p class="mt-1 leading-relaxed">{{ $application->rejection_reason }}</p>
             </div>
         @endif
+        @if($isAssistant)
+        <p class="mt-4 leading-relaxed text-stone-600">
+            আবার আবেদন বক্তাকে নিজের অ্যাকাউন্ট থেকে করতে হবে — সহকারী অ্যাকাউন্ট থেকে যাচাইয়ের
+            আবেদন করা যায় না। বক্তাকে কারণটি জানিয়ে নিজের অ্যাকাউন্ট থেকে আবার আবেদন করতে বলুন।
+        </p>
+        @else
         <p class="mt-4 leading-relaxed text-stone-600">
             কারণটি ঠিক করে — যেমন সঠিক নথি, হালনাগাদ প্রতিষ্ঠান বা রেফারেন্সের তথ্য দিয়ে —
             আবার আবেদন করুন। নতুন আবেদন আগের প্রোফাইলেই যুক্ত হবে, আলাদা প্রোফাইল তৈরি হবে না।
         </p>
+        @endif
         <div class="mt-5 flex flex-wrap gap-2">
+            @unless($isAssistant)
             <a href="{{ route('applications.create') }}" class="btn-primary">আবার আবেদন করুন</a>
+            @endunless
             @if($speaker)
                 <a href="{{ route('speaker.profile.edit') }}" class="btn-outline">প্রোফাইল সম্পাদনা</a>
             @endif
@@ -113,12 +122,27 @@
 @elseif($status === 'approved')
     <section class="card mt-6 max-w-3xl p-6">
         <span class="badge-approved">আবেদন অনুমোদিত</span>
+        @if($speaker)
+        <h2 class="mt-3 text-xl font-bold text-emerald-950">আবেদন অনুমোদিত — প্রোফাইলের যাচাই শেষ ধাপে</h2>
+        <p class="mt-2 leading-relaxed text-stone-600">
+            আপনার আবেদন অনুমোদিত হয়েছে এবং প্রোফাইলটি ({{ $speaker->name }}) তৈরি আছে, কিন্তু
+            যাচাইকৃত হিসেবে চিহ্নিত হওয়া এখনো বাকি — তাই প্রোফাইলটি এখনো প্রকাশিত হয়নি।
+            অপেক্ষার সময়ে প্রোফাইলের তথ্য ঠিক করে ও পুরোনো শিডিউল তুলে রাখতে পারবেন।
+            দীর্ঘদিন এমন থাকলে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।
+        </p>
+        <div class="mt-5 flex flex-wrap gap-2">
+            <a href="{{ route('speaker.profile.edit') }}" class="btn-primary">প্রোফাইল সম্পাদনা</a>
+            <a href="{{ route('speaker.import') }}" class="btn-outline">পুরোনো শিডিউল তুলুন</a>
+            <a href="{{ route('contact') }}" class="btn-outline">যোগাযোগ করুন</a>
+        </div>
+        @else
         <h2 class="mt-3 text-xl font-bold text-emerald-950">প্রোফাইলটি খুঁজে পাওয়া যাচ্ছে না</h2>
         <p class="mt-2 leading-relaxed text-stone-600">
             আপনার আবেদন অনুমোদিত হিসেবে আছে, কিন্তু এই অ্যাকাউন্টের সঙ্গে যুক্ত বক্তা প্রোফাইলটি পাওয়া যাচ্ছে না।
             অনুগ্রহ করে অ্যাডমিনের সঙ্গে যোগাযোগ করুন — আমরা বিষয়টি দেখে ঠিক করে দেব।
         </p>
         <a href="{{ route('contact') }}" class="btn-primary mt-5 inline-flex">যোগাযোগ করুন</a>
+        @endif
     </section>
 @else
     <section class="card mt-6 max-w-3xl p-6">
@@ -156,8 +180,13 @@
                 <p class="mt-1 text-sm leading-relaxed text-stone-600">আপনার অফিসিয়াল ফেসবুক বা ইউটিউব পেজের সঙ্গে প্রোফাইল মেলানো হবে।</p>
             </li>
         </ol>
+        @if($isAssistant)
+        <p class="mt-4 leading-relaxed text-stone-600">যাচাইয়ের আবেদন বক্তাকে নিজের অ্যাকাউন্ট থেকে করতে হবে — সহকারী অ্যাকাউন্ট থেকে আবেদন করা যায় না।</p>
+        @endif
         <div class="mt-5 flex flex-wrap gap-2">
+            @unless($isAssistant)
             <a href="{{ route('applications.create') }}" class="btn-primary">যাচাইয়ের আবেদন করুন</a>
+            @endunless
             @if($speaker)
                 <a href="{{ route('speaker.profile.edit') }}" class="btn-outline">প্রোফাইল সম্পাদনা</a>
                 <a href="{{ route('speaker.import') }}" class="btn-outline">পুরোনো শিডিউল তুলুন</a>

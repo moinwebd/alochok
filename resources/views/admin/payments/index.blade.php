@@ -26,6 +26,9 @@
                 <p class="mt-1 text-stone-600">কমিশন (খসড়া): {{ $payment->commission_percent }}% — ৳{{ number_format($payment->commission_amount_bdt ?? 0) }}</p>
             @endif
             @if($payment->admin_notes)<p class="mt-1 text-stone-600">অ্যাডমিনের মন্তব্য: {{ $payment->admin_notes }}</p>@endif
+            @if($payment->status === 'approved' && $payment->booking->status === 'cancelled')
+                <p class="mt-2 rounded-md border border-amber-200 bg-amber-100 px-3 py-2 font-semibold text-amber-900">বুকিং বাতিল হয়েছে — অগ্রিম ফেরতের সিদ্ধান্ত বাকি।</p>
+            @endif
             @if($payment->status === 'pending')
                 <div class="mt-3 flex flex-wrap items-center gap-2">
                     <form method="POST" action="{{ route('admin.payments.approve', $payment) }}" class="flex flex-wrap items-center gap-2">
@@ -35,7 +38,11 @@
                         </label>
                         <button type="submit" class="btn-primary btn-sm">অনুমোদন করুন</button>
                     </form>
-                    <form method="POST" action="{{ route('admin.payments.reject', $payment) }}">@csrf<button type="submit" class="btn-outline-danger btn-sm">বাতিল</button></form>
+                    <form method="POST" action="{{ route('admin.payments.reject', $payment) }}" class="flex gap-2">
+                        @csrf
+                        <input type="text" name="admin_notes" placeholder="বাতিলের কারণ/মন্তব্য" class="rounded-md border border-line px-3 py-1">
+                        <button type="submit" class="btn-outline-danger btn-sm">বাতিল</button>
+                    </form>
                 </div>
             @elseif($payment->status === 'approved')
                 <form method="POST" action="{{ route('admin.payments.refund', $payment) }}" class="mt-3 flex gap-2">

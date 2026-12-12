@@ -12,7 +12,7 @@ class VerificationApplication extends Model
         'certificate_document_path', 'step_identity', 'step_video_call',
         'step_institution', 'step_social', 'video_call_notes',
         'institution_notes', 'references', 'rejection_reason',
-        'duplicate_warning', 'reviewed_by', 'reviewed_at',
+        'duplicate_warning', 'reviewed_by', 'reviewed_at', 'is_reverification',
     ];
 
     protected $casts = [
@@ -22,6 +22,7 @@ class VerificationApplication extends Model
         'step_institution' => 'boolean',
         'step_social' => 'boolean',
         'duplicate_warning' => 'boolean',
+        'is_reverification' => 'boolean',
         'reviewed_at' => 'datetime',
     ];
 

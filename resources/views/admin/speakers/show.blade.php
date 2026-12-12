@@ -17,7 +17,11 @@
             <input type="email" name="owner_email" required placeholder="বক্তা অ্যাকাউন্টের ইমেইল" class="min-w-0 flex-1 rounded-md border border-line px-3 py-2">
             <button type="submit" class="btn-primary btn-sm">মালিক যুক্ত করুন</button>
         </form>
-        <p class="mt-1 text-xs text-stone-500">মালিক যুক্ত করলে অপেক্ষমাণ যাচাই আবেদন তৈরি হবে (আগে থেকে না থাকলে)।</p>
+        @if($speaker->verified)
+            <p class="mt-1 text-xs text-stone-500">প্রোফাইল ইতিমধ্যে যাচাইকৃত — মালিক যুক্ত করলে নতুন আবেদন তৈরি হবে না। বার্ষিক পুনঃযাচাই নিচের "পুনঃযাচাই" অংশ থেকে শুরু করুন।</p>
+        @else
+            <p class="mt-1 text-xs text-stone-500">মালিক যুক্ত করলে অপেক্ষমাণ যাচাই আবেদন তৈরি হবে (আগে থেকে না থাকলে)।</p>
+        @endif
         @if($speaker->applications->isNotEmpty())
             <ul class="mt-3 space-y-1 text-sm">
                 @foreach($speaker->applications->sortByDesc('id') as $application)
@@ -26,6 +30,27 @@
             </ul>
         @endif
     </div>
+    @if($speaker->verified)
+    <div class="rounded-lg border border-line bg-white p-5">
+        <h2 class="font-semibold text-emerald-900">পুনঃযাচাই</h2>
+        <p class="text-sm text-stone-500">পরের পুনঃযাচাইয়ের মেয়াদ: {{ $speaker->reverify_due_at?->format('d M Y') ?? '—' }}@if($speaker->reverify_due_at && $speaker->reverify_due_at->isPast()) <span class="font-semibold text-amber-800">(মেয়াদ পেরিয়েছে)</span>@endif</p>
+        @php
+            $pendingApp = $speaker->applications->firstWhere('status', 'pending');
+            $lastReverify = $speaker->applications->where('is_reverification', true)->sortByDesc('id')->first();
+        @endphp
+        @if($pendingApp)
+            <p class="mt-2 text-sm">একটি যাচাই আবেদন অপেক্ষমাণ আছে: <a href="{{ route('admin.verification.show', $pendingApp) }}" class="text-emerald-800 underline">আবেদন #{{ $pendingApp->id }} দেখুন</a>{{ $pendingApp->is_reverification ? ' (পুনঃযাচাই)' : '' }}। প্রোফাইল প্রকাশিতই আছে।</p>
+        @else
+            @if($lastReverify?->status === 'rejected')
+                <p class="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">শেষ পুনঃযাচাই বাতিল হয়েছে ({{ $lastReverify->reviewed_at?->format('d M Y') }}): {{ $lastReverify->rejection_reason }} — প্রোফাইল এখনো প্রকাশিত আছে। আবার পুনঃযাচাই শুরু করুন অথবা প্রকাশ থেকে সরান।</p>
+            @endif
+            <form method="POST" action="{{ route('admin.speakers.reverify', $speaker) }}" class="mt-3" data-confirm="পুনঃযাচাই শুরু হবে। প্রোফাইল প্রকাশিতই থাকবে। নিশ্চিত?">
+                @csrf<button type="submit" class="btn-primary btn-sm">পুনঃযাচাই শুরু করুন</button>
+            </form>
+            <p class="mt-1 text-xs text-stone-500">যাচাই চলাকালীন প্রোফাইল প্রকাশিতই থাকবে — অনুমোদনে মেয়াদ এক বছর বাড়বে।</p>
+        @endif
+    </div>
+    @endif
     <div class="rounded-lg border border-line bg-white p-5">
         <h2 class="font-semibold text-emerald-900">সহকারী নির্ধারণ</h2>
         <p class="text-sm text-stone-500">সহকারী বক্তার হয়ে ক্যালেন্ডার ও চ্যাট চালাতে পারবেন। সহকারীর অ্যাকাউন্ট আগে থাকতে হবে।</p>
@@ -35,6 +60,7 @@
             <button type="submit" class="btn-primary btn-sm">সংরক্ষণ</button>
         </form>
         <p class="mt-2 text-sm">বর্তমান সহকারী: {{ $speaker->assistant?->name ?? 'কেউ নেই' }}</p>
+        <p class="mt-1 text-xs text-stone-500">সহকারী সরাতে ইমেইল ঘর খালি করে "সংরক্ষণ" চাপুন।</p>
     </div>
     <div class="rounded-lg border border-line bg-white p-5">
         <h2 class="font-semibold text-emerald-900">ক্যাটাগরি</h2>
@@ -56,6 +82,8 @@
             <input type="email" name="organiser_email" required placeholder="আয়োজকের ইমেইল *" class="w-full rounded-md border border-line px-3 py-2">
             <input type="date" name="date" required min="{{ today()->toDateString() }}" class="w-full rounded-md border border-line px-3 py-2">
             <input type="text" name="district" placeholder="জেলা" class="w-full rounded-md border border-line px-3 py-2">
+            <input type="text" name="event_type" placeholder="অনুষ্ঠানের ধরন (যেমন: ওয়াজ মাহফিল)" class="w-full rounded-md border border-line px-3 py-2">
+            <textarea name="details" rows="2" placeholder="বিস্তারিত (ঐচ্ছিক)" class="w-full rounded-md border border-line px-3 py-2"></textarea>
             <button type="submit" class="btn-primary btn-sm">বুকিং বসান ও নিশ্চিত করুন</button>
         </form>
     </div>
@@ -91,7 +119,7 @@
                 <h3 class="font-semibold">সাম্প্রতিক বুকিং</h3>
                 <ul class="mt-1 space-y-1">
                     @forelse($speaker->bookings->sortByDesc('id')->take(10) as $booking)
-                        <li>{{ $booking->date->format('d M Y') }} · {{ $booking->organiser->name }} · {{ __('ui.status.'.$booking->status) }}</li>
+                        <li><a href="{{ route('bookings.show', $booking) }}" class="text-emerald-800 underline">{{ $booking->date->format('d M Y') }}</a> · {{ $booking->organiser->name }} · {{ __('ui.status.'.$booking->status) }}</li>
                     @empty<li class="text-stone-500">কোনো বুকিং নেই।</li>@endforelse
                 </ul>
             </div>
@@ -99,7 +127,7 @@
                 <h3 class="font-semibold">রিভিউ</h3>
                 <ul class="mt-1 space-y-1">
                     @forelse($speaker->reviews->sortByDesc('id')->take(10) as $review)
-                        <li>{{ $review->rating }} / ৫ · {{ __('ui.status.'.$review->status) }}@if($review->body) — {{ \Illuminate\Support\Str::limit($review->body, 80) }}@endif</li>
+                        <li><a href="{{ route('admin.reviews.index', ['status' => $review->status]) }}" class="text-emerald-800 underline">{{ $review->rating }} / ৫</a> · {{ $review->organiser?->name ?? '—' }} · {{ __('ui.status.'.$review->status) }}@if($review->body) — {{ \Illuminate\Support\Str::limit($review->body, 80) }}@endif</li>
                     @empty<li class="text-stone-500">কোনো রিভিউ নেই।</li>@endforelse
                 </ul>
             </div>

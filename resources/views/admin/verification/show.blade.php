@@ -5,7 +5,7 @@
 @section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">যাচাই — {{ $application->speaker->name }}</h1>
-<p class="mt-1 text-stone-600">অবস্থা: {{ __('ui.status.'.$application->status) }} · আবেদন: {{ $application->created_at->format('d M Y') }}</p>
+<p class="mt-1 text-stone-600">অবস্থা: {{ __('ui.status.'.$application->status) }} · আবেদন: {{ $application->created_at->format('d M Y') }}@if($application->is_reverification) · <span class="badge-pending">পুনঃযাচাই — প্রোফাইল প্রকাশিতই আছে</span>@endif</p>
 @if($application->duplicate_warning)
     <p class="mt-3 rounded-md border border-amber-200 bg-amber-100 px-4 py-3 text-sm text-amber-900">সতর্কতা: এই নামে আরেকজন বক্তা বা আবেদন ইতিমধ্যে আছে। অনুমোদনের আগে মিলিয়ে দেখুন কোনটি আসল।</p>
 @endif
@@ -91,6 +91,29 @@
     </form>
 </div>
 @else
-    <p class="mt-5 text-sm text-stone-600">নিষ্পত্তি হয়েছে: {{ $application->reviewed_at?->format('d M Y H:i') }} @if($application->rejection_reason) — কারণ: {{ $application->rejection_reason }} @endif</p>
+    <section class="mt-5 rounded-lg border border-line bg-white p-5">
+        <h2 class="font-semibold text-emerald-900">সিদ্ধান্তের রেকর্ড</h2>
+        <dl class="mt-3 space-y-2 text-sm">
+            <div class="flex justify-between"><dt class="text-stone-500">সিদ্ধান্ত</dt><dd>{{ __('ui.status.'.$application->status) }}{{ $application->is_reverification ? ' (পুনঃযাচাই)' : '' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-stone-500">সিদ্ধান্ত দিয়েছেন</dt><dd>{{ $application->reviewedBy?->name ?? '—' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-stone-500">সিদ্ধান্তের তারিখ</dt><dd>{{ $application->reviewed_at?->format('d M Y H:i') ?? '—' }}</dd></div>
+            @if($application->rejection_reason)
+                <div><dt class="text-stone-500">বাতিলের কারণ</dt><dd class="mt-1">{{ $application->rejection_reason }}</dd></div>
+            @endif
+        </dl>
+        <h3 class="mt-4 font-semibold">৪ ধাপের অবস্থা</h3>
+        <ul class="mt-2 space-y-1 text-sm">
+            <li>{{ $application->step_identity ? '✓' : '—' }} ধাপ ১ — পরিচয় ও নথি</li>
+            <li>{{ $application->step_video_call ? '✓' : '—' }} ধাপ ২ — ভিডিও কল</li>
+            <li>{{ $application->step_institution ? '✓' : '—' }} ধাপ ৩ — প্রতিষ্ঠান/রেফারেন্স</li>
+            <li>{{ $application->step_social ? '✓' : '—' }} ধাপ ৪ — অফিসিয়াল পেজ</li>
+        </ul>
+        @if($application->video_call_notes)
+            <p class="mt-3 text-sm"><span class="font-semibold">ভিডিও কলের নোট:</span> {{ $application->video_call_notes }}</p>
+        @endif
+        @if($application->institution_notes)
+            <p class="mt-1 text-sm"><span class="font-semibold">প্রতিষ্ঠান যাচাইয়ের নোট:</span> {{ $application->institution_notes }}</p>
+        @endif
+    </section>
 @endif
 @endsection

@@ -25,13 +25,13 @@
 <div class="rounded-lg border border-line bg-white p-4">
     <div class="mb-3 flex items-center justify-between">
         @if($prev->greaterThanOrEqualTo($minMonth))
-            <a href="{{ request()->fullUrlWithQuery(['month' => $prev->format('Y-m')]) }}" class="btn-outline btn-sm">← {{ $prev->locale('bn')->isoFormat('MMMM YYYY') }}</a>
+            <a href="{{ request()->fullUrlWithQuery(['month' => $prev->format('Y-m')]) }}{{ ! empty($anchor) ? '#'.$anchor : '' }}" class="btn-outline btn-sm">← {{ $prev->locale('bn')->isoFormat('MMMM YYYY') }}</a>
         @else
             <span></span>
         @endif
         <h3 class="text-lg font-semibold">{{ $month->locale('bn')->isoFormat('MMMM YYYY') }}</h3>
         @if($next->lessThanOrEqualTo($maxMonth))
-            <a href="{{ request()->fullUrlWithQuery(['month' => $next->format('Y-m')]) }}" class="btn-outline btn-sm">{{ $next->locale('bn')->isoFormat('MMMM YYYY') }} →</a>
+            <a href="{{ request()->fullUrlWithQuery(['month' => $next->format('Y-m')]) }}{{ ! empty($anchor) ? '#'.$anchor : '' }}" class="btn-outline btn-sm">{{ $next->locale('bn')->isoFormat('MMMM YYYY') }} →</a>
         @else
             <span></span>
         @endif

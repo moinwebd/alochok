@@ -5,7 +5,7 @@
 @section('dashboard_area', 'admin')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">প্রার্থী পাইপলাইন</h1>
-<p class="mt-1 text-stone-600">২০ জন অনুমোদিত প্রার্থী — কেউ যাচাইকৃত নন, কেউ পাবলিক নন। এই পাতা শুধু অ্যাডমিন দেখেন।</p>
+<p class="mt-1 text-stone-600">মোট {{ $counts->sum() }} জন প্রার্থী — যাচাই শেষ না হলে কেউ যাচাইকৃত নন, কেউ পাবলিক নন। এই পাতা শুধু অ্যাডমিন দেখেন।</p>
 
 <div class="mt-5 flex flex-wrap gap-2 text-sm">
     <a href="{{ route('admin.prospects.index') }}" class="rounded-full border px-3 py-1 {{ $status ? 'border-line bg-white' : 'bg-emerald-900 text-white' }}">সবাই ({{ $counts->sum() }})</a>
@@ -13,7 +13,7 @@
         <a href="{{ route('admin.prospects.index', ['status' => $key]) }}" class="rounded-full border px-3 py-1 {{ $status === $key ? 'bg-emerald-900 text-white' : 'border-line bg-white' }}">{{ $label }} ({{ $counts[$key] ?? 0 }})</a>
     @endforeach
 </div>
-<p class="mt-3 text-sm text-stone-600">যোগাযোগের রাস্তা: আছে {{ $routeCounts['found'] ?? 0 }} · আংশিক {{ $routeCounts['partial'] ?? 0 }} · পাওয়া যায়নি {{ $routeCounts['not_found'] ?? 0 }} (৪ জনের জন্য মইনের সাহায্য লাগবে)।</p>
+<p class="mt-3 text-sm text-stone-600">যোগাযোগের রাস্তা: আছে {{ $routeCounts['found'] ?? 0 }} · আংশিক {{ $routeCounts['partial'] ?? 0 }} · পাওয়া যায়নি {{ $routeCounts['not_found'] ?? 0 }}@if(($routeCounts['not_found'] ?? 0) > 0) (এই {{ $routeCounts['not_found'] }} জনের জন্য মইনের সাহায্য লাগবে)@endif।</p>
 
 <div class="mt-5 overflow-x-auto rounded-lg border border-line bg-white">
     <table class="w-full text-left text-sm">
