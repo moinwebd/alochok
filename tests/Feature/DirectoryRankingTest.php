@@ -173,10 +173,10 @@ class DirectoryRankingTest extends AlochokTestCase
             collect($response->viewData('premiumSpeakers'))->pluck('id')->all()
         );
 
-        // Strip sits above the search form / main list.
+        // Strip sits above the restored top filter form / main list.
         $html = $response->getContent();
         $this->assertLessThan(
-            strpos($html, 'data-directory-filters'),
+            strpos($html, 'data-directory-form'),
             strpos($html, 'premium-speakers-title')
         );
     }

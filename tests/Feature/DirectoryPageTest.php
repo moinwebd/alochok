@@ -45,7 +45,7 @@ class DirectoryPageTest extends AlochokTestCase
             ->assertDontSee($islamic->name);
     }
 
-    public function test_combined_directory_filters_and_active_chips(): void
+    public function test_combined_single_value_directory_filters_without_sidebar(): void
     {
         $division = Division::create(['name' => 'ঢাকা বিভাগ', 'name_en' => 'Dhaka Division', 'slug' => 'dhaka-division']);
         $district = District::create([
@@ -81,10 +81,12 @@ class DirectoryPageTest extends AlochokTestCase
         ]);
         $booked->slots()->create(['date' => $date, 'status' => 'booked', 'district' => 'ঢাকা']);
 
+        // The restored form submits single values; division/online
+        // remain backend-only parameters from shared links.
         $response = $this->get(route('speakers.index', [
             'q' => 'Matching',
-            'category' => ['islamic'],
-            'topic' => ['tafsir'],
+            'category' => 'islamic',
+            'topic' => 'tafsir',
             'district' => $district->id,
             'division' => $division->id,
             'fee_type' => 'fixed',
@@ -94,15 +96,20 @@ class DirectoryPageTest extends AlochokTestCase
             ->assertSee($match->name)
             ->assertDontSee($wrongDistrict->name)
             ->assertDontSee($booked->name)
-            ->assertSee('সক্রিয় ফিল্টার')
-            ->assertSee('সব ফিল্টার মুছুন')
-            ->assertSee('সবাই যাচাইকৃত');
+            ->assertSee('সবাই যাচাইকৃত। নাম, বিষয়, জেলা, ফি বা তারিখ ধরে ছাঁকুন।')
+            ->assertSee('name="category"', false)
+            ->assertSee('name="topic"', false)
+            ->assertDontSee('directory-sidebar', false)
+            ->assertDontSee('directory-chip', false)
+            ->assertDontSee('name="division"', false)
+            ->assertDontSee('name="online"', false);
 
-        // Removing one chip keeps the other selected filters.
-        $this->assertStringContainsString('category%5B0%5D=islamic', $response->getContent());
-        $this->assertStringContainsString('topic%5B0%5D=tafsir', $response->getContent());
+        $html = $response->getContent();
+        $this->assertMatchesRegularExpression('/<option value="islamic"[^>]*selected[^>]*>/', $html);
+        $this->assertMatchesRegularExpression('/<option value="tafsir"[^>]*selected[^>]*>/', $html);
+        $this->assertMatchesRegularExpression('/<option value="'.$district->id.'"[^>]*selected[^>]*>/', $html);
 
-        // Clear-all is simply the unfiltered directory.
+        // "সব দেখুন" is simply the unfiltered directory.
         $this->get(route('speakers.index'))->assertOk()
             ->assertSee($match->name)
             ->assertSee($wrongDistrict->name)
@@ -129,7 +136,7 @@ class DirectoryPageTest extends AlochokTestCase
             'category' => ['islamic'],
             'topic' => ['tafsir'],
         ]))->assertOk()
-            ->assertSee('মোট <strong class="font-bold text-emerald-950">13</strong> জন বক্তা', false)
+            ->assertDontSee('দেখানো হচ্ছে')
             ->assertDontSee('পৃষ্ঠার বাইরের বক্তা');
 
         // Page links preserve the multi-value filters.
@@ -312,19 +319,57 @@ class DirectoryPageTest extends AlochokTestCase
         );
     }
 
-    public function test_directory_markup_has_sidebar_drawer_and_faq(): void
+    public function test_directory_markup_has_previous_top_form_and_faq(): void
     {
         $this->publishedSpeaker(['slug' => 'directory-markup']);
 
         $this->get(route('speakers.index'))->assertOk()
-            ->assertSee('data-directory-filters', false)
-            ->assertSee('data-filter-panel', false)
-            ->assertSee('name="category[]"', false)
-            ->assertSee('name="topic[]"', false)
-            ->assertSee('data-district-search', false)
-            ->assertSee('ফিল্টার প্রয়োগ করুন')
+            ->assertSee('বক্তাদের তালিকা')
+            ->assertSee('সবাই যাচাইকৃত। নাম, বিষয়, জেলা, ফি বা তারিখ ধরে ছাঁকুন।')
+            ->assertSee('data-directory-form', false)
+            ->assertSee('নাম দিয়ে খুঁজুন')
+            ->assertSee('placeholder="বাংলা বা ইংরেজি নাম"', false)
+            ->assertSee('ক্যাটাগরি')
+            ->assertSee('সব ক্যাটাগরি')
+            ->assertSee('বিষয়')
+            ->assertSee('সব বিষয়')
+            ->assertSee('জেলা')
+            ->assertSee('সব জেলা')
+            ->assertSee('ফি')
+            ->assertSee('সব ধরন')
+            ->assertSee('এই তারিখে ফাঁকা')
+            ->assertSee('খুঁজুন')
+            ->assertSee('সব দেখুন')
+            ->assertSee('name="q"', false)
+            ->assertSee('name="category"', false)
+            ->assertSee('name="topic"', false)
+            ->assertSee('name="district"', false)
+            ->assertSee('name="fee_type"', false)
+            ->assertSee('name="date"', false)
+            ->assertDontSee('name="category[]"', false)
+            ->assertDontSee('name="topic[]"', false)
+            ->assertDontSee('directory-sidebar', false)
+            ->assertDontSee('data-filter-panel', false)
+            ->assertDontSee('data-district-search', false)
+            ->assertDontSee('directory-chip', false)
+            ->assertDontSee('ফিল্টার প্রয়োগ করুন')
             ->assertSee('কীভাবে উপযুক্ত বক্তা খুঁজব?')
             ->assertSee('৭২ ঘণ্টা')
             ->assertSee(route('register'), false);
+    }
+
+    public function test_subject_options_follow_selected_category(): void
+    {
+        $response = $this->get(route('speakers.index', [
+            'category' => 'career',
+            'topic' => 'jobs',
+        ]))->assertOk();
+
+        $html = $response->getContent();
+        $this->assertMatchesRegularExpression('/<option value="career"[^>]*selected[^>]*>/', $html);
+        $this->assertMatchesRegularExpression('/<option value="jobs"[^>]*selected[^>]*>চাকরি ও সিভি<\/option>/', $html);
+        $this->assertStringContainsString('data-directory-category', $html);
+        $this->assertStringContainsString('data-directory-topic', $html);
+        $this->assertStringContainsString('data-topic-groups=', $html);
     }
 }

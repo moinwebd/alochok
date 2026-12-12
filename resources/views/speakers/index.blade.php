@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'বক্তাদের তালিকা | আলোচক')
-@section('meta_description', 'যাচাইকৃত বক্তা ও উপদেষ্টা খুঁজুন বিভাগ, বিষয়, জেলা, ফি এবং অনুষ্ঠানের তারিখ ধরে। প্রতিটি প্রোফাইলে যাচাই, ডেমো ও ২৪ মাসের শিডিউল দেখুন।')
+@section('meta_description', 'যাচাইকৃত বক্তা ও উপদেষ্টা খুঁজুন ক্যাটাগরি, বিষয়, জেলা, ফি এবং অনুষ্ঠানের তারিখ ধরে। প্রতিটি প্রোফাইলে যাচাই, ডেমো ও ২৪ মাসের শিডিউল দেখুন।')
 @section('canonical', route('speakers.index'))
 
 @push('head')
@@ -17,13 +17,8 @@
 @endpush
 
 @section('content')
-<header class="max-w-3xl pt-2 sm:pt-5">
-    <p class="eyebrow">যাচাই করা বক্তা · বাংলাদেশ</p>
-    <h1 class="mt-2 text-3xl font-bold leading-[1.3] text-emerald-950 sm:text-4xl">বক্তাদের তালিকা</h1>
-    <p class="mt-2 text-[15px] leading-relaxed text-stone-600 sm:text-base">
-        সবাই যাচাইকৃত। নাম, বিভাগ, বিষয়, জেলা, ফি বা অনুষ্ঠানের তারিখ ধরে ছাঁকুন — প্রোফাইলে ডেমো আর আগামী ২৪ মাসের শিডিউল দেখে সিদ্ধান্ত নিন।
-    </p>
-</header>
+<h1 class="text-3xl font-bold leading-[1.3] text-emerald-950">বক্তাদের তালিকা</h1>
+<p class="mt-1 text-stone-600">সবাই যাচাইকৃত। নাম, বিষয়, জেলা, ফি বা তারিখ ধরে ছাঁকুন।</p>
 
 @include('partials.ad-slot', ['slot' => 'speaker-list-top'])
 
@@ -49,249 +44,83 @@
     </section>
 @endif
 
-<form method="GET" action="{{ route('speakers.index') }}" class="mt-6" data-directory-filters aria-label="বক্তা খোঁজা ও ছাঁকনি">
-    {{-- Prominent quick search. Category and subject deliberately
-         live only in the sidebar; district, fee and date mirror the
-         sidebar controls and are synchronised by JS. On submit the
-         mirrored top controls are disabled, so the sidebar values
-         are the single submitted source of truth. --}}
-    <section class="search-card" aria-label="দ্রুত খোঁজ">
-        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
-            <div class="min-w-0 sm:col-span-2 lg:col-span-1">
-                <label for="directory-q" class="mb-1 block px-1 text-xs font-bold tracking-wide text-stone-600">বক্তার নাম</label>
-                <div class="relative">
-                    <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                    <input id="directory-q" type="search" name="q" value="{{ $filters['q'] }}" placeholder="বাংলা বা ইংরেজি নাম লিখুন" autocomplete="off" class="search-field pl-11" data-filter-q>
-                </div>
-            </div>
-            <div class="min-w-0">
-                <label for="directory-district-top" class="mb-1 block px-1 text-xs font-bold tracking-wide text-stone-600">জেলা</label>
-                <select id="directory-district-top" name="district" class="search-field" data-sync-source="district" data-duplicate-filter>
-                    <option value="">সব জেলা</option>
-                    @foreach($districts as $district)
-                        <option value="{{ $district->id }}" @selected($filters['district_id'] === $district->id)>{{ $district->label() }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="min-w-0">
-                <label for="directory-fee-top" class="mb-1 block px-1 text-xs font-bold tracking-wide text-stone-600">বক্তার ফি</label>
-                <select id="directory-fee-top" name="fee_type" class="search-field" data-sync-source="fee" data-duplicate-filter>
-                    <option value="">সব ধরন</option>
-                    @foreach($feeTypes as $key => $label)
-                        <option value="{{ $key }}" @selected($filters['fee_type'] === $key)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="min-w-0">
-                <label for="directory-date-top" class="mb-1 block px-1 text-xs font-bold tracking-wide text-stone-600">এই তারিখে ফাঁকা</label>
-                <input id="directory-date-top" type="date" name="date" value="{{ $filters['date'] }}" min="{{ today()->toDateString() }}" max="{{ today()->addMonths(24)->endOfMonth()->toDateString() }}" class="search-field" data-sync-source="date" data-duplicate-filter>
-            </div>
-            <button type="submit" class="btn-primary min-h-12 px-6 sm:col-span-2 lg:col-span-1">
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                খুঁজুন
-            </button>
+{{-- Previous directory layout (restored at Moin's request): one
+     top filter card, then the card grid. No filter sidebar,
+     drawer or chips bar. The backend still accepts array values
+     and division/online parameters from shared links, but the
+     visible form is exactly the six fields below. --}}
+<form method="GET" action="{{ route('speakers.index') }}" class="mt-5 rounded-[14px] border border-line bg-white p-4 shadow-[0_1px_3px_rgba(18,61,53,0.05),0_12px_32px_rgba(18,61,53,0.06)] sm:p-5" data-directory-form aria-label="বক্তা খোঁজা ও ছাঁকনি">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div>
+            <label for="q" class="mb-1 block text-[15px] font-semibold text-emerald-950">নাম দিয়ে খুঁজুন</label>
+            <input id="q" type="search" name="q" value="{{ $filters['q'] }}" placeholder="বাংলা বা ইংরেজি নাম" autocomplete="off" class="field min-h-12">
         </div>
-    </section>
-
-    <div class="directory-layout">
-        <input id="directory-filter-toggle" type="checkbox" class="directory-filter-toggle sr-only" data-filter-toggle aria-label="ফিল্টার প্যানেল খুলুন বা বন্ধ করুন">
-        <label for="directory-filter-toggle" class="directory-filter-overlay" aria-hidden="true"></label>
-
-        <aside class="directory-sidebar" aria-label="বক্তার ফিল্টার" data-filter-panel>
-            <div class="flex items-center justify-between gap-3 px-5 pb-3 pt-5">
-                <div>
-                    <h2 class="text-lg font-bold leading-snug text-emerald-950">ফিল্টার</h2>
-                    <p class="text-sm text-stone-600"><span data-active-filter-count>{{ $activeFilterCount }}</span>টি সক্রিয় ছাঁকনি</p>
-                </div>
-                <label for="directory-filter-toggle" class="btn-outline btn-sm cursor-pointer lg:hidden" data-filter-close>
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-                    বন্ধ করুন
-                </label>
-            </div>
-
-            <div class="mx-5 flex gap-3 rounded-xl bg-emerald-100 px-4 py-3 text-sm leading-relaxed text-emerald-950 ring-1 ring-emerald-200">
-                <svg class="mt-0.5 h-5 w-5 shrink-0 text-emerald-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-2.9 7.7-7 10-4.1-2.3-7-5.4-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
-                <p><strong>সবাই যাচাইকৃত।</strong> এই তালিকায় শুধু প্রকাশিত ও যাচাই পার করা প্রোফাইলই আসে।</p>
-            </div>
-
-            <div class="px-5 pb-5">
-                <details class="directory-filter-section" open>
-                    <summary>
-                        <span>বিভাগ</span>
-                        <svg class="directory-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                    </summary>
-                    <div class="pb-3">
-                        @foreach($categories as $key => $label)
-                            <label class="directory-option" for="directory-category-{{ $key }}">
-                                <input id="directory-category-{{ $key }}" type="checkbox" name="category[]" value="{{ $key }}" @checked(in_array($key, $filters['categories'], true)) data-category-filter>
-                                <span class="min-w-0 flex-1">{{ $label }}</span>
-                                <span class="directory-count" aria-label="{{ $categoryCounts[$key] ?? 0 }} জন">{{ $categoryCounts[$key] ?? 0 }}</span>
-                            </label>
-                        @endforeach
-                    </div>
-                </details>
-
-                <details class="directory-filter-section" open>
-                    <summary>
-                        <span>বিষয়</span>
-                        <svg class="directory-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                    </summary>
-                    <div class="pb-3">
-                        <p class="px-2 pb-1 text-[13px] leading-relaxed text-stone-600">বিভাগ বাছলে সেই বিভাগের বিষয়গুলোই দেখাবে। একাধিক বিষয় বাছা যাবে।</p>
-                        @foreach($topicGroups as $categoryKey => $topics)
-                            <div data-topic-group="{{ $categoryKey }}" @class(['hidden' => $filters['categories'] !== [] && ! in_array($categoryKey, $filters['categories'], true)])>
-                                <h3 class="px-2 pb-1 pt-3 text-xs font-bold tracking-wide text-stone-600">{{ $categories[$categoryKey] }}</h3>
-                                @foreach($topics as $key => $label)
-                                    <label class="directory-option" for="directory-topic-{{ $categoryKey }}-{{ $key }}">
-                                        <input id="directory-topic-{{ $categoryKey }}-{{ $key }}" type="checkbox" name="topic[]" value="{{ $key }}" @checked(in_array($key, $filters['topics'], true)) data-topic-filter>
-                                        <span class="min-w-0 flex-1">{{ $label }}</span>
-                                    </label>
-                                @endforeach
-                            </div>
-                        @endforeach
-                    </div>
-                </details>
-
-                <details class="directory-filter-section" open>
-                    <summary>
-                        <span>জেলা</span>
-                        <svg class="directory-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                    </summary>
-                    <div class="pb-3">
-                        <label for="directory-district-search" class="sr-only">জেলার নাম দিয়ে খুঁজুন</label>
-                        <div class="relative mb-2">
-                            <svg class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                            <input id="directory-district-search" type="search" placeholder="৬৪ জেলার মধ্যে খুঁজুন" autocomplete="off" class="field min-h-11 pl-10" data-district-search>
-                        </div>
-                        <div class="directory-district-list" data-district-list>
-                            <label class="directory-option" for="directory-district-all" data-district-option data-search-text="সব জেলা all districts">
-                                <input id="directory-district-all" type="radio" name="district" value="" @checked(! $filters['district_id']) data-sync-target="district">
-                                <span class="min-w-0 flex-1">সব জেলা</span>
-                            </label>
-                            @foreach($districts as $district)
-                                <label class="directory-option" for="directory-district-{{ $district->id }}" data-district-option data-search-text="{{ mb_strtolower($district->name.' '.$district->name_en) }}">
-                                    <input id="directory-district-{{ $district->id }}" type="radio" name="district" value="{{ $district->id }}" @checked($filters['district_id'] === $district->id) data-sync-target="district">
-                                    <span class="min-w-0 flex-1">{{ $district->label() }}</span>
-                                </label>
-                            @endforeach
-                            <p class="hidden px-2 py-3 text-sm text-stone-600" data-district-empty>এই নামে কোনো জেলা পাওয়া যায়নি।</p>
-                        </div>
-                    </div>
-                </details>
-
-                <details class="directory-filter-section" open>
-                    <summary>
-                        <span>বক্তার ফি</span>
-                        <svg class="directory-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                    </summary>
-                    <div class="pb-3">
-                        <label class="directory-option" for="directory-fee-all">
-                            <input id="directory-fee-all" type="radio" name="fee_type" value="" @checked(! $filters['fee_type']) data-sync-target="fee">
-                            <span class="min-w-0 flex-1">সব ধরন</span>
-                        </label>
-                        @foreach($feeTypes as $key => $label)
-                            <label class="directory-option" for="directory-fee-{{ $key }}">
-                                <input id="directory-fee-{{ $key }}" type="radio" name="fee_type" value="{{ $key }}" @checked($filters['fee_type'] === $key) data-sync-target="fee">
-                                <span class="min-w-0 flex-1">{{ $label }}</span>
-                            </label>
-                        @endforeach
-                    </div>
-                </details>
-
-                <details class="directory-filter-section" open>
-                    <summary>
-                        <span>উপলব্ধতা</span>
-                        <svg class="directory-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                    </summary>
-                    <div class="pb-4">
-                        <label for="directory-date-sidebar" class="field-label">এই তারিখে ফাঁকা</label>
-                        <input id="directory-date-sidebar" type="date" name="date" value="{{ $filters['date'] }}" min="{{ today()->toDateString() }}" max="{{ today()->addMonths(24)->endOfMonth()->toDateString() }}" class="field min-h-11" data-sync-target="date">
-                        <p class="field-hint">আগামী ২৪ মাসের শিডিউল থেকে ছাঁকা হবে।</p>
-                    </div>
-                </details>
-
-                <details class="directory-filter-section">
-                    <summary>
-                        <span>আরও ছাঁকনি</span>
-                        <svg class="directory-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                    </summary>
-                    <div class="space-y-3 pb-4">
-                        <div>
-                            <label for="directory-division" class="field-label">ভৌগোলিক বিভাগ</label>
-                            <select id="directory-division" name="division" class="field min-h-11" data-filter-division>
-                                <option value="">সব বিভাগ</option>
-                                @foreach($divisions as $division)
-                                    <option value="{{ $division->id }}" @selected($filters['division_id'] === $division->id)>{{ $division->label() }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <label class="directory-option" for="directory-online">
-                            <input id="directory-online" type="checkbox" name="online" value="1" @checked($filters['online']) data-filter-online>
-                            <span class="min-w-0 flex-1">শুধু অনলাইনে আলোচনা করেন</span>
-                        </label>
-                    </div>
-                </details>
-
-                <div class="sticky bottom-0 -mx-1 bg-white px-1 pb-1 pt-4">
-                    <button type="submit" class="btn-primary w-full">ফিল্টার প্রয়োগ করুন</button>
-                    <a href="{{ route('speakers.index') }}" class="btn-outline mt-2 w-full">সব ফিল্টার মুছুন</a>
-                </div>
-            </div>
-        </aside>
-
-        <section class="min-w-0" aria-label="বক্তার ফলাফল">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <label for="directory-filter-toggle" class="btn-outline cursor-pointer lg:hidden" data-filter-open aria-expanded="false">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-                    ফিল্টার
-                    <span class="directory-count" data-active-filter-count>{{ $activeFilterCount }}</span>
-                </label>
-                <p class="text-[15px] text-stone-600" aria-live="polite">
-                    @if($speakers->total() > 0)
-                        মোট <strong class="font-bold text-emerald-950">{{ $speakers->total() }}</strong> জন বক্তা
-                        <span class="text-stone-500">({{ $speakers->firstItem() }}–{{ $speakers->lastItem() }} দেখানো হচ্ছে)</span>
-                    @else
-                        কোনো বক্তা পাওয়া যায়নি
-                    @endif
-                </p>
-                @if($activeFilterCount > 0)
-                    <a href="{{ route('speakers.index') }}" class="inline-flex min-h-11 items-center font-bold text-emerald-800 underline decoration-emerald-700/40 underline-offset-4 hover:text-emerald-700">সব মুছুন</a>
-                @endif
-            </div>
-
-            @if($activeChips !== [])
-                <ul class="mt-3 flex flex-wrap gap-2" aria-label="সক্রিয় ফিল্টার">
-                    @foreach($activeChips as $chip)
-                        <li>
-                            <a href="{{ $chip['url'] }}" class="directory-chip" aria-label="{{ $chip['label'] }} ফিল্টার সরান">
-                                <span>{{ $chip['label'] }}</span>
-                                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-                            </a>
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-
-            @if($speakers->isEmpty())
-                <div class="empty-state mt-5">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 11h5"/></svg>
-                    <h2 class="text-lg font-bold text-emerald-950">এই ছাঁকনিতে কোনো বক্তা পাওয়া যায়নি</h2>
-                    <p class="max-w-md text-[15px] leading-relaxed text-stone-600">নামের বানান মিলিয়ে দেখুন, অথবা একটি-দুটি ফিল্টার কমিয়ে আবার চেষ্টা করুন।</p>
-                    <a href="{{ route('speakers.index') }}" class="btn-primary mt-2">সব ফিল্টার মুছে সবাইকে দেখুন</a>
-                </div>
-            @else
-                <div class="mt-5 grid gap-5 sm:grid-cols-2">
-                    @foreach($speakers as $speaker)
-                        @include('partials.speaker-card', ['speaker' => $speaker, 'delay' => ($loop->index % 4) * 60])
-                    @endforeach
-                </div>
-                <nav class="mt-7" aria-label="বক্তার তালিকার পৃষ্ঠা">
-                    {{ $speakers->links() }}
-                </nav>
-            @endif
-        </section>
+        <div>
+            <label for="category" class="mb-1 block text-[15px] font-semibold text-emerald-950">ক্যাটাগরি</label>
+            <select id="category" name="category" class="field min-h-12" data-directory-category>
+                <option value="">সব ক্যাটাগরি</option>
+                @foreach($categories as $key => $label)
+                    <option value="{{ $key }}" @selected(($filters['categories'][0] ?? null) === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
+            <label for="topic" class="mb-1 block text-[15px] font-semibold text-emerald-950">বিষয়</label>
+            <select id="topic" name="topic" class="field min-h-12" data-directory-topic data-topic-groups="{{ json_encode($topicGroups, JSON_UNESCAPED_UNICODE) }}">
+                <option value="">সব বিষয়</option>
+                @foreach($topics as $key => $label)
+                    <option value="{{ $key }}" @selected(($filters['topics'][0] ?? null) === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
+            <label for="district" class="mb-1 block text-[15px] font-semibold text-emerald-950">জেলা</label>
+            <select id="district" name="district" class="field min-h-12">
+                <option value="">সব জেলা</option>
+                @foreach($districts as $district)
+                    <option value="{{ $district->id }}" @selected($filters['district_id'] === $district->id)>{{ $district->label() }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
+            <label for="fee_type" class="mb-1 block text-[15px] font-semibold text-emerald-950">ফি</label>
+            <select id="fee_type" name="fee_type" class="field min-h-12">
+                <option value="">সব ধরন</option>
+                @foreach($feeTypes as $key => $label)
+                    <option value="{{ $key }}" @selected($filters['fee_type'] === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
+            <label for="date" class="mb-1 block text-[15px] font-semibold text-emerald-950">এই তারিখে ফাঁকা</label>
+            <input id="date" type="date" name="date" value="{{ $filters['date'] }}" min="{{ today()->toDateString() }}" max="{{ today()->addMonths(24)->endOfMonth()->toDateString() }}" class="field min-h-12">
+        </div>
+        <div class="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-3">
+            <button type="submit" class="btn-primary min-h-12 px-6">খুঁজুন</button>
+            <a href="{{ route('speakers.index') }}" class="btn-outline min-h-12 px-5">সব দেখুন</a>
+        </div>
     </div>
 </form>
+
+<section aria-label="বক্তার ফলাফল">
+    @if($speakers->isEmpty())
+        <div class="empty-state mt-6">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 11h5"/></svg>
+            <h2 class="text-lg font-bold text-emerald-950">এই ছাঁকনিতে কোনো বক্তা পাওয়া যায়নি</h2>
+            <p class="max-w-md text-[15px] leading-relaxed text-stone-600">নামের বানান মিলিয়ে দেখুন, অথবা একটি-দুটি ফিল্টার কমিয়ে আবার চেষ্টা করুন।</p>
+            <a href="{{ route('speakers.index') }}" class="btn-primary mt-2">সব ফিল্টার মুছে সবাইকে দেখুন</a>
+        </div>
+    @else
+        <div class="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            @foreach($speakers as $speaker)
+                @include('partials.speaker-card', ['speaker' => $speaker, 'delay' => ($loop->index % 3) * 60])
+            @endforeach
+        </div>
+        <nav class="mt-6" aria-label="বক্তার তালিকার পৃষ্ঠা">
+            {{ $speakers->links() }}
+        </nav>
+    @endif
+</section>
 
 <section class="mt-14 border-t border-line pt-10" aria-labelledby="directory-stats-title">
     <div class="section-head">

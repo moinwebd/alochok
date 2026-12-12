@@ -21,10 +21,11 @@ class SpeakerController extends Controller
         $categories = app()->getLocale() === 'en' ? Speaker::CATEGORIES_EN : Speaker::CATEGORIES;
         $feeTypes = Speaker::FEE_TYPES;
 
-        // Directory filters are multi-value where the brief asks for
-        // checkboxes (category + subject), while old single-value
-        // links such as ?category=career&topic=jobs keep working.
-        // Every value is validated against a known list / real row;
+        // The visible directory form submits single values, exactly
+        // like the previous layout. Array values from shared links
+        // (category[]=...&topic[]=...) are still accepted, as are
+        // division/online parameters with no visible control. Every
+        // value is validated against a known list / real row;
         // anything else is ignored rather than causing an error.
         $selectedCategories = $this->stringList(
             $request->input('category', $request->input('categories')),
@@ -130,12 +131,21 @@ class SpeakerController extends Controller
             $topicGroups[$categoryKey] = Speaker::topicsForCategory($categoryKey);
         }
 
-        $categoryCounts = Speaker::published()->verified()
-            ->selectRaw('category, count(*) as aggregate')
-            ->groupBy('category')
-            ->pluck('aggregate', 'category')
-            ->map(fn ($count) => (int) $count)
-            ->all();
+        // Subject options follow the selected category (Islamic by
+        // default, as on the previous page). A selected topic from
+        // a shared link is always present so it can show selected.
+        $topics = [];
+        $topicCategoryKeys = $selectedCategories !== []
+            ? $selectedCategories
+            : ($selectedTopics !== [] ? array_keys(Speaker::CATEGORIES) : ['islamic']);
+        foreach ($topicCategoryKeys as $categoryKey) {
+            $topics += $topicGroups[$categoryKey];
+        }
+        foreach ($selectedTopics as $topic) {
+            if (isset($allTopics[$topic]) && ! isset($topics[$topic])) {
+                $topics[$topic] = $allTopics[$topic];
+            }
+        }
 
         $statsRow = Speaker::published()->verified()
             ->selectRaw('count(*) as total, count(distinct district_id) as districts, count(distinct category) as categories')
@@ -175,20 +185,14 @@ class SpeakerController extends Controller
             ->take(6)
             ->get();
 
-        $activeChips = $this->activeChips($filters, $categories, $allTopics, $districts, $divisions, $feeTypes);
-
         return view('speakers.index', [
             'speakers' => $speakers,
             'districts' => $districts,
-            'divisions' => $divisions,
             'categories' => $categories,
             'topicGroups' => $topicGroups,
+            'topics' => $topics,
             'feeTypes' => $feeTypes,
             'filters' => $filters,
-            'filterQuery' => $filterQuery,
-            'activeChips' => $activeChips,
-            'activeFilterCount' => count($activeChips),
-            'categoryCounts' => $categoryCounts,
             'stats' => $stats,
             'premiumSpeakers' => $premiumSpeakers,
             'popularSpeakers' => $popularSpeakers,
@@ -196,11 +200,10 @@ class SpeakerController extends Controller
             'directoryReviews' => $directoryReviews,
             // Discovery rails belong to the unfiltered first page;
             // filtered results should contain only matching speakers.
-            'showDiscoverySections' => $activeChips === [] && $speakers->currentPage() === 1,
+            'showDiscoverySections' => $filterQuery === [] && $speakers->currentPage() === 1,
             'faqs' => $this->directoryFaqs(),
-            // Backwards-compatible names for any older partials.
+            // Backwards-compatible name for any older partials.
             'category' => $selectedCategories[0] ?? null,
-            'topics' => $topicGroups[$selectedCategories[0] ?? 'islamic'],
         ]);
     }
 
@@ -330,7 +333,7 @@ class SpeakerController extends Controller
         return in_array($id, array_map('intval', $ids), true) ? $id : null;
     }
 
-    /** Clean query-string shape shared by chips and pagination. */
+    /** Clean query-string shape used by pagination and discovery visibility. */
     private function filterQuery(array $filters): array
     {
         $query = [];
@@ -362,70 +365,13 @@ class SpeakerController extends Controller
         return $query;
     }
 
-    /** Selected-filter chips; each URL removes only that one value. */
-    private function activeChips(array $filters, array $categories, array $topics, $districts, $divisions, array $feeTypes): array
-    {
-        $chips = [];
-        $add = function (string $label, array $changedFilters) use (&$chips) {
-            $chips[] = [
-                'label' => $label,
-                'url' => route('speakers.index', $this->filterQuery($changedFilters)),
-            ];
-        };
-
-        if ($filters['q'] !== '') {
-            $changed = $filters;
-            $changed['q'] = '';
-            $add('নাম: '.$filters['q'], $changed);
-        }
-        foreach ($filters['categories'] as $category) {
-            $changed = $filters;
-            $changed['categories'] = array_values(array_diff($filters['categories'], [$category]));
-            $add($categories[$category] ?? $category, $changed);
-        }
-        foreach ($filters['topics'] as $topic) {
-            $changed = $filters;
-            $changed['topics'] = array_values(array_diff($filters['topics'], [$topic]));
-            $add($topics[$topic] ?? $topic, $changed);
-        }
-        if ($filters['district_id']) {
-            $changed = $filters;
-            $changed['district_id'] = null;
-            $district = $districts->firstWhere('id', $filters['district_id']);
-            $add('জেলা: '.($district?->label() ?? $filters['district_id']), $changed);
-        }
-        if ($filters['division_id']) {
-            $changed = $filters;
-            $changed['division_id'] = null;
-            $division = $divisions->firstWhere('id', $filters['division_id']);
-            $add('বিভাগ: '.($division?->label() ?? $filters['division_id']), $changed);
-        }
-        if ($filters['fee_type']) {
-            $changed = $filters;
-            $changed['fee_type'] = null;
-            $add('ফি: '.($feeTypes[$filters['fee_type']] ?? $filters['fee_type']), $changed);
-        }
-        if ($filters['online']) {
-            $changed = $filters;
-            $changed['online'] = false;
-            $add('অনলাইনে আলোচনা করেন', $changed);
-        }
-        if ($filters['date']) {
-            $changed = $filters;
-            $changed['date'] = null;
-            $add('এই তারিখে ফাঁকা: '.Carbon::parse($filters['date'])->format('d M Y'), $changed);
-        }
-
-        return $chips;
-    }
-
     /** FAQ copy mirrors the real verification, fee and booking flow. */
     private function directoryFaqs(): array
     {
         return [
             [
                 'question' => 'কীভাবে উপযুক্ত বক্তা খুঁজব?',
-                'answer' => 'নাম দিয়ে খুঁজুন, অথবা বিভাগ, বিষয়, জেলা, ফির ধরন ও অনুষ্ঠানের তারিখ ধরে ছাঁকুন। তারিখ দিলে ওই দিনে ফাঁকা বক্তাদেরই দেখানো হয়। প্রোফাইলে যোগ্যতা, ডেমো, ফির ধরন ও আগামী ২৪ মাসের ক্যালেন্ডার দেখে সিদ্ধান্ত নিন।',
+                'answer' => 'নাম দিয়ে খুঁজুন, অথবা ক্যাটাগরি, বিষয়, জেলা, ফির ধরন ও অনুষ্ঠানের তারিখ ধরে ছাঁকুন। তারিখ দিলে ওই দিনে ফাঁকা বক্তাদেরই দেখানো হয়। প্রোফাইলে যোগ্যতা, ডেমো, ফির ধরন ও আগামী ২৪ মাসের ক্যালেন্ডার দেখে সিদ্ধান্ত নিন।',
             ],
             [
                 'question' => '“যাচাইকৃত” ব্যাজ মানে কী?',
