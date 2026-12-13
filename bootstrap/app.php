@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withSchedule(function (Schedule $schedule) {
         $schedule->command('bookings:release-holds')->everyFifteenMinutes();
         $schedule->command('bookings:complete-past')->dailyAt('01:00');
-        $schedule->command('reminders:send')->everyFifteenMinutes();
+        $schedule->command('reminders:send')->everyFifteenMinutes()->withoutOverlapping();
         $schedule->command('speakers:reverify-check')->dailyAt('06:00');
     })
     ->withMiddleware(function (Middleware $middleware): void {

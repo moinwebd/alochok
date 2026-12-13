@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Booking;
 use App\Models\Reminder;
 use App\Notifications\ReminderDueNotification;
-use Carbon\Carbon;
 
 /**
  * Reminders for a confirmed booking — confirmation at once, then
@@ -14,6 +13,9 @@ use Carbon\Carbon;
  */
 class ReminderService
 {
+    /** Threshold order, earliest first — used to supersede stale ones. */
+    private const ORDER = ['confirmed' => 0, '30d' => 1, '7d' => 2, '1d' => 3, 'morning' => 4];
+
     public function scheduleFor(Booking $booking): void
     {
         $date = $booking->date->copy()->startOfDay();
@@ -44,46 +46,80 @@ class ReminderService
     {
         $reminder = Reminder::where('booking_id', $booking->id)
             ->where('type', 'confirmed')->whereNull('sent_at')->first();
-        if (! $reminder) {
+        if (! $reminder || ! $this->claim($reminder)) {
             return;
         }
-        $notification = new ReminderDueNotification($booking, 'confirmed');
-        \App\Support\SafeNotify::send($booking->organiser, $notification);
-        if ($booking->speaker->user) {
-            \App\Support\SafeNotify::send($booking->speaker->user, $notification);
-        }
-        if ($booking->speaker->assistant) {
-            \App\Support\SafeNotify::send($booking->speaker->assistant, $notification);
-        }
-        $reminder->update(['sent_at' => now()]);
+        $this->notify($booking, 'confirmed');
     }
 
     /** Send every due, unsent reminder. Returns how many were sent. */
     public function sendDue(): int
     {
         $sent = 0;
-        $due = Reminder::due()->with('booking.speaker', 'booking.organiser')->get();
+        $due = Reminder::due()
+            ->with('booking.speaker.user', 'booking.speaker.assistant', 'booking.organiser')
+            ->get()
+            ->groupBy('booking_id');
 
-        foreach ($due as $reminder) {
-            $booking = $reminder->booking;
-            if (! $booking || $booking->status !== 'confirmed') {
-                $reminder->delete();
+        foreach ($due as $reminders) {
+            $booking = $reminders->first()->booking;
+
+            // Cancelled/completed/expired bookings never remind.
+            // Neither does an event whose date has already passed
+            // (scheduler was down past the event) — "আজ অনুষ্ঠান"
+            // the day after helps nobody.
+            if (! $booking || $booking->status !== 'confirmed'
+                || $booking->date->copy()->startOfDay()->lessThan(today())) {
+                foreach ($reminders as $reminder) {
+                    $reminder->delete();
+                }
                 continue;
             }
 
-            $notification = new ReminderDueNotification($booking, $reminder->type);
-            \App\Support\SafeNotify::send($booking->organiser, $notification);
-            if ($booking->speaker->user) {
-                \App\Support\SafeNotify::send($booking->speaker->user, $notification);
-            }
-            if ($booking->speaker->assistant) {
-                \App\Support\SafeNotify::send($booking->speaker->assistant, $notification);
+            // Downtime catch-up: if several thresholds came due
+            // while the scheduler was off, send only the latest
+            // one. The earlier ones are superseded — sending all
+            // of them would mean three copies, two with wrong
+            // labels ("৩০ দিন বাকি" the day before the event).
+            $latest = $reminders->sortBy(fn (Reminder $r) => self::ORDER[$r->type] ?? 0)->last();
+            foreach ($reminders as $reminder) {
+                if ($reminder->isNot($latest)) {
+                    $this->claim($reminder); // close as superseded
+                }
             }
 
-            $reminder->update(['sent_at' => now()]);
+            // Atomic claim: even if two scheduler runs overlap,
+            // only the run that flips sent_at sends the reminder.
+            if (! $this->claim($latest)) {
+                continue;
+            }
+            $this->notify($booking, $latest->type);
             $sent++;
         }
 
         return $sent;
+    }
+
+    /** Flip sent_at exactly once; false when another run won. */
+    private function claim(Reminder $reminder): bool
+    {
+        return Reminder::whereKey($reminder->id)
+            ->whereNull('sent_at')
+            ->update(['sent_at' => now()]) === 1;
+    }
+
+    /** Organiser + speaker owner + assistant, each at most once. */
+    private function notify(Booking $booking, string $type): void
+    {
+        $notification = new ReminderDueNotification($booking, $type);
+        $recipients = collect([
+            $booking->organiser,
+            $booking->speaker?->user,
+            $booking->speaker?->assistant,
+        ])->filter()->unique('id');
+
+        foreach ($recipients as $recipient) {
+            \App\Support\SafeNotify::send($recipient, $notification);
+        }
     }
 }

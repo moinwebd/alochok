@@ -25,7 +25,8 @@ class ReminderDueNotification extends Notification
         return (new MailMessage)
             ->subject($label.' — '.$this->booking->date->format('d M Y'))
             ->line('বক্তা: '.$this->booking->speaker->name)
-            ->line('তারিখ: '.$this->booking->date->format('d M Y').' — জেলা: '.($this->booking->district ?? '—').' — স্থান: '.($this->booking->venue ?? '—'));
+            ->line('তারিখ: '.$this->booking->date->format('d M Y').' — জেলা: '.($this->booking->district ?? '—').' — স্থান: '.($this->booking->venue ?? '—'))
+            ->action('বুকিং দেখুন', route('bookings.show', $this->booking->id));
     }
     public function toArray($notifiable): array {
         return ['type' => 'reminder', 'kind' => $this->kind, 'booking_id' => $this->booking->id,

@@ -30,4 +30,5 @@ echo Building frontend assets...
 call npm run build
 echo.
 echo Done! Start the site with: php artisan serve
+echo For booking reminders, also keep this running in another terminal: php artisan schedule:work
 pause

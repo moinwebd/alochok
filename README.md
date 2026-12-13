@@ -56,6 +56,22 @@ On Windows (Moin's PC): double-click `update.bat` after `git pull`
 — it runs composer install, migrate, storage:link, the new seeders
 (premium plans + sample blog posts, idempotent) and npm run build.
 
+**রিমাইন্ডার চালানো (গুরুত্বপূর্ণ):** বুকিং রিমাইন্ডার (৩০ দিন / ৭ দিন /
+১ দিন / অনুষ্ঠানের সকাল), ৭২ ঘণ্টার হোল্ড ছাড়া, অতীত বুকিং সম্পন্ন
+করা — এগুলো Laravel scheduler চালায়। শুধু `php artisan serve`
+চালালে এগুলো নিজে নিজে চলবে না।
+
+- **PC-তে (XAMPP):** আলাদা terminal-এ `php artisan schedule:work`
+  চালিয়ে রাখুন — এটি প্রতি মিনিটে scheduler চালায়, বন্ধ করলে
+  রিমাইন্ডারও বন্ধ। অথবা মাঝে মাঝে নিজে `php artisan reminders:send`
+  চালালেও বকেয়া রিমাইন্ডার পাঠিয়ে দেবে (দেরি হলেও একবারই যাবে,
+  পুরনোগুলো বাদ দিয়ে সর্বশেষটাই যাবে)।
+- **Live server-এ:** cron-এ প্রতি মিনিটে একবার
+  `php artisan schedule:run` বসাতে হবে — তাহলেই সব স্বয়ংক্রিয়।
+- PC-তে ইমেইল আসল মেইলবক্সে যাবে না (`MAIL_MAILER=log` — মেইল
+  `storage/logs/laravel.log`-এ লেখা হয়); ওয়েবসাইটের ভেতরের
+  বিজ্ঞপ্তি (বেল আইকন) ঠিকই আসবে। Live-এ আসল SMTP বসালে ইমেইলও যাবে।
+
 ## Phase 2 covers
 
 - **Blog:** posts (Bengali-first + English), categories, admin CRUD
