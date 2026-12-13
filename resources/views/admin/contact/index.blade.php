@@ -4,22 +4,26 @@
 @section('page_title', 'যোগাযোগ বার্তা')
 @section('dashboard_area', 'admin')
 @section('content')
-<h1 class="text-3xl font-bold text-emerald-950">যোগাযোগ বার্তা</h1>
-<p class="mt-1 text-sm text-stone-600">ওয়েবসাইটের যোগাযোগ ফরম থেকে আসা বার্তা। ইমেইল ব্যর্থ হলেও বার্তা এখানে থাকে।</p>
+<x-admin.page-header title="যোগাযোগ বার্তা" subtitle="ওয়েবসাইটের যোগাযোগ ফরম থেকে আসা বার্তা। ইমেইল ব্যর্থ হলেও বার্তা এখানে থাকে।" />
 
-<div class="mt-4 flex flex-wrap gap-2 text-sm">
-    <a href="{{ route('admin.contact.index') }}" class="rounded-full border px-3 py-1 {{ ($filter ?? null) ? 'border-line bg-white' : 'bg-emerald-900 text-white' }}">সব বার্তা</a>
-    <a href="{{ route('admin.contact.index', ['filter' => 'unread']) }}" class="rounded-full border px-3 py-1 {{ ($filter ?? null) === 'unread' ? 'bg-emerald-900 text-white' : 'border-line bg-white' }}">শুধু অপঠিত</a>
+<div class="mt-6 flex flex-wrap gap-2">
+    <a href="{{ route('admin.contact.index') }}" class="admin-chip {{ ($filter ?? null) ? '' : 'admin-chip-active' }}">সব বার্তা</a>
+    <a href="{{ route('admin.contact.index', ['filter' => 'unread']) }}" class="admin-chip {{ ($filter ?? null) === 'unread' ? 'admin-chip-active' : '' }}">শুধু অপঠিত</a>
 </div>
 
 <div class="mt-5 space-y-3">
     @forelse($messages as $message)
-        <article class="rounded-lg border border-line bg-white p-5 text-sm @if($message->read_at) opacity-70 @endif">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <p><strong>{{ $message->name }}</strong> · <a href="mailto:{{ $message->email }}" class="text-emerald-800 underline">{{ $message->email }}</a></p>
-                <p class="text-stone-500">{{ $message->created_at->format('d M Y H:i') }} · ইমেইল: {{ $message->email_sent ? 'পাঠানো হয়েছে' : 'পাঠানো হয়নি/নিশ্চিত নয়' }}</p>
+        <article class="admin-card-row @if($message->read_at) opacity-70 @endif">
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <strong>{{ $message->name }}</strong>
+                    <span aria-hidden="true">·</span>
+                    <a href="mailto:{{ $message->email }}" class="break-all text-emerald-800 underline">{{ $message->email }}</a>
+                    @unless($message->read_at)<span class="badge-pending">অপঠিত</span>@endunless
+                </p>
+                <p class="admin-meta">{{ $message->created_at->format('d M Y H:i') }} · ইমেইল: {{ $message->email_sent ? 'পাঠানো হয়েছে' : 'পাঠানো হয়নি/নিশ্চিত নয়' }}</p>
             </div>
-            <p class="mt-2 whitespace-pre-line leading-relaxed">{{ $message->message }}</p>
+            <p class="mt-3 whitespace-pre-line leading-relaxed">{{ $message->message }}</p>
             <div class="mt-3 flex flex-wrap gap-2">
                 @unless($message->read_at)
                     <form method="POST" action="{{ route('admin.contact.read', $message) }}">
@@ -32,7 +36,7 @@
             </div>
         </article>
     @empty
-        <p class="rounded-lg border border-line bg-white p-6 text-stone-600">কোনো বার্তা নেই।</p>
+        <p class="admin-empty-state">কোনো বার্তা নেই।</p>
     @endforelse
 </div>
 <div class="mt-5">{{ $messages->links() }}</div>

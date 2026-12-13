@@ -4,31 +4,44 @@
 @section('page_title', 'বুকিং')
 @section('dashboard_area', 'admin')
 @section('content')
-<h1 class="text-3xl font-bold text-emerald-950">বুকিং</h1>
-<form method="GET" action="{{ route('admin.bookings.index') }}" class="mt-4 flex flex-wrap gap-2">
-    <select name="status" class="rounded-md border border-line px-3 py-2">
-        <option value="">সব অবস্থা (অপেক্ষমাণ আগে)</option>
-        <option value="requested" @selected(($status ?? null) === 'requested')>{{ __('ui.status.requested') }}</option><option value="confirmed" @selected(($status ?? null) === 'confirmed')>{{ __('ui.status.confirmed') }}</option><option value="completed" @selected(($status ?? null) === 'completed')>{{ __('ui.status.completed') }}</option><option value="cancelled" @selected(($status ?? null) === 'cancelled')>{{ __('ui.status.cancelled') }}</option><option value="expired" @selected(($status ?? null) === 'expired')>{{ __('ui.status.expired') }}</option>
-    </select>
+<x-admin.page-header title="বুকিং" subtitle="সব বুকিং দেখুন, অবস্থা অনুযায়ী ছাঁকুন এবং অনুরোধ নিশ্চিত, সম্পন্ন বা বাতিল করুন।" />
+
+<form method="GET" action="{{ route('admin.bookings.index') }}" class="admin-filter-bar mt-6">
+    <div class="w-full sm:w-72">
+        <label class="admin-label">অবস্থা
+            <select name="status" class="admin-input">
+                <option value="">সব অবস্থা (অপেক্ষমাণ আগে)</option>
+                <option value="requested" @selected(($status ?? null) === 'requested')>{{ __('ui.status.requested') }}</option>
+                <option value="confirmed" @selected(($status ?? null) === 'confirmed')>{{ __('ui.status.confirmed') }}</option>
+                <option value="completed" @selected(($status ?? null) === 'completed')>{{ __('ui.status.completed') }}</option>
+                <option value="cancelled" @selected(($status ?? null) === 'cancelled')>{{ __('ui.status.cancelled') }}</option>
+                <option value="expired" @selected(($status ?? null) === 'expired')>{{ __('ui.status.expired') }}</option>
+            </select>
+        </label>
+    </div>
     <button type="submit" class="btn-outline btn-sm">ছাঁকুন</button>
 </form>
-<div class="mt-5 overflow-x-auto rounded-lg border border-line bg-white">
-    <table class="w-full text-left text-sm">
-        <thead><tr class="border-b border-line"><th class="px-4 py-3">বক্তা</th><th class="px-4 py-3">তারিখ</th><th class="px-4 py-3">জেলা</th><th class="px-4 py-3">আয়োজক</th><th class="px-4 py-3">অবস্থা</th><th class="px-4 py-3">কাজ</th></tr></thead>
+
+<div class="admin-table-wrap mt-5">
+    <table class="admin-table">
+        <thead>
+            <tr><th>বক্তা</th><th>তারিখ</th><th>জেলা</th><th>আয়োজক</th><th>অবস্থা</th><th>কাজ</th></tr>
+        </thead>
         <tbody>
             @forelse($bookings as $booking)
-                <tr class="border-b border-line">
-                    <td class="px-4 py-3 font-semibold"><a href="{{ route('bookings.show', $booking) }}" class="text-emerald-800 underline">{{ $booking->speaker->name }}</a></td>
-                    <td class="px-4 py-3">{{ $booking->date->format('d M Y') }}</td>
-                    <td class="px-4 py-3">{{ $booking->district ?? '—' }}</td>
-                    <td class="px-4 py-3">{{ $booking->organiser->name }}</td>
-                    <td class="px-4 py-3">{{ __('ui.status.'.$booking->status) }}
+                <tr>
+                    <td class="font-semibold"><a href="{{ route('bookings.show', $booking) }}" class="text-emerald-800 underline">{{ $booking->speaker->name }}</a></td>
+                    <td class="whitespace-nowrap">{{ $booking->date->format('d M Y') }}</td>
+                    <td>{{ $booking->district ?? '—' }}</td>
+                    <td>{{ $booking->organiser->name }}</td>
+                    <td>
+                        <x-admin.status-badge :status="$booking->status" />
                         @if($booking->status === 'requested' && $booking->hold_expires_at)
-                            <br><span class="text-xs text-stone-500">ধরে-রাখা শেষ: {{ $booking->hold_expires_at->format('d M Y H:i') }}</span>
+                            <span class="admin-meta mt-1 block">ধরে-রাখা শেষ: {{ $booking->hold_expires_at->format('d M Y H:i') }}</span>
                         @endif
                     </td>
-                    <td class="px-4 py-3">
-                        <span class="flex gap-1">
+                    <td>
+                        <span class="flex flex-wrap items-center gap-2">
                             @if($booking->status === 'requested')
                                 <form method="POST" action="{{ route('admin.bookings.confirm', $booking) }}">@csrf<button class="btn-primary btn-sm">নিশ্চিত</button></form>
                             @endif
@@ -36,13 +49,13 @@
                                 <form method="POST" action="{{ route('admin.bookings.complete', $booking) }}">@csrf<button class="btn-outline btn-sm">সম্পন্ন</button></form>
                             @endif
                             @if(in_array($booking->status, ['requested', 'confirmed']))
-                                <form method="POST" action="{{ route('admin.bookings.cancel', $booking) }}" class="flex gap-1">@csrf<input type="text" name="reason" required placeholder="কারণ *" class="w-28 rounded-md border border-line px-2 py-1"><button class="btn-outline-danger btn-sm">বাতিল</button></form>
+                                <form method="POST" action="{{ route('admin.bookings.cancel', $booking) }}" class="flex flex-wrap items-center gap-2">@csrf<input type="text" name="reason" required aria-label="বাতিলের কারণ" placeholder="কারণ *" class="admin-input mt-0 w-36"><button class="btn-outline-danger btn-sm">বাতিল</button></form>
                             @endif
                         </span>
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="px-4 py-6 text-center text-stone-500">কোনো বুকিং নেই।</td></tr>
+                <tr><td colspan="6"><p class="admin-empty-state">কোনো বুকিং নেই।</p></td></tr>
             @endforelse
         </tbody>
     </table>

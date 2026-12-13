@@ -45,19 +45,24 @@ class BlogTest extends AlochokTestCase
         $this->get(route('blog.index'))->assertSee('খসড়া লেখা');
     }
 
-    public function test_featured_image_over_200kb_is_rejected(): void
+    public function test_featured_image_over_200kb_is_compressed_not_rejected(): void
     {
         Storage::fake('public');
         $admin = $this->admin();
 
+        // 12 Dec 2026: big images are accepted and stored compressed
+        // under 200KB instead of being rejected.
         $response = $this->actingAs($admin)->post(route('admin.blog.store'), [
             'title' => 'বড় ছবির লেখা',
             'body' => 'দেহ',
             'status' => 'draft',
-            'featured_image' => UploadedFile::fake()->image('cover.jpg')->size(201),
+            'featured_image' => UploadedFile::fake()->image('cover.jpg', 2000, 1500)->size(201),
         ]);
-        $response->assertSessionHasErrors('featured_image');
-        $this->assertSame(0, BlogPost::count());
+        $response->assertSessionHasNoErrors();
+        $this->assertSame(1, BlogPost::count());
+        $stored = BlogPost::first()->featured_image_path;
+        $this->assertNotNull($stored);
+        $this->assertLessThan(200 * 1024, strlen(Storage::disk('public')->get($stored)));
 
         $response = $this->actingAs($admin)->post(route('admin.blog.store'), [
             'title' => 'ছোট ছবির লেখা',
@@ -66,8 +71,7 @@ class BlogTest extends AlochokTestCase
             'featured_image' => UploadedFile::fake()->image('cover.jpg')->size(100),
         ]);
         $response->assertSessionHasNoErrors();
-        $this->assertSame(1, BlogPost::count());
-        $this->assertNotNull(BlogPost::first()->featured_image_path);
+        $this->assertSame(2, BlogPost::count());
     }
 
     public function test_published_posts_appear_in_sitemap(): void

@@ -17,6 +17,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use App\Support\DirectoryRanking;
+use App\Support\ImageUpload;
 
 class DashboardController extends Controller
 {
@@ -616,16 +617,24 @@ class DashboardController extends Controller
             // Premium-only extra demo slots.
             'demo_video_url_3' => 'nullable|url|max:255',
             'demo_video_url_4' => 'nullable|url|max:255',
-            // Photo: ≤200KB, like MadrasaKhoj's rep uploads.
-            'photo' => 'nullable|image|mimes:jpeg,png,webp|max:200',
+            // Photo: phone photos are accepted up to 10MB and stored
+            // compressed under 200KB (ImageUpload) — speakers should
+            // not have to shrink images themselves.
+            'photo' => 'nullable|image|mimes:jpeg,png,webp|max:10240',
             'remove_photo' => 'nullable|boolean',
-            // Premium-only gallery images (≤200KB each, max 4).
+            // Premium-only gallery images (max 4, stored under 200KB).
             'gallery_images' => 'nullable|array',
-            'gallery_images.*' => 'nullable|image|mimes:jpeg,png,webp|max:200',
+            'gallery_images.*' => 'nullable|image|mimes:jpeg,png,webp|max:10240',
             'remove_gallery' => 'nullable|array',
             'remove_gallery.*' => 'string|max:255',
         ], [
             'education_rows.max' => 'সর্বোচ্চ ১০টি শিক্ষাগত যোগ্যতা দেওয়া যায়।',
+            'photo.image' => 'প্রোফাইল ছবি হিসেবে একটি ছবি দিন (JPEG, PNG বা WebP)।',
+            'photo.mimes' => 'প্রোফাইল ছবি JPEG, PNG বা WebP হতে হবে।',
+            'photo.max' => 'প্রোফাইল ছবি সর্বোচ্চ ১০MB হতে পারে।',
+            'gallery_images.*.image' => 'গ্যালারিতে শুধু ছবি দেওয়া যায় (JPEG, PNG বা WebP)।',
+            'gallery_images.*.mimes' => 'গ্যালারির ছবি JPEG, PNG বা WebP হতে হবে।',
+            'gallery_images.*.max' => 'গ্যালারির প্রতিটি ছবি সর্বোচ্চ ১০MB হতে পারে।',
         ]);
 
         // fee_type is NOT NULL with a DB default: an empty placeholder
@@ -682,7 +691,8 @@ class DashboardController extends Controller
 
         if ($request->hasFile('photo')) {
             $oldPhoto = $speaker->photo_path;
-            $data['photo_path'] = $request->file('photo')->store('speakers/'.$speaker->id, 'public');
+            $data['photo_path'] = ImageUpload::storeUnder200Kb(
+                $request->file('photo'), 'speakers/'.$speaker->id, 'photo', 800);
             if ($oldPhoto && $oldPhoto !== $data['photo_path']) {
                 Storage::disk('public')->delete($oldPhoto);
             }
@@ -723,7 +733,8 @@ class DashboardController extends Controller
                     ->withInput($request->except(['photo', 'gallery_images']));
             }
             foreach ($newFiles as $file) {
-                $existing[] = $file->store('speakers/'.$speaker->id.'/gallery', 'public');
+                $existing[] = ImageUpload::storeUnder200Kb(
+                    $file, 'speakers/'.$speaker->id.'/gallery', 'gallery_images', 1200);
             }
             $data['gallery_images'] = $existing;
         } elseif (! $removeGallery) {

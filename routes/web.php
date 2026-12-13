@@ -19,7 +19,6 @@ use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\HomeController;
-use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Organiser\DashboardController as OrganiserDashboardController;
 use App\Http\Controllers\PageController;
@@ -51,8 +50,6 @@ Route::post('/reset-password', [NewPasswordController::class, 'store'])->middlew
 Route::get('/user/confirm-password', [ConfirmablePasswordController::class, 'show'])->middleware('auth:web')->name('password.confirm');
 Route::post('/user/confirm-password', [ConfirmablePasswordController::class, 'store'])->middleware(['auth:web', 'throttle:password-confirmations'])->name('password.confirm.store');
 Route::get('/user/confirmed-password-status', [ConfirmedPasswordStatusController::class, 'show'])->middleware('auth:web')->name('password.confirmation');
-
-Route::post('/locale', [LocaleController::class, 'switch'])->middleware('throttle:locale-switches')->name('locale.switch');
 
 // Public directory.
 Route::get('/bokta', [SpeakerController::class, 'index'])->name('speakers.index');

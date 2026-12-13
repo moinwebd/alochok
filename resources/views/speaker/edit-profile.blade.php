@@ -146,10 +146,10 @@
     </section>
     <section class="speaker-section" aria-label="ছবি ও গ্যালারি">
         <h2 class="speaker-section-title">ছবি ও গ্যালারি</h2>
-            <p class="speaker-section-note">প্রোফাইল ছবি সর্বোচ্চ ২০০KB; গ্যালারি প্রিমিয়াম সুবিধা।</p>
+            <p class="speaker-section-note">বড় ছবি দিলে নিজে থেকেই ছোট হয়ে সংরক্ষিত হবে; গ্যালারি প্রিমিয়াম সুবিধা।</p>
         <div class="grid gap-4 sm:grid-cols-2">
         <div>
-            <label for="gallery_images" class="speaker-label">গ্যালারি ছবি (প্রিমিয়াম, সর্বোচ্চ ৪টি, প্রতিটি ≤200KB)</label>
+            <label for="gallery_images" class="speaker-label">গ্যালারি ছবি (প্রিমিয়াম, সর্বোচ্চ ৪টি)</label>
             <input id="gallery_images" type="file" name="gallery_images[]" multiple accept="image/jpeg,image/png,image/webp" class="speaker-input">
             <p class="speaker-help">এখন {{ count($speaker->gallery_images ?? []) }}টি আছে — সব মিলিয়ে ৪টির বেশি তোলা যাবে না।</p>
         </div>
@@ -168,7 +168,7 @@
         </div>
         @endif
         <div>
-            <label for="photo" class="speaker-label">ছবি (সর্বোচ্চ ২০০KB)</label>
+            <label for="photo" class="speaker-label">প্রোফাইল ছবি</label>
             <input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" data-preview-for="photo" class="speaker-input">
             <img data-preview-img="photo" alt="" class="mt-2 hidden h-24 w-24 rounded-full object-cover">
             @if($speaker->photo_path)

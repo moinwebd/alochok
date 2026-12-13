@@ -4,42 +4,46 @@
 @section('page_title', 'বক্তা')
 @section('dashboard_area', 'admin')
 @section('content')
-<h1 class="text-3xl font-bold text-emerald-950">{{ $speaker->name }}</h1>
-<p class="mt-1 text-stone-600">{{ $speaker->designation ?? '' }} · {{ $speaker->institution ?? '' }} · {{ $speaker->district?->label() ?? '' }}</p>
-<p class="mt-1 text-sm">অবস্থা: {{ __('ui.common.'.$speaker->status) }} · যাচাই: {{ $speaker->verified ? 'হ্যাঁ ('.$speaker->verified_at?->format('d M Y').')' : 'না' }} · পুনঃযাচাই: {{ $speaker->reverify_due_at?->format('d M Y') ?? '—' }}</p>
+<x-admin.page-header :title="$speaker->name"
+    :subtitle="collect([$speaker->designation, $speaker->institution, $speaker->district?->label()])->filter()->implode(' · ')"
+    :back-url="route('admin.speakers.index')" back-label="বক্তা তালিকায় ফিরুন">
+    <p class="admin-meta mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">অবস্থা: <span class="admin-status-badge admin-status-{{ match($speaker->status) { 'published' => 'green', 'pending' => 'amber', 'rejected' => 'red', default => 'neutral' } }}">{{ __('ui.common.'.$speaker->status) }}</span> · যাচাই: {{ $speaker->verified ? 'হ্যাঁ ('.$speaker->verified_at?->format('d M Y').')' : 'না' }} · পুনঃযাচাই: {{ $speaker->reverify_due_at?->format('d M Y') ?? '—' }}</p>
+</x-admin.page-header>
 
 <div class="mt-5 grid gap-6 lg:grid-cols-2">
-    <div class="rounded-lg border border-line bg-white p-5">
-        <h2 class="font-semibold text-emerald-900">মালিক অ্যাকাউন্ট ও যাচাই আবেদন</h2>
-        <p class="text-sm text-stone-500">বর্তমান মালিক: {{ $speaker->user?->name ?? 'কেউ নেই' }}@if($speaker->user) ({{ $speaker->user->email }})@endif</p>
-        <form method="POST" action="{{ route('admin.speakers.link_owner', $speaker) }}" class="mt-3 flex gap-2">
+    <div class="admin-section">
+        <h2 class="admin-panel-title">মালিক অ্যাকাউন্ট ও যাচাই আবেদন</h2>
+        <p class="admin-section-note">বর্তমান মালিক: {{ $speaker->user?->name ?? 'কেউ নেই' }}@if($speaker->user) ({{ $speaker->user->email }})@endif</p>
+        <form method="POST" action="{{ route('admin.speakers.link_owner', $speaker) }}" class="mt-4 flex flex-wrap items-end gap-2">
             @csrf
-            <input type="email" name="owner_email" required placeholder="বক্তা অ্যাকাউন্টের ইমেইল" class="min-w-0 flex-1 rounded-md border border-line px-3 py-2">
+            <label class="admin-label min-w-0 flex-1 basis-56">বক্তা অ্যাকাউন্টের ইমেইল
+                <input type="email" name="owner_email" required placeholder="বক্তা অ্যাকাউন্টের ইমেইল" class="admin-input">
+            </label>
             <button type="submit" class="btn-primary btn-sm">মালিক যুক্ত করুন</button>
         </form>
         @if($speaker->verified)
-            <p class="mt-1 text-xs text-stone-500">প্রোফাইল ইতিমধ্যে যাচাইকৃত — মালিক যুক্ত করলে নতুন আবেদন তৈরি হবে না। বার্ষিক পুনঃযাচাই নিচের "পুনঃযাচাই" অংশ থেকে শুরু করুন।</p>
+            <p class="admin-help">প্রোফাইল ইতিমধ্যে যাচাইকৃত — মালিক যুক্ত করলে নতুন আবেদন তৈরি হবে না। বার্ষিক পুনঃযাচাই নিচের "পুনঃযাচাই" অংশ থেকে শুরু করুন।</p>
         @else
-            <p class="mt-1 text-xs text-stone-500">মালিক যুক্ত করলে অপেক্ষমাণ যাচাই আবেদন তৈরি হবে (আগে থেকে না থাকলে)।</p>
+            <p class="admin-help">মালিক যুক্ত করলে অপেক্ষমাণ যাচাই আবেদন তৈরি হবে (আগে থেকে না থাকলে)।</p>
         @endif
         @if($speaker->applications->isNotEmpty())
-            <ul class="mt-3 space-y-1 text-sm">
+            <ul class="mt-4 space-y-2 text-sm">
                 @foreach($speaker->applications->sortByDesc('id') as $application)
-                    <li><a href="{{ route('admin.verification.show', $application) }}" class="text-emerald-800 underline">যাচাই আবেদন #{{ $application->id }}</a> · {{ __('ui.status.'.$application->status) }} · {{ $application->created_at->format('d M Y') }}</li>
+                    <li class="flex flex-wrap items-center gap-x-2 gap-y-1"><a href="{{ route('admin.verification.show', $application) }}" class="admin-panel-link">যাচাই আবেদন #{{ $application->id }}</a> <x-admin.status-badge :status="$application->status" /> <span class="admin-meta">{{ $application->created_at->format('d M Y') }}</span></li>
                 @endforeach
             </ul>
         @endif
     </div>
     @if($speaker->verified)
-    <div class="rounded-lg border border-line bg-white p-5">
-        <h2 class="font-semibold text-emerald-900">পুনঃযাচাই</h2>
-        <p class="text-sm text-stone-500">পরের পুনঃযাচাইয়ের মেয়াদ: {{ $speaker->reverify_due_at?->format('d M Y') ?? '—' }}@if($speaker->reverify_due_at && $speaker->reverify_due_at->isPast()) <span class="font-semibold text-amber-800">(মেয়াদ পেরিয়েছে)</span>@endif</p>
+    <div class="admin-section">
+        <h2 class="admin-panel-title">পুনঃযাচাই</h2>
+        <p class="admin-section-note">পরের পুনঃযাচাইয়ের মেয়াদ: {{ $speaker->reverify_due_at?->format('d M Y') ?? '—' }}@if($speaker->reverify_due_at && $speaker->reverify_due_at->isPast()) <span class="font-semibold text-amber-800">(মেয়াদ পেরিয়েছে)</span>@endif</p>
         @php
             $pendingApp = $speaker->applications->firstWhere('status', 'pending');
             $lastReverify = $speaker->applications->where('is_reverification', true)->sortByDesc('id')->first();
         @endphp
         @if($pendingApp)
-            <p class="mt-2 text-sm">একটি যাচাই আবেদন অপেক্ষমাণ আছে: <a href="{{ route('admin.verification.show', $pendingApp) }}" class="text-emerald-800 underline">আবেদন #{{ $pendingApp->id }} দেখুন</a>{{ $pendingApp->is_reverification ? ' (পুনঃযাচাই)' : '' }}। প্রোফাইল প্রকাশিতই আছে।</p>
+            <p class="mt-3 text-sm">একটি যাচাই আবেদন অপেক্ষমাণ আছে: <a href="{{ route('admin.verification.show', $pendingApp) }}" class="admin-panel-link">আবেদন #{{ $pendingApp->id }} দেখুন</a>{{ $pendingApp->is_reverification ? ' (পুনঃযাচাই)' : '' }}। প্রোফাইল প্রকাশিতই আছে।</p>
         @else
             @if($lastReverify?->status === 'rejected')
                 <p class="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">শেষ পুনঃযাচাই বাতিল হয়েছে ({{ $lastReverify->reviewed_at?->format('d M Y') }}): {{ $lastReverify->rejection_reason }} — প্রোফাইল এখনো প্রকাশিত আছে। আবার পুনঃযাচাই শুরু করুন অথবা প্রকাশ থেকে সরান।</p>
@@ -47,62 +51,80 @@
             <form method="POST" action="{{ route('admin.speakers.reverify', $speaker) }}" class="mt-3" data-confirm="পুনঃযাচাই শুরু হবে। প্রোফাইল প্রকাশিতই থাকবে। নিশ্চিত?">
                 @csrf<button type="submit" class="btn-primary btn-sm">পুনঃযাচাই শুরু করুন</button>
             </form>
-            <p class="mt-1 text-xs text-stone-500">যাচাই চলাকালীন প্রোফাইল প্রকাশিতই থাকবে — অনুমোদনে মেয়াদ এক বছর বাড়বে।</p>
+            <p class="admin-help">যাচাই চলাকালীন প্রোফাইল প্রকাশিতই থাকবে — অনুমোদনে মেয়াদ এক বছর বাড়বে।</p>
         @endif
     </div>
     @endif
-    <div class="rounded-lg border border-line bg-white p-5">
-        <h2 class="font-semibold text-emerald-900">সহকারী নির্ধারণ</h2>
-        <p class="text-sm text-stone-500">সহকারী বক্তার হয়ে ক্যালেন্ডার ও চ্যাট চালাতে পারবেন। সহকারীর অ্যাকাউন্ট আগে থাকতে হবে।</p>
-        <form method="POST" action="{{ route('admin.speakers.assistant', $speaker) }}" class="mt-3 flex gap-2">
+    <div class="admin-section">
+        <h2 class="admin-panel-title">সহকারী নির্ধারণ</h2>
+        <p class="admin-section-note">সহকারী বক্তার হয়ে ক্যালেন্ডার ও চ্যাট চালাতে পারবেন। সহকারীর অ্যাকাউন্ট আগে থাকতে হবে।</p>
+        <form method="POST" action="{{ route('admin.speakers.assistant', $speaker) }}" class="mt-4 flex flex-wrap items-end gap-2">
             @csrf
-            <input type="email" name="email" value="{{ $speaker->assistant?->email }}" placeholder="সহকারীর ইমেইল" class="min-w-0 flex-1 rounded-md border border-line px-3 py-2">
+            <label class="admin-label min-w-0 flex-1 basis-56">সহকারীর ইমেইল
+                <input type="email" name="email" value="{{ $speaker->assistant?->email }}" placeholder="সহকারীর ইমেইল" class="admin-input">
+            </label>
             <button type="submit" class="btn-primary btn-sm">সংরক্ষণ</button>
         </form>
-        <p class="mt-2 text-sm">বর্তমান সহকারী: {{ $speaker->assistant?->name ?? 'কেউ নেই' }}</p>
-        <p class="mt-1 text-xs text-stone-500">সহকারী সরাতে ইমেইল ঘর খালি করে "সংরক্ষণ" চাপুন।</p>
+        <p class="mt-3 text-sm">বর্তমান সহকারী: {{ $speaker->assistant?->name ?? 'কেউ নেই' }}</p>
+        <p class="admin-help">সহকারী সরাতে ইমেইল ঘর খালি করে "সংরক্ষণ" চাপুন।</p>
     </div>
-    <div class="rounded-lg border border-line bg-white p-5">
-        <h2 class="font-semibold text-emerald-900">ক্যাটাগরি</h2>
-        <p class="text-sm text-stone-500">বর্তমান: {{ $speaker->categoryLabel() }} · বিষয়ের তালিকা ক্যাটাগরি অনুযায়ী বদলায়।</p>
-        <form method="POST" action="{{ route('admin.speakers.category', $speaker) }}" class="mt-3 flex gap-2">
+    <div class="admin-section">
+        <h2 class="admin-panel-title">ক্যাটাগরি</h2>
+        <p class="admin-section-note">বর্তমান: {{ $speaker->categoryLabel() }} · বিষয়ের তালিকা ক্যাটাগরি অনুযায়ী বদলায়।</p>
+        <form method="POST" action="{{ route('admin.speakers.category', $speaker) }}" class="mt-4 flex flex-wrap items-end gap-2">
             @csrf
-            <select name="category" class="min-w-0 flex-1 rounded-md border border-line px-3 py-2">
-                @foreach(\App\Models\Speaker::CATEGORIES as $key => $label)
+            <label class="admin-label min-w-0 flex-1 basis-56">ক্যাটাগরি
+                <select name="category" class="admin-input">
+                    @foreach(\App\Models\Speaker::CATEGORIES as $key => $label)
                     <option value="{{ $key }}" @selected($speaker->category === $key)>{{ $label }}</option>
-                @endforeach
-            </select>
+                    @endforeach
+                </select>
+            </label>
             <button type="submit" class="btn-primary btn-sm">সংরক্ষণ</button>
         </form>
     </div>
-    <div class="rounded-lg border border-line bg-white p-5">
-        <h2 class="font-semibold text-emerald-900">বক্তার হয়ে বুকিং বসান</h2>
-        <form method="POST" action="{{ route('admin.speakers.book', $speaker) }}" class="mt-3 space-y-2">
+    <div class="admin-section">
+        <h2 class="admin-panel-title">বক্তার হয়ে বুকিং বসান</h2>
+        <form method="POST" action="{{ route('admin.speakers.book', $speaker) }}" class="mt-4 space-y-3">
             @csrf
-            <input type="email" name="organiser_email" required placeholder="আয়োজকের ইমেইল *" class="w-full rounded-md border border-line px-3 py-2">
-            <input type="date" name="date" required min="{{ today()->toDateString() }}" class="w-full rounded-md border border-line px-3 py-2">
-            <input type="text" name="district" placeholder="জেলা" class="w-full rounded-md border border-line px-3 py-2">
-            <input type="text" name="event_type" placeholder="অনুষ্ঠানের ধরন (যেমন: ওয়াজ মাহফিল)" class="w-full rounded-md border border-line px-3 py-2">
-            <textarea name="details" rows="2" placeholder="বিস্তারিত (ঐচ্ছিক)" class="w-full rounded-md border border-line px-3 py-2"></textarea>
+            <label class="admin-label">আয়োজকের ইমেইল *
+                <input type="email" name="organiser_email" required placeholder="আয়োজকের ইমেইল *" class="admin-input">
+            </label>
+            <label class="admin-label">তারিখ *
+                <input type="date" name="date" required min="{{ today()->toDateString() }}" class="admin-input">
+            </label>
+            <label class="admin-label">জেলা
+                <input type="text" name="district" placeholder="জেলা" class="admin-input">
+            </label>
+            <label class="admin-label">অনুষ্ঠানের ধরন
+                <input type="text" name="event_type" placeholder="অনুষ্ঠানের ধরন (যেমন: ওয়াজ মাহফিল)" class="admin-input">
+            </label>
+            <label class="admin-label">বিস্তারিত (ঐচ্ছিক)
+                <textarea name="details" rows="2" placeholder="বিস্তারিত (ঐচ্ছিক)" class="admin-input"></textarea>
+            </label>
             <button type="submit" class="btn-primary btn-sm">বুকিং বসান ও নিশ্চিত করুন</button>
         </form>
     </div>
-    <div class="rounded-lg border border-line bg-white p-5">
-        <h2 class="font-semibold text-emerald-900">পুরোনো বুকড তারিখ তুলুন</h2>
-        <form method="POST" action="{{ route('admin.speakers.import', $speaker) }}" class="mt-3">
+    <div class="admin-section">
+        <h2 class="admin-panel-title">পুরোনো বুকড তারিখ তুলুন</h2>
+        <form method="POST" action="{{ route('admin.speakers.import', $speaker) }}" class="mt-4 space-y-3">
             @csrf
-            <input type="text" name="district" placeholder="জেলা (ঐচ্ছিক)" class="w-full rounded-md border border-line px-3 py-2">
-            <textarea name="dates" rows="4" required placeholder="2026-12-20&#10;2026-12-25" class="mt-2 w-full rounded-md border border-line px-3 py-2 font-mono text-sm"></textarea>
-            <button type="submit" class="btn-primary btn-sm mt-2">তুলুন</button>
+            <label class="admin-label">জেলা (ঐচ্ছিক)
+                <input type="text" name="district" placeholder="জেলা (ঐচ্ছিক)" class="admin-input">
+            </label>
+            <label class="admin-label">তারিখের তালিকা (প্রতি লাইনে একটি)
+                <textarea name="dates" rows="4" required placeholder="2026-12-20&#10;2026-12-25" class="admin-input font-mono text-sm"></textarea>
+            </label>
+            <button type="submit" class="btn-primary btn-sm">তুলুন</button>
         </form>
     </div>
-    <div class="rounded-lg border border-line bg-white p-5">
-        <h2 class="font-semibold text-emerald-900">প্রকাশনা</h2>
+    <div class="admin-section">
+        <h2 class="admin-panel-title">প্রকাশনা</h2>
         @if($speaker->status === 'published')
             <form method="POST" action="{{ route('admin.speakers.unpublish', $speaker) }}" data-confirm="প্রোফাইলটি প্রকাশ থেকে সরানো হবে। যাচাইয়ের তথ্য থাকবে। নিশ্চিত?">
-                @csrf<button type="submit" class="btn-danger btn-sm">প্রকাশ থেকে সরান</button>
+                @csrf<button type="submit" class="btn-outline-danger btn-sm">প্রকাশ থেকে সরান</button>
             </form>
-            <p class="mt-2 text-sm"><a href="{{ route('speakers.show', $speaker->slug) }}" target="_blank" rel="noopener" class="text-emerald-800 underline">পাবলিক প্রোফাইল দেখুন</a></p>
+            <p class="mt-3 text-sm"><a href="{{ route('speakers.show', $speaker->slug) }}" target="_blank" rel="noopener" class="admin-panel-link">পাবলিক প্রোফাইল দেখুন</a></p>
         @elseif($speaker->verified)
             <p class="text-sm text-stone-600">প্রোফাইল যাচাইকৃত কিন্তু প্রকাশিত নয়।</p>
             <form method="POST" action="{{ route('admin.speakers.republish', $speaker) }}" class="mt-2">
@@ -112,23 +134,23 @@
             <p class="text-sm text-stone-600">যাচাই সম্পন্ন হয়নি — প্রকাশ করা যাবে না।</p>
         @endif
     </div>
-    <div class="rounded-lg border border-line bg-white p-5 lg:col-span-2">
-        <h2 class="font-semibold text-emerald-900">ইতিহাস</h2>
-        <div class="mt-3 grid gap-4 md:grid-cols-2 text-sm">
+    <div class="admin-section lg:col-span-2">
+        <h2 class="admin-panel-title">ইতিহাস</h2>
+        <div class="mt-4 grid gap-6 md:grid-cols-2 text-sm">
             <div>
-                <h3 class="font-semibold">সাম্প্রতিক বুকিং</h3>
-                <ul class="mt-1 space-y-1">
+                <h3 class="font-semibold text-emerald-950">সাম্প্রতিক বুকিং</h3>
+                <ul class="mt-2 space-y-2">
                     @forelse($speaker->bookings->sortByDesc('id')->take(10) as $booking)
-                        <li><a href="{{ route('bookings.show', $booking) }}" class="text-emerald-800 underline">{{ $booking->date->format('d M Y') }}</a> · {{ $booking->organiser->name }} · {{ __('ui.status.'.$booking->status) }}</li>
-                    @empty<li class="text-stone-500">কোনো বুকিং নেই।</li>@endforelse
+                        <li class="flex flex-wrap items-center gap-x-2 gap-y-1"><a href="{{ route('bookings.show', $booking) }}" class="admin-panel-link">{{ $booking->date->format('d M Y') }}</a> <span>{{ $booking->organiser->name }}</span> <x-admin.status-badge :status="$booking->status" /></li>
+                    @empty<li class="admin-empty-state">কোনো বুকিং নেই।</li>@endforelse
                 </ul>
             </div>
             <div>
-                <h3 class="font-semibold">রিভিউ</h3>
-                <ul class="mt-1 space-y-1">
+                <h3 class="font-semibold text-emerald-950">রিভিউ</h3>
+                <ul class="mt-2 space-y-2">
                     @forelse($speaker->reviews->sortByDesc('id')->take(10) as $review)
-                        <li><a href="{{ route('admin.reviews.index', ['status' => $review->status]) }}" class="text-emerald-800 underline">{{ $review->rating }} / ৫</a> · {{ $review->organiser?->name ?? '—' }} · {{ __('ui.status.'.$review->status) }}@if($review->body) — {{ \Illuminate\Support\Str::limit($review->body, 80) }}@endif</li>
-                    @empty<li class="text-stone-500">কোনো রিভিউ নেই।</li>@endforelse
+                        <li class="flex flex-wrap items-center gap-x-2 gap-y-1"><a href="{{ route('admin.reviews.index', ['status' => $review->status]) }}" class="admin-panel-link">{{ $review->rating }} / ৫</a> <span>{{ $review->organiser?->name ?? '—' }}</span> <x-admin.status-badge :status="$review->status" />@if($review->body) — {{ \Illuminate\Support\Str::limit($review->body, 80) }}@endif</li>
+                    @empty<li class="admin-empty-state">কোনো রিভিউ নেই।</li>@endforelse
                 </ul>
             </div>
         </div>

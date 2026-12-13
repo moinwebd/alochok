@@ -21,18 +21,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Bengali-first: the session locale wins, then the cookie,
-        // then the app default (bn). Only bn/en are accepted.
-        // Guarded: artisan commands that boot before APP_KEY exists
-        // (e.g. key:generate) must not crash on session/cookie access.
-        try {
-            $locale = session('locale', request()->cookie('locale', config('app.locale')));
-        } catch (\Throwable) {
-            $locale = config('app.locale');
-        }
-        if (in_array($locale, ['bn', 'en'], true)) {
-            App::setLocale($locale);
-        }
+        // Bengali-only (Moin, 12 Dec 2026): the English toggle and
+        // translation function were removed. Force bn regardless of
+        // any leftover session/cookie from when switching existed.
+        App::setLocale('bn');
 
         $this->registerRateLimiters();
         $this->registerPaymentAdminNotifications();
@@ -65,7 +57,6 @@ class AppServiceProvider extends ServiceProvider
         $perUser('registrations', 10);
         $perUser('contact-messages', 5);
         $perUser('profile-reports', 5);
-        $perUser('locale-switches', 30);
         $perUser('password-confirmations', 6);
         // Speaker-area actions (each its own budget, as above).
         $perUser('question-answers', 20);

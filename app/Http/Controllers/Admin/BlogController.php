@@ -9,6 +9,7 @@ use App\Models\BlogPost;
 use App\Models\Question;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use App\Support\ImageUpload;
 use Illuminate\Support\Str;
 
 class BlogController extends Controller
@@ -120,16 +121,21 @@ class BlogController extends Controller
             'status' => 'required|in:draft,published',
             'meta_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string|max:500',
-            // Featured image: ≤200KB, same rule as speaker photos.
-            'featured_image' => 'nullable|image|mimes:jpeg,png,webp|max:200',
+            // Featured image: accepted up to 10MB, stored compressed
+            // under 200KB — same rule as speaker photos.
+            'featured_image' => 'nullable|image|mimes:jpeg,png,webp|max:10240',
+        ], [
+            'featured_image.image' => 'ফিচার ছবি হিসেবে একটি ছবি দিন (JPEG, PNG বা WebP)।',
+            'featured_image.mimes' => 'ফিচার ছবি JPEG, PNG বা WebP হতে হবে।',
+            'featured_image.max' => 'ফিচার ছবি সর্বোচ্চ ১০MB হতে পারে।',
         ]);
 
         if ($request->hasFile('featured_image')) {
             if ($post?->featured_image_path) {
                 Storage::disk('public')->delete($post->featured_image_path);
             }
-            $data['featured_image_path'] = $request->file('featured_image')
-                ->store('blog', 'public');
+            $data['featured_image_path'] = ImageUpload::storeUnder200Kb(
+                $request->file('featured_image'), 'blog', 'featured_image', 1200);
         }
         unset($data['featured_image']);
 

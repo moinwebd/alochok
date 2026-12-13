@@ -44,11 +44,6 @@
                 @endforeach
             </nav>
             <div class="flex shrink-0 items-center gap-1.5 xl:gap-2">
-                <form method="POST" action="{{ route('locale.switch') }}">
-                    @csrf
-                    <input type="hidden" name="locale" value="{{ app()->getLocale() === 'bn' ? 'en' : 'bn' }}">
-                    <button type="submit" class="btn-outline btn-sm">{{ app()->getLocale() === 'bn' ? 'English' : 'বাংলা' }}</button>
-                </form>
                 @auth
                     <a href="{{ route('chat.index') }}" class="btn-outline btn-sm hidden sm:inline-block">চ্যাট</a>
                     <a href="{{ route('notifications.index') }}" class="btn-outline btn-sm" aria-label="{{ __('ui.nav.notifications') }}">

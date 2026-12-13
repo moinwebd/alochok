@@ -4,27 +4,39 @@
 @section('page_title', 'কার্যক্রম লগ')
 @section('dashboard_area', 'admin')
 @section('content')
-<h1 class="text-3xl font-bold text-emerald-950">কার্যক্রম লগ</h1>
-<form method="GET" action="{{ route('admin.activity.index') }}" class="mt-4 flex flex-wrap gap-2">
-    <select name="action" class="rounded-md border border-line px-3 py-2">
-        <option value="">সব কাজ</option>
-        @foreach($actions ?? [] as $actionName)
-            <option value="{{ $actionName }}" @selected(($action ?? null) === $actionName)>{{ $actionLabels[$actionName] ?? $actionName }}</option>
-        @endforeach
-    </select>
-    <input type="search" name="q" value="{{ $q ?? '' }}" placeholder="কাজ খুঁজুন (বাংলা বা কোড)" class="rounded-md border border-line px-3 py-2">
+<x-admin.page-header title="কার্যক্রম লগ" subtitle="সাইটে কে কখন কী করেছেন, তার রেকর্ড — কাজ অনুযায়ী ছাঁকুন বা খুঁজুন।" />
+
+<form method="GET" action="{{ route('admin.activity.index') }}" class="admin-filter-bar mt-6">
+    <div class="w-full sm:w-64">
+        <label class="admin-label">কাজ
+            <select name="action" class="admin-input">
+                <option value="">সব কাজ</option>
+                @foreach($actions ?? [] as $actionName)
+                    <option value="{{ $actionName }}" @selected(($action ?? null) === $actionName)>{{ $actionLabels[$actionName] ?? $actionName }}</option>
+                @endforeach
+            </select>
+        </label>
+    </div>
+    <div class="w-full sm:w-72">
+        <label class="admin-label">খুঁজুন
+            <input type="search" name="q" value="{{ $q ?? '' }}" placeholder="কাজ খুঁজুন (বাংলা বা কোড)" class="admin-input">
+        </label>
+    </div>
     <button type="submit" class="btn-outline btn-sm">ছাঁকুন</button>
 </form>
-<div class="mt-5 overflow-x-auto rounded-lg border border-line bg-white">
-    <table class="w-full text-left text-sm">
-        <thead><tr class="border-b border-line"><th class="px-4 py-3">সময়</th><th class="px-4 py-3">ব্যবহারকারী</th><th class="px-4 py-3">কাজ</th><th class="px-4 py-3">বিষয়</th></tr></thead>
+
+<div class="admin-table-wrap mt-5">
+    <table class="admin-table">
+        <thead>
+            <tr><th>সময়</th><th>ব্যবহারকারী</th><th>কাজ</th><th>বিষয়</th></tr>
+        </thead>
         <tbody>
             @forelse($logs as $log)
-                <tr class="border-b border-line">
-                    <td class="px-4 py-3">{{ $log->created_at->format('d M Y H:i') }}</td>
-                    <td class="px-4 py-3">{{ $log->user?->name ?? 'সিস্টেম' }}</td>
-                    <td class="px-4 py-3">{{ $actionLabels[$log->action] ?? $log->action }}<br><span class="text-xs text-stone-500">{{ $log->action }}</span></td>
-                    <td class="px-4 py-3">
+                <tr>
+                    <td class="whitespace-nowrap">{{ $log->created_at->format('d M Y H:i') }}</td>
+                    <td>{{ $log->user?->name ?? 'সিস্টেম' }}</td>
+                    <td>{{ $actionLabels[$log->action] ?? $log->action }}<span class="admin-meta block">{{ $log->action }}</span></td>
+                    <td>
                         @php
                             $subjectRoute = $log->subject ? match (class_basename($log->subject_type)) {
                                 'Speaker' => route('admin.speakers.show', $log->subject_id),
@@ -48,11 +60,11 @@
                         @else
                             {{ $log->subject_type ? class_basename($log->subject_type) : '—' }} #{{ $log->subject_id ?? '—' }}
                         @endif
-                        @if($log->meta)<br><span class="text-xs text-stone-500">{{ collect($log->meta)->map(fn ($v, $k) => ($metaLabels[$k] ?? $k).': '.(is_bool($v) ? ($v ? 'হ্যাঁ' : 'না') : (is_scalar($v) ? $v : json_encode($v))))->implode(' · ') }}</span>@endif
+                        @if($log->meta)<span class="admin-meta block">{{ collect($log->meta)->map(fn ($v, $k) => ($metaLabels[$k] ?? $k).': '.(is_bool($v) ? ($v ? 'হ্যাঁ' : 'না') : (is_scalar($v) ? $v : json_encode($v))))->implode(' · ') }}</span>@endif
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="4" class="px-4 py-6 text-center text-stone-500">কোনো লগ নেই।</td></tr>
+                <tr><td colspan="4"><p class="admin-empty-state">কোনো লগ নেই।</p></td></tr>
             @endforelse
         </tbody>
     </table>
