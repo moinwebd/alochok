@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Division extends Model
 {
-    protected $fillable = ['name', 'name_en', 'slug'];
+    protected $fillable = ['name', 'slug'];
 
     public function districts(): HasMany
     {
@@ -16,6 +16,6 @@ class Division extends Model
 
     public function label(): string
     {
-        return app()->getLocale() === 'en' ? $this->name_en : $this->name;
+        return $this->name;
     }
 }

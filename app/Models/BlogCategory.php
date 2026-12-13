@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 class BlogCategory extends Model
 {
-    protected $fillable = ['name', 'name_en', 'slug'];
+    protected $fillable = ['name', 'slug'];
 
     public function posts(): HasMany
     {
@@ -22,14 +22,14 @@ class BlogCategory extends Model
 
     public function label(): string
     {
-        return app()->getLocale() === 'en' && $this->name_en ? $this->name_en : $this->name;
+        return $this->name;
     }
 
     protected static function booted(): void
     {
         static::creating(function (BlogCategory $category) {
             if (! $category->slug) {
-                $category->slug = Str::slug($category->name_en ?: $category->name) ?: 'category-'.Str::random(6);
+                $category->slug = Str::slug($category->name) ?: 'category-'.Str::random(6);
             }
         });
     }

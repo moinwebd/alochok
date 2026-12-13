@@ -18,7 +18,7 @@ class SpeakerController extends Controller
     {
         $districts = District::orderBy('name')->get();
         $divisions = Division::orderBy('name')->get();
-        $categories = app()->getLocale() === 'en' ? Speaker::CATEGORIES_EN : Speaker::CATEGORIES;
+        $categories = Speaker::CATEGORIES;
         $feeTypes = Speaker::FEE_TYPES;
 
         // The visible directory form submits single values, exactly

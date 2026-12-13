@@ -62,8 +62,8 @@ class ReviewPrivacyTest extends AlochokTestCase
 
     public function test_free_on_date_excludes_booked_speakers(): void
     {
-        $busy = $this->publishedSpeaker(['slug' => 'busy-speaker', 'name' => 'ব্যস্ত বক্তা', 'name_en' => 'Busy Speaker']);
-        $free = $this->publishedSpeaker(['slug' => 'free-speaker', 'name' => 'ফাঁকা বক্তা', 'name_en' => 'Free Speaker']);
+        $busy = $this->publishedSpeaker(['slug' => 'busy-speaker', 'name' => 'ব্যস্ত বক্তা']);
+        $free = $this->publishedSpeaker(['slug' => 'free-speaker', 'name' => 'ফাঁকা বক্তা']);
         $date = now()->addDays(15)->toDateString();
         app(CalendarService::class)->requestBooking($busy, $this->organiser(), ['date' => $date]);
 
@@ -76,8 +76,7 @@ class ReviewPrivacyTest extends AlochokTestCase
     public function test_banglish_search_finds_bengali_name(): void
     {
         $speaker = Speaker::create([
-            'name' => 'মুফতি আবদুল করিম', 'name_en' => 'Mufti Abdul Karim',
-            'slug' => 'mufti-abdul-karim', 'verified' => true, 'status' => 'published',
+            'name' => 'মুফতি আবদুল করিম', 'slug' => 'mufti-abdul-karim', 'verified' => true, 'status' => 'published',
         ]);
 
         $response = $this->get(route('speakers.index', ['q' => 'mufti abdul']));

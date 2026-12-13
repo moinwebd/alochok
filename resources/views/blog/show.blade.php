@@ -76,14 +76,9 @@
         </nav>
     @endif
 
+    {{-- Sanitized server-side in BlogPost::renderedBody() --}}
     <div class="article-body mt-8">
-        @foreach($blocks as $block)
-            @if($block['type'] === 'heading')
-                <h2 id="{{ $block['id'] }}">{{ $block['text'] }}</h2>
-            @else
-                <p>{{ $block['text'] }}</p>
-            @endif
-        @endforeach
+        {!! $renderedBody !!}
     </div>
 
     @include('partials.ad-slot', ['slot' => 'blog-post-bottom'])

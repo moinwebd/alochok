@@ -21,16 +21,6 @@ class Speaker extends Model
         'quran' => 'কুরআন তিলাওয়াত',
     ];
 
-    public const TOPICS_EN = [
-        'tafsir' => 'Tafsir',
-        'hadith' => 'Hadith',
-        'aqidah' => 'Aqidah',
-        'seerat' => 'Seerat',
-        'family' => 'Family',
-        'youth' => 'Youth',
-        'fiqh' => 'Fiqh',
-        'quran' => 'Quran recitation',
-    ];
 
     /**
      * Speaker categories (roadmap step 6, early). Islamic speakers
@@ -45,12 +35,6 @@ class Speaker extends Model
         'business' => 'ব্যবসায়িক উপদেষ্টা',
     ];
 
-    public const CATEGORIES_EN = [
-        'islamic' => 'Islamic speaker',
-        'general' => 'General advisor',
-        'career' => 'Career advisor',
-        'business' => 'Business advisor',
-    ];
 
     /** Topic list per category. Islamic topics stay exactly as TOPICS. */
     public const TOPICS_BY_CATEGORY = [
@@ -81,39 +65,10 @@ class Speaker extends Model
         ],
     ];
 
-    public const TOPICS_BY_CATEGORY_EN = [
-        'islamic' => self::TOPICS_EN,
-        'general' => [
-            'family' => 'Family',
-            'youth' => 'Youth',
-            'education' => 'Education guidance',
-            'health' => 'Health awareness',
-            'social' => 'Social issues',
-            'personal' => 'Personal development',
-        ],
-        'career' => [
-            'planning' => 'Career planning',
-            'jobs' => 'Jobs & CV',
-            'abroad' => 'Study abroad',
-            'freelancing' => 'Freelancing',
-            'skills' => 'Skill development',
-            'exams' => 'Exam preparation',
-        ],
-        'business' => [
-            'planning' => 'Business planning',
-            'startup' => 'Startup',
-            'marketing' => 'Marketing',
-            'finance' => 'Finance & accounting',
-            'ecommerce' => 'E-commerce',
-            'agriculture' => 'Agri-business',
-        ],
-    ];
 
     public static function topicsForCategory(string $category): array
     {
-        $map = app()->getLocale() === 'en'
-            ? self::TOPICS_BY_CATEGORY_EN
-            : self::TOPICS_BY_CATEGORY;
+        $map = self::TOPICS_BY_CATEGORY;
         return $map[$category] ?? $map['islamic'];
     }
 
@@ -136,9 +91,9 @@ class Speaker extends Model
     ];
 
     protected $fillable = [
-        'user_id', 'assistant_user_id', 'name', 'name_en', 'slug',
-        'photo_path', 'designation', 'designation_en', 'institution',
-        'division_id', 'district_id', 'topics', 'bio', 'bio_en',
+        'user_id', 'assistant_user_id', 'name', 'slug',
+        'photo_path', 'designation', 'institution',
+        'division_id', 'district_id', 'topics', 'bio',
         'education', 'experience_years', 'demo_video_url',
         'demo_video_url_2', 'demo_audio_url', 'facebook_url', 'youtube_url',
         'fee_type', 'fee_online', 'fee_inperson', 'online_available',
@@ -292,7 +247,7 @@ class Speaker extends Model
     }
 
     /**
-     * Search by name — Bengali, English, and Banglish. The Banglish
+     * Search by name — Bengali and Banglish. The Banglish
      * tokens are translated to Bengali and searched as well, so
      * "mufti abdul" finds "মুফতি আবদুল".
      */
@@ -312,7 +267,6 @@ class Speaker extends Model
 
         return $query->where(function ($q) use ($term, $bengali) {
             $q->where('name', 'like', '%'.$term.'%')
-                ->orWhere('name_en', 'like', '%'.$term.'%')
                 ->orWhere('slug', 'like', '%'.Str::slug($term).'%');
             foreach ($bengali as $word) {
                 $q->orWhere('name', 'like', '%'.$word.'%');
@@ -336,16 +290,16 @@ class Speaker extends Model
 
     public function categoryLabel(): string
     {
-        $map = app()->getLocale() === 'en' ? self::CATEGORIES_EN : self::CATEGORIES;
+        $map = self::CATEGORIES;
         return $map[$this->category ?? 'islamic'] ?? $this->category;
     }
 
     public function feeLabel(): string
     {
         return match ($this->fee_type) {
-            'free' => app()->getLocale() === 'en' ? 'Free' : 'ফ্রি',
-            'fixed' => app()->getLocale() === 'en' ? 'Fixed fee' : 'নির্ধারিত ফি',
-            default => app()->getLocale() === 'en' ? 'Negotiable' : 'আলোচনাসাপেক্ষ',
+            'free' => 'ফ্রি',
+            'fixed' => 'নির্ধারিত ফি',
+            default => 'আলোচনাসাপেক্ষ',
         };
     }
 
@@ -461,7 +415,6 @@ class Speaker extends Model
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'name_en' => $this->name_en,
             'slug' => $this->slug,
             'photo_path' => $this->photo_path,
             'designation' => $this->designation,
@@ -493,7 +446,7 @@ class Speaker extends Model
     {
         static::creating(function (Speaker $speaker) {
             if (! $speaker->slug) {
-                $speaker->slug = Str::slug($speaker->name_en ?: $speaker->name) ?: 'bokta-'.Str::random(6);
+                $speaker->slug = Str::slug($speaker->name) ?: 'bokta-'.Str::random(6);
             }
         });
     }

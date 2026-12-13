@@ -9,6 +9,7 @@ use App\Models\BlogPost;
 use App\Models\Question;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use App\Support\HtmlSanitizer;
 use App\Support\ImageUpload;
 use Illuminate\Support\Str;
 
@@ -82,9 +83,8 @@ class BlogController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'name_en' => 'nullable|string|max:255',
         ]);
-        $slug = Str::slug($data['name_en'] ?? '') ?: Str::slug($data['name']) ?: 'category-'.Str::random(6);
+        $slug = Str::slug($data['name']) ?: 'category-'.Str::random(6);
         $base = $slug;
         $i = 2;
         while (BlogCategory::where('slug', $slug)->exists()) {
@@ -112,12 +112,9 @@ class BlogController extends Controller
         $data = $request->validate([
             'category_id' => 'nullable|exists:blog_categories,id',
             'title' => 'required|string|max:255',
-            'title_en' => 'nullable|string|max:255',
             'slug' => 'nullable|string|max:255',
             'excerpt' => 'nullable|string|max:1000',
-            'excerpt_en' => 'nullable|string|max:1000',
             'body' => 'required|string|max:50000',
-            'body_en' => 'nullable|string|max:50000',
             'status' => 'required|in:draft,published',
             'meta_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string|max:500',
@@ -138,6 +135,12 @@ class BlogController extends Controller
                 $request->file('featured_image'), 'blog', 'featured_image', 1200);
         }
         unset($data['featured_image']);
+
+        // Editor HTML is stored sanitized; legacy plain text typed
+        // without the editor stays exactly as written.
+        if (HtmlSanitizer::looksLikeHtml($data['body'])) {
+            $data['body'] = HtmlSanitizer::clean($data['body']);
+        }
 
         return $data;
     }

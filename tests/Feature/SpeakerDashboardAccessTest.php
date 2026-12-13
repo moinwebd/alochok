@@ -143,10 +143,10 @@ class SpeakerDashboardAccessTest extends AlochokTestCase
 
     public function test_application_saves_district_and_category(): void
     {
-        $division = Division::create(['name' => 'ঢাকা', 'name_en' => 'Dhaka', 'slug' => 'dhaka']);
+        $division = Division::create(['name' => 'ঢাকা', 'slug' => 'dhaka']);
         $district = District::create([
             'division_id' => $division->id, 'name' => 'গাজীপুর',
-            'name_en' => 'Gazipur', 'slug' => 'gazipur',
+            'slug' => 'gazipur',
         ]);
         $user = $this->speakerUser();
 

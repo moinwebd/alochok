@@ -363,12 +363,11 @@ class AdminDashboardFixesTest extends AlochokTestCase
         $admin = $this->admin();
 
         $this->actingAs($admin)->post(route('admin.premium.plans.store'), [
-            'name' => 'প্রিমিয়াম — ত্রৈমাসিক', 'name_en' => 'Premium — Quarterly',
-            'price_bdt' => 1200, 'duration_days' => 90,
+            'name' => 'প্রিমিয়াম — ত্রৈমাসিক', 'price_bdt' => 1200, 'duration_days' => 90,
             'is_active' => 1, 'is_draft' => 1,
         ])->assertRedirect()->assertSessionHasNoErrors();
         $plan = PremiumPlan::first();
-        $this->assertSame('Premium — Quarterly', $plan->name_en);
+        $this->assertSame('প্রিমিয়াম — ত্রৈমাসিক', $plan->name);
 
         // No requests: delete works.
         $this->actingAs($admin)->post(route('admin.premium.plans.destroy', $plan))

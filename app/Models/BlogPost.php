@@ -4,13 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\HtmlSanitizer;
 use Illuminate\Support\Str;
 
 class BlogPost extends Model
 {
     protected $fillable = [
-        'category_id', 'author_id', 'title', 'title_en', 'slug',
-        'excerpt', 'excerpt_en', 'body', 'body_en',
+        'category_id', 'author_id', 'title', 'slug',
+        'excerpt', 'body',
         'featured_image_path', 'status', 'published_at', 'is_sample',
         'question_id', 'meta_title', 'meta_description', 'views_count',
     ];
@@ -56,17 +57,17 @@ class BlogPost extends Model
 
     public function displayTitle(): string
     {
-        return app()->getLocale() === 'en' && $this->title_en ? $this->title_en : $this->title;
+        return $this->title;
     }
 
     public function displayExcerpt(): ?string
     {
-        return app()->getLocale() === 'en' && $this->excerpt_en ? $this->excerpt_en : $this->excerpt;
+        return $this->excerpt;
     }
 
     public function displayBody(): string
     {
-        return app()->getLocale() === 'en' && $this->body_en ? $this->body_en : $this->body;
+        return $this->body ?? '';
     }
 
     /**
@@ -128,6 +129,91 @@ class BlogPost extends Model
         return $blocks;
     }
 
+    /** Editor-written bodies are HTML; older posts are plain text. */
+    public function isHtmlBody(): bool
+    {
+        return HtmlSanitizer::looksLikeHtml($this->body ?? '');
+    }
+
+    /**
+     * Safe HTML for the public article page. Editor HTML is
+     * sanitized again here (defence in depth) and headings get
+     * anchor ids for the table of contents; legacy plain-text
+     * bodies render through the original block heuristic.
+     */
+    public function renderedBody(): string
+    {
+        if ($this->isHtmlBody()) {
+            $html = HtmlSanitizer::clean($this->body);
+            $index = 0;
+
+            return preg_replace_callback(
+                '/<(h2|h3)>/i',
+                function ($match) use (&$index) {
+                    $index++;
+
+                    return '<'.strtolower($match[1]).' id="section-'.$index.'">';
+                },
+                $html
+            ) ?? $html;
+        }
+
+        $out = '';
+        foreach ($this->bodyBlocks() as $block) {
+            $text = e($block['text']);
+            $out .= $block['type'] === 'heading'
+                ? '<h2 id="'.$block['id'].'">'.$text.'</h2>'
+                : '<p>'.nl2br($text).'</p>';
+        }
+
+        return $out;
+    }
+
+    /** @return array<int, array{type: string, text: string, id: string}> */
+    public function headings(): array
+    {
+        if ($this->isHtmlBody()) {
+            $headings = [];
+            if (preg_match_all('/<h[23][^>]*>(.*?)<\/h[23]>/is', HtmlSanitizer::clean($this->body), $matches)) {
+                foreach ($matches[1] as $i => $inner) {
+                    $text = trim(html_entity_decode(strip_tags($inner), ENT_QUOTES, 'UTF-8'));
+                    if ($text !== '') {
+                        $headings[] = ['type' => 'heading', 'text' => $text, 'id' => 'section-'.($i + 1)];
+                    }
+                }
+            }
+
+            return $headings;
+        }
+
+        return array_values(array_filter(
+            $this->bodyBlocks(),
+            fn ($block) => $block['type'] === 'heading'
+        ));
+    }
+
+    /**
+     * HTML to seed the admin editor: editor bodies as stored
+     * (sanitized), legacy plain text converted block by block so
+     * nothing is lost when an old post is opened for editing.
+     */
+    public function editorBody(): string
+    {
+        if ($this->isHtmlBody()) {
+            return HtmlSanitizer::clean($this->body);
+        }
+
+        $out = '';
+        foreach ($this->bodyBlocks() as $block) {
+            $text = e($block['text']);
+            $out .= $block['type'] === 'heading'
+                ? '<h2>'.$text.'</h2>'
+                : '<p>'.nl2br($text).'</p>';
+        }
+
+        return $out;
+    }
+
     public function metaTitle(): string
     {
         return $this->meta_title ?: $this->title;
@@ -143,7 +229,7 @@ class BlogPost extends Model
     {
         static::creating(function (BlogPost $post) {
             if (! $post->slug) {
-                $post->slug = Str::slug($post->title_en ?: $post->title) ?: 'lekha-'.Str::random(6);
+                $post->slug = Str::slug($post->title) ?: 'lekha-'.Str::random(6);
             }
         });
     }

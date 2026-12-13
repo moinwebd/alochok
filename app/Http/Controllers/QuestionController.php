@@ -182,7 +182,7 @@ class QuestionController extends Controller
 
         $category = BlogCategory::firstOrCreate(
             ['slug' => 'prosno-uttor'],
-            ['name' => 'প্রশ্নোত্তর', 'name_en' => 'Q&A'],
+            ['name' => 'প্রশ্নোত্তর'],
         );
 
         $post = BlogPost::create([

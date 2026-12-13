@@ -22,8 +22,7 @@ class SpeakerController extends Controller
         $reverify = $request->input('reverify') === 'due';
         $speakers = Speaker::with(['district', 'user'])
             ->when($q, fn ($query) => $query->where(fn ($w) => $w
-                ->where('name', 'like', '%'.$q.'%')
-                ->orWhere('name_en', 'like', '%'.$q.'%')))
+                ->where('name', 'like', '%'.$q.'%')))
             // Full re-verification-due list behind the dashboard
             // summary: published + verified + due date passed.
             ->when($reverify, fn ($query) => $query

@@ -1111,6 +1111,64 @@
         margin-bottom: 0.75rem;
     }
 
+    .article-body h3 {
+        @apply mt-8 scroll-mt-28 text-xl font-bold text-emerald-950 first:mt-0;
+    }
+
+    .article-body ul {
+        @apply mt-5 list-disc space-y-2 pl-6;
+    }
+
+    .article-body ol {
+        @apply mt-5 list-decimal space-y-2 pl-6;
+    }
+
+    .article-body blockquote {
+        @apply mt-6 rounded-r-xl border-l-4 border-amber-500 bg-amber-50 px-5 py-4 text-stone-700;
+    }
+
+    .article-body blockquote p {
+        @apply mt-0;
+    }
+
+    .article-body a {
+        @apply font-semibold text-emerald-800 underline decoration-amber-500 decoration-2 underline-offset-4 hover:text-emerald-950;
+    }
+
+    .article-body strong {
+        @apply font-bold text-emerald-950;
+    }
+
+    /* Admin blog editor (contenteditable, no external dependency) */
+    .blog-editor {
+        @apply overflow-hidden rounded-xl border border-line bg-white focus-within:ring-2 focus-within:ring-emerald-700/40;
+    }
+
+    .blog-editor-toolbar {
+        @apply flex flex-wrap items-center gap-1 border-b border-line bg-[#f7f8f5] px-2 py-2;
+    }
+
+    .blog-editor-btn {
+        @apply min-h-10 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-stone-700 transition hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700;
+    }
+
+    .blog-editor-sep {
+        @apply mx-1 h-6 w-px bg-line;
+    }
+
+    .blog-editor-surface {
+        @apply min-h-72 px-4 py-3 text-base outline-none sm:px-5;
+    }
+
+    .blog-editor-surface:empty::before {
+        content: 'এখানে লিখুন…';
+        @apply text-stone-400;
+    }
+
+    .blog-editor textarea {
+        @apply rounded-none border-0;
+    }
+
     /* ---------- Authenticated dashboard shell — one system for speaker, organiser and admin (12 Dec 2026) ----------
        Premium SaaS shell, separate from the public website header:
        250px sidebar (#F0F3EF), ivory content, white cards, soft

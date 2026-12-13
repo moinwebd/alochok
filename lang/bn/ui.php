@@ -24,8 +24,6 @@ return [
         'login' => 'লগইন',
         'register' => 'নিবন্ধন',
         'main' => 'মূল মেনু',
-        'switch_to_english' => 'English',
-        'switch_to_bengali' => 'বাংলা',
     ],
 
     'footer' => [

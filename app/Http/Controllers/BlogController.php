@@ -25,9 +25,7 @@ class BlogController extends Controller
             $query->where(function ($q) use ($search) {
                 $like = '%'.$search.'%';
                 $q->where('title', 'like', $like)
-                    ->orWhere('title_en', 'like', $like)
                     ->orWhere('excerpt', 'like', $like)
-                    ->orWhere('excerpt_en', 'like', $like)
                     ->orWhere('body', 'like', $like);
             });
         }
@@ -84,9 +82,9 @@ class BlogController extends Controller
             ->with('category')
             ->latest('published_at')->take(3)->get();
 
-        $blocks = $post->bodyBlocks();
-        $headings = array_values(array_filter($blocks, fn ($block) => $block['type'] === 'heading'));
+        $headings = $post->headings();
+        $renderedBody = $post->renderedBody();
 
-        return view('blog.show', compact('post', 'related', 'blocks', 'headings'));
+        return view('blog.show', compact('post', 'related', 'headings', 'renderedBody'));
     }
 }

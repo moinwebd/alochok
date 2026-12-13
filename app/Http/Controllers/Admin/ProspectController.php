@@ -50,7 +50,6 @@ class ProspectController extends Controller
     {
         $data = $request->validate([
             'name' => 'sometimes|required|string|max:255',
-            'name_en' => 'nullable|string|max:255',
             'base_location' => 'nullable|string|max:255',
             'district_id' => 'nullable|integer|exists:districts,id',
             'topics_text' => 'nullable|string|max:1000',
@@ -189,7 +188,6 @@ class ProspectController extends Controller
             $speaker = Speaker::create([
                 'user_id' => $owner?->id,
                 'name' => $prospect->name,
-                'name_en' => $prospect->name_en,
                 'slug' => $prospect->slug,
                 'district_id' => $prospect->district_id,
                 'category' => $prospect->category,

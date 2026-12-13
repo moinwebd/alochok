@@ -28,10 +28,6 @@
             <input id="name" type="text" name="name" required value="{{ old('name', $speaker->name ?? auth()->user()->name) }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
         </div>
         <div>
-            <label for="name_en" class="text-sm font-semibold">নাম (ইংরেজি)</label>
-            <input id="name_en" type="text" name="name_en" value="{{ old('name_en', $speaker->name_en ?? '') }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">
-        </div>
-        <div>
             <label for="category" class="text-sm font-semibold">ক্যাটাগরি *</label>
             <select id="category" name="category" class="mt-1 w-full rounded-md border border-line px-3 py-2">
                 @foreach(\App\Models\Speaker::CATEGORIES as $key => $label)

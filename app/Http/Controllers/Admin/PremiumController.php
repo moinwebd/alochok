@@ -29,7 +29,6 @@ class PremiumController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'name_en' => 'nullable|string|max:255',
             'price_bdt' => 'required|integer|min:0',
             'duration_days' => 'required|integer|min:1|max:365',
             'is_active' => 'nullable|boolean',
@@ -49,7 +48,6 @@ class PremiumController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'name_en' => 'nullable|string|max:255',
             'price_bdt' => 'required|integer|min:0',
             'duration_days' => 'required|integer|min:1|max:365',
             'is_active' => 'nullable|boolean',

@@ -33,7 +33,6 @@ abstract class AlochokTestCase extends TestCase
     {
         return PremiumPlan::create(array_merge([
             'name' => 'প্রিমিয়াম — মাসিক',
-            'name_en' => 'Premium — Monthly',
             'price_bdt' => 500,
             'duration_days' => 30,
             'is_active' => true,
@@ -60,7 +59,6 @@ abstract class AlochokTestCase extends TestCase
         return Speaker::create(array_merge([
             'user_id' => $owner->id,
             'name' => 'পরীক্ষা বক্তা',
-            'name_en' => 'Test Speaker',
             'slug' => 'test-speaker-'.uniqid(),
             'designation' => 'খতিব',
             'topics' => ['tafsir'],

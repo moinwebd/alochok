@@ -75,8 +75,8 @@ class PremiumTest extends AlochokTestCase
 
     public function test_premium_speakers_list_first(): void
     {
-        $free = $this->publishedSpeaker(['name' => 'আ-ফ্রি বক্তা', 'name_en' => 'A Free']);
-        $premium = $this->publishedSpeaker(['name' => 'জ-প্রিমিয়াম বক্তা', 'name_en' => 'Z Premium']);
+        $free = $this->publishedSpeaker(['name' => 'আ-ফ্রি বক্তা']);
+        $premium = $this->publishedSpeaker(['name' => 'জ-প্রিমিয়াম বক্তা']);
         $plan = $this->premiumPlan();
         $request = PremiumRequest::create([
             'speaker_id' => $premium->id,

@@ -89,9 +89,6 @@
             <label class="admin-label">নাম *
                 <input type="text" name="name" value="{{ old('name', $prospect->name) }}" required placeholder="নাম *" class="admin-input">
             </label>
-            <label class="admin-label">ইংরেজি নাম
-                <input type="text" name="name_en" value="{{ old('name_en', $prospect->name_en) }}" placeholder="English name" class="admin-input">
-            </label>
             <label class="admin-label">ভিত্তি/এলাকা
                 <input type="text" name="base_location" value="{{ old('base_location', $prospect->base_location) }}" placeholder="ভিত্তি/এলাকা" class="admin-input">
             </label>

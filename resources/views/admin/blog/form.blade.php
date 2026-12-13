@@ -16,10 +16,6 @@
             <input id="title" type="text" name="title" required value="{{ old('title', $post->title) }}" class="admin-input">
         </div>
         <div>
-            <label for="title_en" class="admin-label">শিরোনাম (English)</label>
-            <input id="title_en" type="text" name="title_en" value="{{ old('title_en', $post->title_en) }}" class="admin-input">
-        </div>
-        <div>
             <label for="slug" class="admin-label">স্লাগ (URL)</label>
             <input id="slug" type="text" name="slug" value="{{ old('slug', $post->slug) }}" placeholder="খালি রাখলে শিরোনাম থেকে তৈরি হবে; সম্পাদনায় খালি রাখলে আগেরটাই থাকবে" class="admin-input">
             @if($post->exists)<p class="admin-help">স্লাগ বদলালে পুরোনো লিংক ভেঙে যাবে — দরকার না হলে বদলাবেন না।</p>@endif
@@ -51,17 +47,91 @@
             <textarea id="excerpt" name="excerpt" rows="2" class="admin-input">{{ old('excerpt', $post->excerpt) }}</textarea>
         </div>
         <div>
-            <label for="excerpt_en" class="admin-label">সারাংশ (English)</label>
-            <textarea id="excerpt_en" name="excerpt_en" rows="2" class="admin-input">{{ old('excerpt_en', $post->excerpt_en) }}</textarea>
-        </div>
-        <div>
             <label for="body" class="admin-label">লেখা *</label>
-            <textarea id="body" name="body" rows="12" required class="admin-input">{{ old('body', $post->body) }}</textarea>
-            <p class="admin-help">বানানো সাক্ষাৎকার, উদ্ধৃতি বা ঘটনা লিখবেন না — শুধু যাচাই করা সাধারণ তথ্য ও গাইড।</p>
-        </div>
-        <div>
-            <label for="body_en" class="admin-label">লেখা (English)</label>
-            <textarea id="body_en" name="body_en" rows="8" class="admin-input">{{ old('body_en', $post->body_en) }}</textarea>
+            @php
+                $oldBody = old('body');
+                $editorHtml = $oldBody !== null
+                    ? (\App\Support\HtmlSanitizer::looksLikeHtml($oldBody)
+                        ? \App\Support\HtmlSanitizer::clean($oldBody)
+                        : '<p>'.nl2br(e($oldBody)).'</p>')
+                    : $post->editorBody();
+            @endphp
+            <div class="blog-editor" data-blog-editor>
+                <div class="blog-editor-toolbar" role="toolbar" aria-label="লেখা সাজানোর টুলবার" hidden data-editor-toolbar>
+                    <button type="button" class="blog-editor-btn" data-editor-block="h2" title="বড় শিরোনাম">শিরোনাম</button>
+                    <button type="button" class="blog-editor-btn" data-editor-block="h3" title="ছোট শিরোনাম">উপশিরোনাম</button>
+                    <button type="button" class="blog-editor-btn" data-editor-block="p" title="সাধারণ অনুচ্ছেদ">অনুচ্ছেদ</button>
+                    <span class="blog-editor-sep" aria-hidden="true"></span>
+                    <button type="button" class="blog-editor-btn font-bold" data-editor-cmd="bold" title="মোটা হরফ">B</button>
+                    <button type="button" class="blog-editor-btn italic" data-editor-cmd="italic" title="বাঁকা হরফ">I</button>
+                    <button type="button" class="blog-editor-btn underline" data-editor-cmd="underline" title="নিচে দাগ">U</button>
+                    <span class="blog-editor-sep" aria-hidden="true"></span>
+                    <button type="button" class="blog-editor-btn" data-editor-cmd="insertUnorderedList" title="বুলেট তালিকা">• তালিকা</button>
+                    <button type="button" class="blog-editor-btn" data-editor-cmd="insertOrderedList" title="সংখ্যার তালিকা">১. তালিকা</button>
+                    <button type="button" class="blog-editor-btn" data-editor-block="blockquote" title="উদ্ধৃতি">উদ্ধৃতি</button>
+                    <span class="blog-editor-sep" aria-hidden="true"></span>
+                    <button type="button" class="blog-editor-btn" data-editor-link title="লিংক যোগ করুন">লিংক</button>
+                    <button type="button" class="blog-editor-btn" data-editor-cmd="unlink" title="লিংক সরান">লিংক সরান</button>
+                    <button type="button" class="blog-editor-btn" data-editor-cmd="removeFormat" title="সাজানো মুছুন">সাজানো মুছুন</button>
+                </div>
+                <div class="blog-editor-surface article-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="লেখা" hidden data-editor-surface>{!! $editorHtml !!}</div>
+                <textarea id="body" name="body" rows="12" required class="admin-input" data-editor-textarea>{{ $editorHtml }}</textarea>
+                <p class="admin-help flex flex-wrap justify-between gap-2">
+                    <span>বানানো সাক্ষাৎকার, উদ্ধৃতি বা ঘটনা লিখবেন না — শুধু যাচাই করা সাধারণ তথ্য ও গাইড।</span>
+                    <span data-editor-count hidden></span>
+                </p>
+            </div>
+            <script>
+            (function () {
+                var root = document.querySelector('[data-blog-editor]');
+                if (!root) return;
+                var surface = root.querySelector('[data-editor-surface]');
+                var textarea = root.querySelector('[data-editor-textarea]');
+                var toolbar = root.querySelector('[data-editor-toolbar]');
+                var count = root.querySelector('[data-editor-count]');
+                var bn = function (n) { return String(n).replace(/[0-9]/g, function (d) { return '০১২৩৪৫৬৭৮৯'[d]; }); };
+                var sync = function () {
+                    textarea.value = surface.innerHTML.trim();
+                    var words = surface.innerText.trim().split(/\s+/).filter(Boolean).length;
+                    count.textContent = bn(words) + ' শব্দ';
+                };
+                surface.hidden = false;
+                toolbar.hidden = false;
+                count.hidden = false;
+                textarea.hidden = true;
+                textarea.removeAttribute('required');
+                if (!surface.innerHTML.trim()) surface.innerHTML = '<p><br></p>';
+                sync();
+                surface.addEventListener('input', sync);
+                root.closest('form').addEventListener('submit', sync);
+                toolbar.addEventListener('mousedown', function (e) { e.preventDefault(); });
+                toolbar.addEventListener('click', function (e) {
+                    var btn = e.target.closest('button');
+                    if (!btn) return;
+                    surface.focus();
+                    if (btn.dataset.editorBlock) {
+                        document.execCommand('formatBlock', false, btn.dataset.editorBlock);
+                    } else if (btn.hasAttribute('data-editor-link')) {
+                        var url = window.prompt('লিংকের ঠিকানা দিন (https://…)');
+                        if (url) document.execCommand('createLink', false, url.trim());
+                    } else if (btn.dataset.editorCmd) {
+                        document.execCommand(btn.dataset.editorCmd, false, null);
+                    }
+                    sync();
+                });
+                surface.addEventListener('paste', function (e) {
+                    e.preventDefault();
+                    var text = (e.clipboardData || window.clipboardData).getData('text/plain');
+                    var html = text.split(/\n{2,}/).map(function (para) {
+                        var div = document.createElement('div');
+                        div.textContent = para.trim();
+                        return '<p>' + div.innerHTML.replace(/\n/g, '<br>') + '</p>';
+                    }).join('');
+                    document.execCommand('insertHTML', false, html);
+                    sync();
+                });
+            })();
+            </script>
         </div>
     </section>
 

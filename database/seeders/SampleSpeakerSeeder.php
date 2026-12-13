@@ -35,8 +35,7 @@ class SampleSpeakerSeeder extends Seeder
     {
         $samples = [
             [
-                'name' => 'নমুনা বক্তা ০১', 'name_en' => 'Sample Speaker 01',
-                'slug' => 'nomuna-bokta-01', 'designation' => 'খতিব ও শিক্ষক',
+                'name' => 'নমুনা বক্তা ০১', 'slug' => 'nomuna-bokta-01', 'designation' => 'খতিব ও শিক্ষক',
                 'institution' => 'নমুনা মসজিদ ও মাদ্রাসা', 'district' => 'dhaka',
                 'topics' => ['tafsir', 'seerat'], 'fee_type' => 'negotiable',
                 'education' => [['degree' => 'নমুনা ডিগ্রি', 'institution' => 'নমুনা প্রতিষ্ঠান', 'year' => 2015]],
@@ -44,8 +43,7 @@ class SampleSpeakerSeeder extends Seeder
                 'bio' => 'এটি একটি নমুনা প্রোফাইল — পরীক্ষার জন্য তৈরি। আসল বক্তা নন।',
             ],
             [
-                'name' => 'নমুনা বক্তা ০২', 'name_en' => 'Sample Speaker 02',
-                'slug' => 'nomuna-bokta-02', 'designation' => 'মুহাদ্দিস',
+                'name' => 'নমুনা বক্তা ০২', 'slug' => 'nomuna-bokta-02', 'designation' => 'মুহাদ্দিস',
                 'institution' => 'নমুনা জামিয়া', 'district' => 'chattogram',
                 'topics' => ['hadith', 'fiqh'], 'fee_type' => 'fixed',
                 'fee_online' => 3000, 'fee_inperson' => 5000,
@@ -54,8 +52,7 @@ class SampleSpeakerSeeder extends Seeder
                 'bio' => 'এটি একটি নমুনা প্রোফাইল — পরীক্ষার জন্য তৈরি। আসল বক্তা নন।',
             ],
             [
-                'name' => 'নমুনা বক্তা ০৩', 'name_en' => 'Sample Speaker 03',
-                'slug' => 'nomuna-bokta-03', 'designation' => 'ইসলামি আলোচক',
+                'name' => 'নমুনা বক্তা ০৩', 'slug' => 'nomuna-bokta-03', 'designation' => 'ইসলামি আলোচক',
                 'institution' => null, 'district' => 'mymensingh',
                 'topics' => ['youth', 'family'], 'fee_type' => 'free',
                 'education' => [['degree' => 'নমুনা ডিগ্রি', 'institution' => 'নমুনা প্রতিষ্ঠান', 'year' => 2018]],
@@ -63,8 +60,7 @@ class SampleSpeakerSeeder extends Seeder
                 'bio' => 'এটি একটি নমুনা প্রোফাইল — পরীক্ষার জন্য তৈরি। আসল বক্তা নন।',
             ],
             [
-                'name' => 'নমুনা বক্তা ০৪', 'name_en' => 'Sample Speaker 04',
-                'slug' => 'nomuna-bokta-04', 'designation' => 'কারী ও শিক্ষক',
+                'name' => 'নমুনা বক্তা ০৪', 'slug' => 'nomuna-bokta-04', 'designation' => 'কারী ও শিক্ষক',
                 'institution' => 'নমুনা হিফজ মাদ্রাসা', 'district' => 'sylhet',
                 'topics' => ['quran', 'tafsir'], 'fee_type' => 'negotiable',
                 'education' => [['degree' => 'নমুনা ডিগ্রি', 'institution' => 'নমুনা প্রতিষ্ঠান', 'year' => 2010]],
@@ -72,8 +68,7 @@ class SampleSpeakerSeeder extends Seeder
                 'bio' => 'এটি একটি নমুনা প্রোফাইল — পরীক্ষার জন্য তৈরি। আসল বক্তা নন।',
             ],
             [
-                'name' => 'নমুনা বক্তা ০৫', 'name_en' => 'Sample Speaker 05',
-                'slug' => 'nomuna-bokta-05', 'designation' => 'আলোচক',
+                'name' => 'নমুনা বক্তা ০৫', 'slug' => 'nomuna-bokta-05', 'designation' => 'আলোচক',
                 'institution' => null, 'district' => 'rajshahi',
                 'topics' => ['aqidah', 'family'], 'fee_type' => 'fixed',
                 'fee_online' => 2000, 'fee_inperson' => 4000,
@@ -95,7 +90,6 @@ class SampleSpeakerSeeder extends Seeder
             Speaker::firstOrCreate(['slug' => $data['slug']], [
                 'user_id' => $user->id,
                 'name' => $data['name'],
-                'name_en' => $data['name_en'],
                 'designation' => $data['designation'],
                 'institution' => $data['institution'],
                 'division_id' => $district?->division_id,

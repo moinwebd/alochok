@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class District extends Model
 {
-    protected $fillable = ['division_id', 'name', 'name_en', 'slug'];
+    protected $fillable = ['division_id', 'name', 'slug'];
 
     public function division(): BelongsTo
     {
@@ -16,6 +16,6 @@ class District extends Model
 
     public function label(): string
     {
-        return app()->getLocale() === 'en' ? $this->name_en : $this->name;
+        return $this->name;
     }
 }

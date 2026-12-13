@@ -24,12 +24,12 @@ class DirectoryRankingTest extends AlochokTestCase
     {
         $division = Division::firstOrCreate(
             ['slug' => 'ranking-division'],
-            ['name' => 'র‍্যাংকিং বিভাগ', 'name_en' => 'Ranking Division']
+            ['name' => 'র‍্যাংকিং বিভাগ']
         );
 
         return District::firstOrCreate(
             ['slug' => 'ranking-district'],
-            ['division_id' => $division->id, 'name' => 'র‍্যাংকিং জেলা', 'name_en' => 'Ranking District']
+            ['division_id' => $division->id, 'name' => 'র‍্যাংকিং জেলা']
         );
     }
 

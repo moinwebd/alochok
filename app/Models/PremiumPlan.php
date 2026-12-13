@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class PremiumPlan extends Model
 {
     protected $fillable = [
-        'name', 'name_en', 'price_bdt', 'duration_days',
+        'name', 'price_bdt', 'duration_days',
         'benefits', 'is_active', 'is_draft',
     ];
 
@@ -37,7 +37,7 @@ class PremiumPlan extends Model
 
     public function label(): string
     {
-        return app()->getLocale() === 'en' && $this->name_en ? $this->name_en : $this->name;
+        return $this->name;
     }
 
     /** "৳৫০০ / মাস (খসড়া মূল্য)" — draft is always labelled. */

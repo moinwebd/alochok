@@ -17,7 +17,6 @@ class PremiumPlanSeeder extends Seeder
         PremiumPlan::updateOrCreate(
             ['name' => 'প্রিমিয়াম — মাসিক'],
             [
-                'name_en' => 'Premium — Monthly',
                 'price_bdt' => 500,
                 'duration_days' => 30,
                 'benefits' => [
@@ -35,7 +34,6 @@ class PremiumPlanSeeder extends Seeder
         PremiumPlan::updateOrCreate(
             ['name' => 'প্রিমিয়াম প্লাস — মাসিক'],
             [
-                'name_en' => 'Premium Plus — Monthly',
                 'price_bdt' => 1000,
                 'duration_days' => 30,
                 'benefits' => [

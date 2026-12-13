@@ -13,20 +13,16 @@ class DirectoryPageTest extends AlochokTestCase
     public function test_multiple_categories_and_subjects_filter_together(): void
     {
         $islamic = $this->publishedSpeaker([
-            'name' => 'তাফসির বক্তা', 'name_en' => 'Tafsir Speaker',
-            'slug' => 'directory-tafsir', 'category' => 'islamic', 'topics' => ['tafsir'],
+            'name' => 'তাফসির বক্তা', 'slug' => 'directory-tafsir', 'category' => 'islamic', 'topics' => ['tafsir'],
         ]);
         $career = $this->publishedSpeaker([
-            'name' => 'চাকরি উপদেষ্টা', 'name_en' => 'Jobs Advisor',
-            'slug' => 'directory-jobs', 'category' => 'career', 'topics' => ['jobs'],
+            'name' => 'চাকরি উপদেষ্টা', 'slug' => 'directory-jobs', 'category' => 'career', 'topics' => ['jobs'],
         ]);
         $business = $this->publishedSpeaker([
-            'name' => 'ব্যবসা উপদেষ্টা', 'name_en' => 'Business Advisor',
-            'slug' => 'directory-business', 'category' => 'business', 'topics' => ['marketing'],
+            'name' => 'ব্যবসা উপদেষ্টা', 'slug' => 'directory-business', 'category' => 'business', 'topics' => ['marketing'],
         ]);
         $hadith = $this->publishedSpeaker([
-            'name' => 'হাদিস বক্তা', 'name_en' => 'Hadith Speaker',
-            'slug' => 'directory-hadith', 'category' => 'islamic', 'topics' => ['hadith'],
+            'name' => 'হাদিস বক্তা', 'slug' => 'directory-hadith', 'category' => 'islamic', 'topics' => ['hadith'],
         ]);
 
         $this->get(route('speakers.index', [
@@ -47,34 +43,31 @@ class DirectoryPageTest extends AlochokTestCase
 
     public function test_combined_single_value_directory_filters_without_sidebar(): void
     {
-        $division = Division::create(['name' => 'ঢাকা বিভাগ', 'name_en' => 'Dhaka Division', 'slug' => 'dhaka-division']);
+        $division = Division::create(['name' => 'ঢাকা বিভাগ', 'slug' => 'dhaka-division']);
         $district = District::create([
             'division_id' => $division->id, 'name' => 'ঢাকা জেলা',
-            'name_en' => 'Dhaka District', 'slug' => 'dhaka-district',
+            'slug' => 'dhaka-district',
         ]);
         $otherDistrict = District::create([
             'division_id' => $division->id, 'name' => 'গাজীপুর জেলা',
-            'name_en' => 'Gazipur District', 'slug' => 'gazipur-district',
+            'slug' => 'gazipur-district',
         ]);
         $date = today()->addDays(14)->toDateString();
 
         $match = $this->publishedSpeaker([
-            'name' => 'মিলে যাওয়া বক্তা', 'name_en' => 'Matching Speaker',
-            'slug' => 'directory-matching', 'category' => 'islamic',
+            'name' => 'মিলে যাওয়া বক্তা', 'slug' => 'directory-matching', 'category' => 'islamic',
             'topics' => ['tafsir', 'seerat'], 'district_id' => $district->id,
             'division_id' => $division->id, 'fee_type' => 'fixed',
             'online_available' => true,
         ]);
         $wrongDistrict = $this->publishedSpeaker([
-            'name' => 'অন্য জেলার বক্তা', 'name_en' => 'Other District Speaker',
-            'slug' => 'directory-other-district', 'category' => 'islamic',
+            'name' => 'অন্য জেলার বক্তা', 'slug' => 'directory-other-district', 'category' => 'islamic',
             'topics' => ['tafsir'], 'district_id' => $otherDistrict->id,
             'division_id' => $division->id, 'fee_type' => 'fixed',
             'online_available' => true,
         ]);
         $booked = $this->publishedSpeaker([
-            'name' => 'বুকড বক্তা', 'name_en' => 'Booked Speaker',
-            'slug' => 'directory-booked', 'category' => 'islamic',
+            'name' => 'বুকড বক্তা', 'slug' => 'directory-booked', 'category' => 'islamic',
             'topics' => ['tafsir'], 'district_id' => $district->id,
             'division_id' => $division->id, 'fee_type' => 'fixed',
             'online_available' => true,
@@ -121,15 +114,13 @@ class DirectoryPageTest extends AlochokTestCase
         for ($i = 1; $i <= 13; $i++) {
             $this->publishedSpeaker([
                 'name' => sprintf('পৃষ্ঠা বক্তা %02d', $i),
-                'name_en' => sprintf('Page Speaker %02d', $i),
                 'slug' => 'directory-page-'.$i,
                 'category' => 'islamic',
                 'topics' => ['tafsir'],
             ]);
         }
         $this->publishedSpeaker([
-            'name' => 'পৃষ্ঠার বাইরের বক্তা', 'name_en' => 'Outside Page Speaker',
-            'slug' => 'directory-outside-page', 'category' => 'career', 'topics' => ['jobs'],
+            'name' => 'পৃষ্ঠার বাইরের বক্তা', 'slug' => 'directory-outside-page', 'category' => 'career', 'topics' => ['jobs'],
         ]);
 
         $response = $this->get(route('speakers.index', [
@@ -172,7 +163,7 @@ class DirectoryPageTest extends AlochokTestCase
     public function test_invalid_filter_input_is_ignored_safely(): void
     {
         $speaker = $this->publishedSpeaker([
-            'name' => 'নিরাপদ বক্তা', 'name_en' => 'Safe Speaker', 'slug' => 'directory-safe',
+            'name' => 'নিরাপদ বক্তা', 'slug' => 'directory-safe',
         ]);
 
         $this->get('/bokta?'.http_build_query([
@@ -209,8 +200,7 @@ class DirectoryPageTest extends AlochokTestCase
     public function test_discovery_sections_stay_hidden_for_samples_only(): void
     {
         $sample = $this->publishedSpeaker([
-            'name' => 'নমুনা বক্তা আলফা', 'name_en' => 'Sample Popular',
-            'slug' => 'directory-sample-popular', 'is_sample' => true,
+            'name' => 'নমুনা বক্তা আলফা', 'slug' => 'directory-sample-popular', 'is_sample' => true,
             'views_count' => 999,
         ]);
         $organiser = $this->organiser();
@@ -237,31 +227,28 @@ class DirectoryPageTest extends AlochokTestCase
 
     public function test_popular_recent_reviews_and_stats_use_real_data(): void
     {
-        $division = Division::create(['name' => 'চট্টগ্রাম বিভাগ', 'name_en' => 'Chattogram Division', 'slug' => 'chattogram-division']);
+        $division = Division::create(['name' => 'চট্টগ্রাম বিভাগ', 'slug' => 'chattogram-division']);
         $districtA = District::create([
             'division_id' => $division->id, 'name' => 'চট্টগ্রাম জেলা',
-            'name_en' => 'Chattogram District', 'slug' => 'chattogram-district',
+            'slug' => 'chattogram-district',
         ]);
         $districtB = District::create([
             'division_id' => $division->id, 'name' => 'কুমিল্লা জেলা',
-            'name_en' => 'Cumilla District', 'slug' => 'cumilla-district',
+            'slug' => 'cumilla-district',
         ]);
 
         $viewed = $this->publishedSpeaker([
-            'name' => 'বেশি দেখা বক্তা', 'name_en' => 'Most Viewed Speaker',
-            'slug' => 'directory-most-viewed', 'category' => 'islamic',
+            'name' => 'বেশি দেখা বক্তা', 'slug' => 'directory-most-viewed', 'category' => 'islamic',
             'district_id' => $districtA->id, 'division_id' => $division->id,
             'views_count' => 500,
         ]);
         $booked = $this->publishedSpeaker([
-            'name' => 'বেশি বুকিং বক্তা', 'name_en' => 'Most Booked Speaker',
-            'slug' => 'directory-most-booked', 'category' => 'career',
+            'name' => 'বেশি বুকিং বক্তা', 'slug' => 'directory-most-booked', 'category' => 'career',
             'topics' => ['jobs'], 'district_id' => $districtB->id,
             'division_id' => $division->id, 'views_count' => 10,
         ]);
         $newest = $this->publishedSpeaker([
-            'name' => 'সবচেয়ে নতুন বক্তা', 'name_en' => 'Newest Speaker',
-            'slug' => 'directory-newest', 'category' => 'business',
+            'name' => 'সবচেয়ে নতুন বক্তা', 'slug' => 'directory-newest', 'category' => 'business',
             'topics' => ['marketing'], 'district_id' => $districtB->id,
             'division_id' => $division->id, 'views_count' => 0,
         ]);

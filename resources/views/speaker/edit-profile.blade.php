@@ -24,10 +24,6 @@
             <input id="designation" type="text" name="designation" value="{{ old('designation', $speaker->designation) }}" class="speaker-input">
         </div>
         <div>
-            <label for="designation_en" class="speaker-label">পদবি (ইংরেজি)</label>
-            <input id="designation_en" type="text" name="designation_en" value="{{ old('designation_en', $speaker->designation_en) }}" class="speaker-input">
-        </div>
-        <div>
             <label for="institution" class="speaker-label">বর্তমান প্রতিষ্ঠান</label>
             <input id="institution" type="text" name="institution" value="{{ old('institution', $speaker->institution) }}" class="speaker-input">
         </div>
@@ -193,10 +189,6 @@
         <div class="mt-5">
             <label for="bio" class="speaker-label">নিজের সম্পর্কে</label>
         <textarea id="bio" name="bio" rows="4" class="speaker-input">{{ old('bio', $speaker->bio) }}</textarea>
-    </div>
-        <div class="mt-5">
-            <label for="bio_en" class="speaker-label">নিজের সম্পর্কে (ইংরেজি)</label>
-        <textarea id="bio_en" name="bio_en" rows="4" class="speaker-input">{{ old('bio_en', $speaker->bio_en) }}</textarea>
     </div>
     </section>
     <div class="flex flex-wrap gap-2">

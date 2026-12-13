@@ -20,10 +20,6 @@
                         <input type="text" name="name" required value="{{ $plan->name }}" class="admin-input">
                     </div>
                     <div>
-                        <label class="admin-label">English name</label>
-                        <input type="text" name="name_en" value="{{ $plan->name_en }}" class="admin-input">
-                    </div>
-                    <div>
                         <label class="admin-label">মূল্য (৳) *</label>
                         <input type="number" name="price_bdt" required min="0" value="{{ $plan->price_bdt }}" class="admin-input">
                     </div>
@@ -55,10 +51,6 @@
         <div>
             <label class="admin-label">নাম *</label>
             <input type="text" name="name" required class="admin-input">
-        </div>
-        <div>
-            <label class="admin-label">English name</label>
-            <input type="text" name="name_en" class="admin-input">
         </div>
         <div>
             <label class="admin-label">মূল্য (৳) *</label>

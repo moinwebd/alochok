@@ -8,8 +8,7 @@ class CategoryTest extends AlochokTestCase
     {
         $islamic = $this->publishedSpeaker(['slug' => 'islamic-one', 'topics' => ['tafsir']]);
         $career = $this->publishedSpeaker([
-            'slug' => 'career-one', 'name' => 'ক্যারিয়ার বক্তা', 'name_en' => 'Career Speaker',
-            'category' => 'career', 'topics' => ['jobs'],
+            'slug' => 'career-one', 'name' => 'ক্যারিয়ার বক্তা', 'category' => 'career', 'topics' => ['jobs'],
         ]);
 
         $this->get(route('speakers.index'))->assertOk()
@@ -29,8 +28,7 @@ class CategoryTest extends AlochokTestCase
     public function test_topic_labels_follow_the_speakers_category(): void
     {
         $career = $this->publishedSpeaker([
-            'slug' => 'career-labels', 'name' => 'ক্যারিয়ার বক্তা', 'name_en' => 'Career Speaker',
-            'category' => 'career', 'topics' => ['jobs', 'planning'],
+            'slug' => 'career-labels', 'name' => 'ক্যারিয়ার বক্তা', 'category' => 'career', 'topics' => ['jobs', 'planning'],
         ]);
         $this->assertSame(['চাকরি ও সিভি', 'ক্যারিয়ার পরিকল্পনা'], $career->topicLabels());
         $this->assertSame('ক্যারিয়ার উপদেষ্টা', $career->categoryLabel());
@@ -44,8 +42,7 @@ class CategoryTest extends AlochokTestCase
     public function test_free_on_date_respects_category(): void
     {
         $career = $this->publishedSpeaker([
-            'slug' => 'career-free', 'name' => 'ক্যারিয়ার বক্তা', 'name_en' => 'Career Speaker',
-            'category' => 'career', 'topics' => ['jobs'],
+            'slug' => 'career-free', 'name' => 'ক্যারিয়ার বক্তা', 'category' => 'career', 'topics' => ['jobs'],
         ]);
         $this->get(route('speakers.free_on_date', ['category' => 'career']))->assertOk()
             ->assertSee($career->name);

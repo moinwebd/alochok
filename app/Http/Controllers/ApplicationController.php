@@ -74,7 +74,6 @@ class ApplicationController extends Controller
 
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'name_en' => 'nullable|string|max:255',
             'category' => ['nullable', Rule::in(array_keys(Speaker::CATEGORIES))],
             'designation' => 'nullable|string|max:255',
             'institution' => 'nullable|string|max:255',
@@ -112,7 +111,6 @@ class ApplicationController extends Controller
         $profile = [
             'user_id' => $user->id,
             'name' => $data['name'],
-            'name_en' => $data['name_en'] ?? null,
             'category' => $category,
             'designation' => $data['designation'] ?? null,
             'institution' => $data['institution'] ?? null,
@@ -137,7 +135,7 @@ class ApplicationController extends Controller
             $existingSpeaker->update($profile);
             $speaker = $existingSpeaker->fresh();
         } else {
-            $profile['slug'] = (Str::slug($data['name_en'] ?? '') ?: Str::slug($data['name']) ?: 'bokta')
+            $profile['slug'] = (Str::slug($data['name']) ?: 'bokta')
                 .'-'.Str::lower(Str::random(4));
             $speaker = Speaker::create($profile);
         }

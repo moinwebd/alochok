@@ -50,7 +50,6 @@ return [
 
     'attributes' => [
         'name' => 'নাম',
-        'name_en' => 'নাম (ইংরেজি)',
         'email' => 'ইমেইল',
         'password' => 'পাসওয়ার্ড',
         'password_confirmation' => 'পাসওয়ার্ড আবার',
@@ -77,7 +76,6 @@ return [
         'dates' => 'তারিখের তালিকা',
         // Speaker profile fields.
         'designation' => 'পদবি',
-        'designation_en' => 'পদবি (ইংরেজি)',
         'institution' => 'বর্তমান প্রতিষ্ঠান',
         'experience_years' => 'অভিজ্ঞতা (বছর)',
         'education_degree' => 'শিক্ষাগত যোগ্যতা (ডিগ্রি)',
@@ -86,7 +84,6 @@ return [
         'education_rows.*.degree' => 'ডিগ্রি',
         'education_rows.*.institution' => 'শিক্ষাপ্রতিষ্ঠান',
         'bio' => 'নিজের সম্পর্কে',
-        'bio_en' => 'নিজের সম্পর্কে (ইংরেজি)',
         'topics' => 'বিষয়',
         'fee_type' => 'ফি-এর ধরন',
         'fee_online' => 'অনলাইন ফি',

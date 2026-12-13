@@ -68,7 +68,7 @@ class Prospect extends Model
     ];
 
     protected $fillable = [
-        'name', 'name_en', 'slug', 'base_location', 'district_id',
+        'name', 'slug', 'base_location', 'district_id',
         'category', 'topics', 'facebook_url', 'youtube_url',
         'website_url', 'email', 'contact_route',
         'contact_route_status', 'contact_route_note', 'status',
@@ -152,7 +152,7 @@ class Prospect extends Model
     {
         static::creating(function (Prospect $prospect) {
             if (! $prospect->slug) {
-                $prospect->slug = \Illuminate\Support\Str::slug($prospect->name_en ?: $prospect->name);
+                $prospect->slug = \Illuminate\Support\Str::slug($prospect->name) ?: 'prospect-'.\Illuminate\Support\Str::random(6);
             }
             if ($prospect->verification_checklist === null) {
                 $prospect->verification_checklist = array_fill_keys(

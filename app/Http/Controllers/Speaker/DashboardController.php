@@ -588,7 +588,6 @@ class DashboardController extends Controller
 
         $data = $request->validate([
             'designation' => 'nullable|string|max:255',
-            'designation_en' => 'nullable|string|max:255',
             'institution' => 'nullable|string|max:255',
             'experience_years' => 'nullable|integer|min:0|max:80',
             'education_degree' => 'nullable|string|max:255',
@@ -598,7 +597,6 @@ class DashboardController extends Controller
             'education_rows.*.institution' => 'nullable|string|max:255',
             'district_id' => 'nullable|integer|exists:districts,id',
             'bio' => 'nullable|string|max:3000',
-            'bio_en' => 'nullable|string|max:3000',
             'topics' => 'nullable|array',
             'topics.*' => 'in:'.implode(',', $topicKeys),
             'fee_type' => 'nullable|in:free,fixed,negotiable',

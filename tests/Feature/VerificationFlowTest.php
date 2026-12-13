@@ -16,7 +16,6 @@ class VerificationFlowTest extends AlochokTestCase
         // Speaker applies.
         $response = $this->actingAs($speakerUser)->post('/abedon', [
             'name' => 'পরীক্ষা বক্তা',
-            'name_en' => 'Test Speaker',
             'designation' => 'খতিব',
             'topics' => ['tafsir'],
         ]);
@@ -85,8 +84,7 @@ class VerificationFlowTest extends AlochokTestCase
 
         $this->actingAs($speakerUser)->post('/abedon', [
             'name' => 'পরীক্ষা বক্তা',
-            'name_en' => 'Test Speaker',
-        ]);
+            ]);
 
         $application = VerificationApplication::latest()->first();
         $this->assertTrue($application->duplicate_warning);

@@ -73,7 +73,6 @@
     <form method="POST" action="{{ route('admin.blog.category.store') }}" class="admin-filter-bar mt-4">
         @csrf
         <input type="text" name="name" required placeholder="নতুন ক্যাটাগরির নাম *" class="admin-input mt-0 w-full sm:w-64">
-        <input type="text" name="name_en" placeholder="English name" class="admin-input mt-0 w-full sm:w-56">
         <button type="submit" class="btn-primary btn-sm">ক্যাটাগরি যোগ করুন</button>
     </form>
 </section>
