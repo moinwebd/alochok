@@ -11,11 +11,45 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const toggle = document.querySelector('[data-nav-toggle]');
     const nav = document.querySelector('[data-mobile-nav]');
+    const navBackdrop = document.querySelector('[data-mobile-nav-backdrop]');
     if (toggle && nav) {
-        toggle.addEventListener('click', () => {
-            const hidden = nav.classList.toggle('hidden');
-            toggle.setAttribute('aria-expanded', String(!hidden));
+        let navOpen = false;
+        const setMobileNav = (open, { focusToggle = false } = {}) => {
+            navOpen = open;
+            nav.classList.toggle('is-open', open);
+            nav.setAttribute('aria-hidden', String(!open));
+            if (open) nav.removeAttribute('inert');
+            else nav.setAttribute('inert', '');
+            toggle.setAttribute('aria-expanded', String(open));
+            toggle.setAttribute('aria-label', open ? 'মেনু বন্ধ করুন' : 'মেনু খুলুন');
+            document.body.style.overflow = open ? 'hidden' : '';
+            if (navBackdrop) {
+                if (open) {
+                    navBackdrop.hidden = false;
+                    requestAnimationFrame(() => navBackdrop.classList.add('is-open'));
+                } else {
+                    navBackdrop.classList.remove('is-open');
+                    window.setTimeout(() => {
+                        if (!navOpen) navBackdrop.hidden = true;
+                    }, 220);
+                }
+            }
+            if (focusToggle) toggle.focus();
+        };
+        nav.setAttribute('inert', '');
+        toggle.addEventListener('click', () => setMobileNav(!navOpen));
+        navBackdrop?.addEventListener('click', () => setMobileNav(false));
+        nav.querySelectorAll('a').forEach((link) => {
+            link.addEventListener('click', () => setMobileNav(false));
         });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && navOpen) {
+                setMobileNav(false, { focusToggle: true });
+            }
+        });
+        window.addEventListener('resize', () => {
+            if (navOpen && window.innerWidth >= 1024) setMobileNav(false);
+        }, { passive: true });
     }
 
     // Speaker directory: subject options follow the selected
@@ -225,6 +259,12 @@ document.addEventListener('DOMContentLoaded', () => {
         document.addEventListener('click', (event) => {
             if (accountMenu?.open && !accountMenu.contains(event.target)) {
                 accountMenu.open = false;
+            }
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && accountMenu?.open) {
+                accountMenu.open = false;
+                accountMenu.querySelector('summary')?.focus();
             }
         });
 

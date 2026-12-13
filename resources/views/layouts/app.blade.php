@@ -36,7 +36,7 @@
     <header class="site-header" data-site-header>
         <div class="mx-auto flex max-w-6xl flex-nowrap items-center justify-between gap-2 px-4 py-3 sm:px-6 xl:gap-3">
             <a href="{{ route('home') }}" class="flex shrink-0 items-center" aria-label="আলোচক — হোম">
-                <img src="{{ asset('images/logo.png') }}" srcset="{{ asset('images/logo.png') }} 1x, {{ asset('images/logo@2x.png') }} 2x" alt="আলোচক" class="h-9 w-auto xl:h-10" width="640" height="136">
+                <img src="{{ asset('images/logo.png') }}" srcset="{{ asset('images/logo.png') }} 1x, {{ asset('images/logo@2x.png') }} 2x" alt="আলোচক" class="h-8 w-auto" width="640" height="136">
             </a>
             <nav class="hidden shrink-0 items-center gap-0.5 lg:flex xl:gap-1.5" aria-label="{{ __('ui.nav.main') }}">
                 @foreach($navLinks as $link)
@@ -46,7 +46,7 @@
             <div class="flex shrink-0 items-center gap-1.5 xl:gap-2">
                 @auth
                     <a href="{{ route('chat.index') }}" class="btn-outline btn-sm hidden sm:inline-block">চ্যাট</a>
-                    <a href="{{ route('notifications.index') }}" class="btn-outline btn-sm" aria-label="{{ __('ui.nav.notifications') }}">
+                    <a href="{{ route('notifications.index') }}" class="btn-outline btn-sm hidden sm:inline-flex" aria-label="{{ __('ui.nav.notifications') }}">
                         বিজ্ঞপ্তি @if($unreadCount > 0) ({{ $unreadCount }}) @endif
                     </a>
                     @if(auth()->user()->isAdmin())
@@ -58,22 +58,23 @@
                     @elseif(auth()->user()->isOrganiser())
                         <a href="{{ route('organiser.dashboard') }}" class="btn-outline btn-sm hidden sm:inline-block">{{ __('ui.nav.my_dashboard') }}</a>
                     @endif
-                    <form method="POST" action="{{ route('logout') }}" class="inline">
+                    <form method="POST" action="{{ route('logout') }}" class="hidden sm:inline">
                         @csrf
                         <button type="submit" class="btn-outline btn-sm">{{ __('ui.nav.logout') }}</button>
                     </form>
                 @else
                     <a href="{{ route('login') }}" class="btn-outline btn-sm">{{ __('ui.nav.login') }}</a>
-                    <a href="{{ route('register') }}" class="btn-primary btn-sm">{{ __('ui.nav.register') }}</a>
+                    <a href="{{ route('register') }}" class="btn-primary btn-sm hidden sm:inline-flex">{{ __('ui.nav.register') }}</a>
                 @endauth
-                <button type="button" data-nav-toggle aria-expanded="false" aria-label="মেনু" class="btn-outline btn-sm lg:hidden">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                <button type="button" data-nav-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="মেনু খুলুন" class="btn-outline btn-sm nav-toggle lg:hidden">
+                    <svg class="nav-toggle-open h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                    <svg class="nav-toggle-close h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
                     <span class="sr-only">মেনু</span>
                 </button>
             </div>
         </div>
-        <div data-mobile-nav class="hidden border-t border-line bg-white px-4 py-3 sm:px-6 lg:hidden">
-            <nav aria-label="{{ __('ui.nav.main') }}">
+        <div id="mobile-nav" data-mobile-nav class="mobile-nav lg:hidden" aria-hidden="true">
+            <nav class="mobile-nav-inner" aria-label="{{ __('ui.nav.main') }}">
                 @foreach($navLinks as $link)
                     <a href="{{ route($link['route']) }}" @class(['flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50', 'bg-emerald-100 font-bold text-emerald-950' => $link['active']]) @if($link['active']) aria-current="page" @endif>{{ $link['label'] }}</a>
                 @endforeach
@@ -89,10 +90,20 @@
                     @endif
                     <a href="{{ route('chat.index') }}" class="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50">চ্যাট</a>
                     <a href="{{ route('notifications.index') }}" class="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-base font-semibold text-emerald-950/80 transition hover:bg-emerald-50">বিজ্ঞপ্তি @if($unreadCount > 0) ({{ $unreadCount }}) @endif</a>
+                    <form method="POST" action="{{ route('logout') }}" class="mt-2 border-t border-line pt-2">
+                        @csrf
+                        <button type="submit" class="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-base font-semibold text-red-700 transition hover:bg-red-50">{{ __('ui.nav.logout') }}</button>
+                    </form>
+                @else
+                    <div class="mt-2 grid grid-cols-2 gap-2 border-t border-line pt-3">
+                        <a href="{{ route('login') }}" class="btn-outline">{{ __('ui.nav.login') }}</a>
+                        <a href="{{ route('register') }}" class="btn-primary">{{ __('ui.nav.register') }}</a>
+                    </div>
                 @endauth
             </nav>
         </div>
     </header>
+    <button type="button" data-mobile-nav-backdrop class="mobile-nav-backdrop lg:hidden" aria-label="মেনু বন্ধ করুন" tabindex="-1" hidden></button>
 
     <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
         @if(session('status'))
@@ -114,7 +125,7 @@
         <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-3 sm:px-6">
             <div>
                 <a href="{{ route('home') }}" class="inline-flex" aria-label="আলোচক — হোম">
-                    <img src="{{ asset('images/logo-light.png') }}" srcset="{{ asset('images/logo-light.png') }} 1x, {{ asset('images/logo-light@2x.png') }} 2x" alt="আলোচক" class="h-12 w-auto" width="640" height="136" loading="lazy">
+                    <img src="{{ asset('images/logo-light.png') }}" srcset="{{ asset('images/logo-light.png') }} 1x, {{ asset('images/logo-light@2x.png') }} 2x" alt="আলোচক" class="h-10 w-auto" width="640" height="136" loading="lazy">
                 </a>
                 <p class="mt-3 max-w-xs text-sm leading-relaxed text-emerald-100/80">{{ __('ui.footer.tagline') }}</p>
             </div>

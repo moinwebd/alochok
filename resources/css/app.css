@@ -519,6 +519,75 @@
         flex-shrink: 0;
     }
 
+    /* ---------- Mobile menu (below lg) ----------
+       Slide/fade panel anchored under the sticky header, over a
+       dim backdrop. The panel scrolls itself on short screens;
+       body scroll is locked by JS while it is open. Closed state
+       is visibility:hidden so links leave the tab order. */
+    .site-header {
+        position: sticky;
+    }
+
+    .nav-toggle .nav-toggle-close {
+        display: none;
+    }
+
+    .nav-toggle[aria-expanded='true'] .nav-toggle-open {
+        display: none;
+    }
+
+    .nav-toggle[aria-expanded='true'] .nav-toggle-close {
+        display: block;
+    }
+
+    .mobile-nav {
+        position: absolute;
+        top: 100%;
+        right: 0;
+        left: 0;
+        border-bottom: 1px solid #e7e5dc;
+        background: #ffffff;
+        box-shadow: 0 24px 40px rgba(18, 61, 53, 0.14);
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-0.5rem);
+        transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s linear 0.22s;
+    }
+
+    .mobile-nav.is-open {
+        opacity: 1;
+        visibility: visible;
+        transform: translateY(0);
+        transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s;
+    }
+
+    .mobile-nav-inner {
+        max-height: calc(100dvh - 4.5rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0.75rem 1rem 1rem;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    @media (min-width: 640px) {
+        .mobile-nav-inner {
+            padding-inline: 1.5rem;
+        }
+    }
+
+    .mobile-nav-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        background: rgba(10, 39, 33, 0.45);
+        opacity: 0;
+        transition: opacity 0.22s ease;
+    }
+
+    .mobile-nav-backdrop.is-open {
+        opacity: 1;
+    }
+
     /* ---------- Homepage hero ----------
        Asymmetric editorial hero: copy + search on the left, a
        deep-emerald "verification ledger" panel on the right listing
@@ -1388,12 +1457,36 @@
 
     .dashboard-breadcrumb {
         display: flex;
+        min-width: 0;
         align-items: center;
         gap: 0.375rem;
+        overflow: hidden;
         color: #6b736c;
         font-size: 0.8125rem;
         line-height: 1.35;
         white-space: nowrap;
+    }
+
+    .dashboard-breadcrumb > * {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Very small screens: title only in the topbar, breadcrumb
+       returns from sm up — keeps menu/bell/account uncrowded. */
+    @media (max-width: 479.98px) {
+        .dashboard-breadcrumb {
+            display: none;
+        }
+
+        .dashboard-topbar {
+            gap: 0.5rem;
+            padding-inline: 0.75rem;
+        }
+
+        .dashboard-account-dropdown {
+            width: min(13rem, calc(100vw - 1.5rem));
+        }
     }
 
     .dashboard-icon-button {

@@ -89,7 +89,7 @@ class DashboardLayoutTest extends AlochokTestCase
             $html
         );
         $this->assertStringContainsString('data-nav-toggle', $html);
-        $this->assertStringContainsString('btn-outline btn-sm lg:hidden', $html);
+        $this->assertStringContainsString('btn-outline btn-sm nav-toggle lg:hidden', $html);
         $this->assertStringNotContainsString('xl:flex', $html);
         $this->assertStringNotContainsString('2xl:inline-block', $html);
         $this->assertStringNotContainsString('max-w-7xl', $html);
