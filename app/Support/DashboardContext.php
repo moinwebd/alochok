@@ -310,6 +310,7 @@ class DashboardContext
                     $this->item('পেমেন্ট', route('admin.payments.index'), 'wallet', str_starts_with($route, 'admin.payments.'), BookingPayment::pending()->count(), 'admin-payments'),
                 ]],
                 ['label' => 'সিস্টেম', 'items' => [
+                    $this->item('ব্যবহারকারী', route('admin.users.index'), 'users', str_starts_with($route, 'admin.users.')),
                     $this->item('কার্যক্রম লগ', route('admin.activity.index'), 'activity', str_starts_with($route, 'admin.activity.')),
                     $this->item('ওয়েবসাইট দেখুন', route('home'), 'globe', false),
                 ]],
@@ -371,7 +372,10 @@ class DashboardContext
         $sections = [
             ['label' => 'প্রধান মেনু', 'items' => $mainItems],
         ];
-        if ($hasProfile) {
+        // Assistants do not buy premium or see payment reports
+        // (audit H7) — hide the financial section for a profile
+        // this account only assists.
+        if ($hasProfile && ! ($selected && $this->user->assistsSpeaker($selected))) {
             $sections[] = ['label' => 'আর্থিক', 'items' => [
                 $this->item('প্রিমিয়াম ও পেমেন্ট', route('speaker.premium.index'), 'premium', $route === 'speaker.premium.index'),
                 $this->item('মাসের রিপোর্ট', route('speaker.premium.report'), 'report', $route === 'speaker.premium.report'),

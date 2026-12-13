@@ -63,9 +63,11 @@ class LogoFaviconPwaTest extends AlochokTestCase
     {
         $sw = file_get_contents(public_path('sw.js'));
 
-        $this->assertStringContainsString('alochok-v1', $sw);
+        $this->assertStringContainsString('alochok-v2', $sw);
         $this->assertStringContainsString('/offline', $sw);
-        foreach (['/chat', '/notifications', '/login', '/bokta/dashboard'] as $private) {
+        // Real private routes (audit LOW): notifications live at
+        // /biggopti, not /notifications.
+        foreach (['/chat', '/biggopti', '/login', '/bokta/dashboard', '/email', '/opekkha', '/proshno'] as $private) {
             $this->assertStringContainsString("'".$private."'", $sw);
         }
         // Non-GET requests are never handled.

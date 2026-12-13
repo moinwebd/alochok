@@ -26,6 +26,9 @@
                 <p class="admin-meta mt-1">কমিশন (খসড়া): {{ $payment->commission_percent }}% — ৳{{ number_format($payment->commission_amount_bdt ?? 0) }}</p>
             @endif
             @if($payment->admin_notes)<p class="admin-meta mt-1">অ্যাডমিনের মন্তব্য: {{ $payment->admin_notes }}</p>@endif
+            @if($payment->status === 'refunded')
+                <p class="admin-meta mt-1">ফেরত: ৳{{ number_format($payment->refund_amount_bdt ?? $payment->amount_bdt) }}@if($payment->refund_method) · {{ $payment->refund_method === 'bkash' ? 'বিকাশ' : 'নগদ' }}@endif @if($payment->refund_trx_id) · ফেরতের TrxID: {{ $payment->refund_trx_id }}@endif @if($payment->refunded_at) · {{ $payment->refunded_at->format('d M Y') }}@endif</p>
+            @endif
             @if($payment->status === 'approved' && $payment->booking->status === 'cancelled')
                 <p class="mt-3 rounded-xl border border-amber-200 bg-amber-100 px-3 py-2 font-semibold text-amber-900">বুকিং বাতিল হয়েছে — অগ্রিম ফেরতের সিদ্ধান্ত বাকি।</p>
             @endif
@@ -34,7 +37,7 @@
                     <form method="POST" action="{{ route('admin.payments.approve', $payment) }}" class="flex flex-wrap items-center gap-2">
                         @csrf
                         <label class="flex items-center gap-2 text-sm font-semibold text-emerald-950">কমিশন % (খসড়া)
-                            <input type="number" step="0.01" min="0" max="100" name="commission_percent" value="{{ $payment->booking->commission_percent }}" class="admin-input mt-0 w-24">
+                            <input type="number" step="0.01" min="0" max="10" name="commission_percent" value="{{ $payment->booking->commission_percent }}" class="admin-input mt-0 w-24">
                         </label>
                         <button type="submit" class="btn-primary btn-sm">অনুমোদন করুন</button>
                     </form>
@@ -47,6 +50,13 @@
             @elseif($payment->status === 'approved')
                 <form method="POST" action="{{ route('admin.payments.refund', $payment) }}" class="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
                     @csrf
+                    <input type="number" name="refund_amount_bdt" min="1" max="{{ $payment->amount_bdt }}" placeholder="ফেরতের পরিমাণ (খালি = পুরোটা)" class="admin-input mt-0 w-44">
+                    <select name="refund_method" class="admin-input mt-0 w-28">
+                        <option value="">মাধ্যম</option>
+                        <option value="bkash">বিকাশ</option>
+                        <option value="nagad">নগদ</option>
+                    </select>
+                    <input type="text" name="refund_trx_id" placeholder="ফেরতের TrxID" class="admin-input mt-0 w-40">
                     <input type="text" name="admin_notes" placeholder="ফেরতের কারণ" class="admin-input mt-0 min-w-0 flex-1 sm:w-56 sm:flex-none">
                     <button type="submit" class="btn-outline btn-sm">ফেরত দেওয়া হয়েছে</button>
                 </form>

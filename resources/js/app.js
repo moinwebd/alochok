@@ -1,5 +1,3 @@
-import './bootstrap';
-
 // Mobile navigation toggle.
 document.addEventListener('DOMContentLoaded', () => {
     // Sticky header gains a soft shadow once the page scrolls.

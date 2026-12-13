@@ -21,7 +21,7 @@ class PremiumTest extends AlochokTestCase
 
     public function test_request_then_admin_approval_activates_premium(): void
     {
-        $speaker = $this->publishedSpeaker();
+        $speaker = $this->makePremiumEligible($this->publishedSpeaker());
         $plan = $this->premiumPlan();
         $admin = $this->admin();
 
@@ -56,7 +56,7 @@ class PremiumTest extends AlochokTestCase
 
     public function test_admin_reject_keeps_speaker_free(): void
     {
-        $speaker = $this->publishedSpeaker();
+        $speaker = $this->makePremiumEligible($this->publishedSpeaker());
         $plan = $this->premiumPlan();
         $this->actingAs($speaker->user)->post(route('speaker.premium.store'), [
             'premium_plan_id' => $plan->id,

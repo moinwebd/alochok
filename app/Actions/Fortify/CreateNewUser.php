@@ -25,6 +25,10 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $this->passwordRules(),
             'role' => ['required', Rule::in(['organiser', 'speaker'])],
             'phone' => ['nullable', 'string', 'max:20'],
+            // Honeypot: invisible to people, bots fill it in.
+            'website' => ['prohibited'],
+        ], [
+            'website.prohibited' => 'ফরমটি আবার যাচাই করে পাঠান।',
         ])->validate();
 
         return User::create([

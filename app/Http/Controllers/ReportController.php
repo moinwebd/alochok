@@ -17,6 +17,10 @@ class ReportController extends Controller
         $data = $request->validate([
             'reason' => 'required|string|max:255',
             'details' => 'nullable|string|max:1000',
+            // Honeypot: invisible to people, bots fill it in.
+            'website' => 'prohibited',
+        ], [
+            'website.prohibited' => 'ফরমটি আবার যাচাই করে পাঠান।',
         ]);
 
         Report::create([

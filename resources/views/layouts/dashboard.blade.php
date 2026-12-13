@@ -8,11 +8,12 @@
     @include('partials.brand-head')
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
 </head>
 <body class="bg-paper font-sans text-ink">
+<a href="#main-content" class="skip-link">মূল বিষয়বস্তুতে যান</a>
 @php
     $dashboard = \App\Support\DashboardContext::fromRequest(request(), trim($__env->yieldContent('dashboard_area')) ?: null);
     $dashboardUser = $dashboard->user();
@@ -144,7 +145,13 @@
             </details>
         </header>
 
-        <main class="dashboard-content">
+        <main id="main-content" tabindex="-1" class="dashboard-content">
+            @if(! $dashboardUser->isAdmin() && ! $dashboardUser->hasVerifiedEmail())
+                <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900" role="status">
+                    আপনার ইমেইল এখনো যাচাই করা হয়নি — বুকিং অনুরোধ ও যাচাই আবেদনের আগে ইমেইল যাচাই করুন।
+                    <a href="{{ route('verification.notice') }}" class="font-semibold underline">ইমেইল যাচাই করুন</a>
+                </div>
+            @endif
             @if(session('status'))
                 <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900" role="status">{{ session('status') }}</div>
             @endif

@@ -6,7 +6,7 @@ identity, designation, degrees, demo links and fees, plus the core
 feature: a **24-month booking calendar with reminders**, so people can
 find the real person and avoid fake pages and fraud.
 
-- Phase 1 (this repo): Laravel 12, Bengali-first + English, verification
+- Phase 1 (this repo): Laravel 12, Bengali-only UI, verification
   centre (4 steps), 24-month calendar, booking requests with 72-hour
   holds, waitlist, in-app chat, verified-only reviews, admin panel.
 - Phase 2 (this repo): blog + Q&A, premium profiles (draft prices,
@@ -49,8 +49,9 @@ php artisan serve
   (local default in `.env.example`: change it; default admin login is
   `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env` — placeholders only,
   change before any live deploy.)
-- Tests: `php artisan test` (SQLite in-memory, no real mail — the log
-  driver is used locally).
+- Tests: `php artisan test` — 329 passed (2,411 assertions) as of
+  the 13 Dec 2026 audit-fix area C branch (SQLite in-memory, queue
+  sync + array mail in testing, no real mail).
 
 On Windows (Moin's PC): double-click `update.bat` after `git pull`
 — it runs composer install, migrate, storage:link, the new seeders
@@ -72,9 +73,68 @@ On Windows (Moin's PC): double-click `update.bat` after `git pull`
   `storage/logs/laravel.log`-এ লেখা হয়); ওয়েবসাইটের ভেতরের
   বিজ্ঞপ্তি (বেল আইকন) ঠিকই আসবে। Live-এ আসল SMTP বসালে ইমেইলও যাবে।
 
+## লাইভে যাওয়ার চেকলিস্ট (Deploy checklist — সিদ্ধান্ত বাকি)
+
+কোড প্রস্তুত, কিন্তু নিচের সিদ্ধান্তগুলো মইনের — এগুলো ছাড়া লাইভে
+যাওয়া যাবে না। কোনোটাই অনুমান করে বসানো হয়নি; `.env.example`-এ
+সব চলক খালি placeholder হিসেবে আছে।
+
+- [ ] **ডোমেইন + হোস্টিং** ঠিক করা (আলাদা সার্ভার নাকি বিদ্যমান VPS)
+      এবং `.env`-এ `APP_URL`-এ আসল ডোমেইন বসানো
+- [ ] **HTTPS** চালু করা (সার্টিফিকেট + HSTS); `APP_DEBUG=false`,
+      `APP_ENV=production`
+- [ ] **Cron**: প্রতি মিনিটে `php artisan schedule:run` — রিমাইন্ডার,
+      হোল্ড ছাড়া, পুনঃযাচাই ও প্রতিদিনের ব্যাকআপ এতে চলে
+- [ ] **Queue worker**: `php artisan queue:work --tries=3`
+      (supervisor/systemd দিয়ে সবসময় চালু) — সব বিজ্ঞপ্তি ও
+      যোগাযোগ-মেইল queue দিয়ে যায়; worker না থাকলে মেইল/বিজ্ঞপ্তি
+      আটকে থাকবে। ব্যর্থ job `failed_jobs` টেবিলে জমে
+- [ ] **SMTP**: আসল মেইল সার্ভারের তথ্য `.env`-এ বসিয়ে
+      `MAIL_MAILER=smtp` করা (নইলে পাসওয়ার্ড রিসেট বন্ধ) এবং
+      পরীক্ষামূলক মেইল পাঠিয়ে যাচাই করা
+- [ ] **অ্যাডমিন slug + পাসওয়ার্ড** বদলানো (`ADMIN_PATH`,
+      `ADMIN_PASSWORD` — placeholder চলবে না)
+- [ ] **নমুনা ডেটা সরানো**: ৫ নমুনা বক্তা + নমুনা ব্লগ পোস্ট মুছে
+      ফেলা (sitemap থেকেও যাবে), production-এ seeder না চালানো
+- [ ] **আসল দাম + নম্বর**: প্রিমিয়ামের চূড়ান্ত মূল্য (এখন খসড়া),
+      কমিশনের হার, বিকাশ/নগদ গ্রহণকারী নম্বর (`BKASH_NUMBER`,
+      `NAGAD_NUMBER`)
+- [ ] **ব্যাকআপের অফসাইট গন্তব্য** ঠিক করা (নিচের অংশ দেখুন) —
+      ততদিন ব্যাকআপ শুধু একই সার্ভারে থাকে
+- [ ] **ডেটাবেস সিদ্ধান্ত**: SQLite (WAL চালু আছে) নাকি MySQL
+      (config তৈরি, `.env` বদলালেই হবে)
+- [ ] `php artisan migrate --force`, `npm run build`,
+      `php artisan storage:link`, cache/config optimize, তারপর
+      হোম/ডিরেক্টরি/লগইন/sitemap smoke test
+
+## ব্যাকআপ (Backup)
+
+`php artisan alochok:backup` — ডেটাবেসের consistent কপি (SQLite-এ
+`VACUUM INTO`, MySQL-এ `mysqldump`) + private নথি (NID/সার্টিফিকেট)
++ public আপলোড (ছবি) এক zip-এ `storage/app/backups/`-এ রাখে
+(ওয়েব থেকে পাওয়া যায় না), সর্বশেষ ১৪টি রেখে পুরনো মোছে
+(`BACKUP_KEEP` দিয়ে বদলানো যায়)। Scheduler প্রতিদিন রাত ৩:৩০-এ
+চালায় — cron চালু থাকলেই হবে।
+
+⚠️ **অফসাইট কপি এখনো নেই**: ব্যাকআপ একই সার্ভারে থাকে, সার্ভার
+হারালে ব্যাকআপও হারাবে। গন্তব্য (অন্য সার্ভার/cloud/PC) মইনের
+সিদ্ধান্ত বাকি — `BACKUP_OFFSITE_*` চলক খালি রাখা আছে। ফেরত আনা
+(restore) মানে zip খুলে ডেটাবেস ফাইল ও আপলোড ফোল্ডার জায়গামতো
+বসানো; লাইভের আগে একবার restore পরীক্ষা করা উচিত।
+
+## পারফরম্যান্স নোট
+
+ডিরেক্টরি/হোম/free-on-date-এর ranking ফলাফল (বক্তাদের ID-ক্রম)
+৫ মিনিট cache হয় — filter + তারিখ অনুযায়ী আলাদা, বক্তা/প্রিমিয়াম
+বদলালেই সঙ্গে সঙ্গে invalid হয়। Ranking-এর নিয়ম অপরিবর্তিত:
+প্রিমিয়াম মূল তালিকায় পয়েন্ট পায় না, আসল বক্তা নমুনার আগে,
+সমানদের মধ্যে প্রতিদিন ঘূর্ণন। `CACHE_STORE=file` (বা Redis)
+রাখলে cache SQLite ফাইলের ওপর চাপ ফেলে না।
+
+
 ## Phase 2 covers
 
-- **Blog:** posts (Bengali-first + English), categories, admin CRUD
+- **Blog:** posts (Bengali), categories, admin CRUD
   with publish/draft, featured image ≤200KB (JPEG/PNG/WebP), public
   list + post pages with per-post meta, sitemap entries and JSON-LD
   (BlogPosting). Seed: 2 clearly-marked SAMPLE posts only
@@ -214,7 +274,8 @@ On Windows (Moin's PC): double-click `update.bat` after `git pull`
 
 ## Tech
 
-Laravel 12, PHP 8.3, Fortify (auth), SQLite for local dev (MySQL
-config for live comes later), Tailwind CSS v4 + Vite, Hind Siliguri
-+ Manrope. Design: warm paper, forest green + gold, no gradients,
-no emoji icons.
+Laravel 12, PHP 8.3, Fortify (auth), SQLite for local dev (WAL +
+busy_timeout; MySQL config ready for live if Moin chooses it),
+Tailwind CSS v4 + Vite, Hind Siliguri (Bengali) + Noto Sans Bengali
+(fallback) + Inter (Latin). Design: warm paper, forest green +
+gold, no gradients, no emoji icons.

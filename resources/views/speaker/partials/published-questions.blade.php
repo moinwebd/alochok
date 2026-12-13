@@ -13,14 +13,16 @@
                     <input type="hidden" name="question_id" value="{{ $question->id }}">
                     <label for="published-answer-{{ $question->id }}" class="speaker-label">উত্তর সম্পাদনা করুন *</label>
                     <textarea id="published-answer-{{ $question->id }}" name="answer" rows="3" required maxlength="5000" class="speaker-input">{{ (string) old('question_id') === (string) $question->id ? old('answer') : $question->answer }}</textarea>
-                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked((string) old('question_id') === (string) $question->id ? old('speaker_consent') : true)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>
+                    @unless(auth()->user()->assistsSpeaker($speaker))<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked((string) old('question_id') === (string) $question->id ? old('speaker_consent') : true)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>@endunless
                     <button type="submit" class="btn-primary btn-sm">উত্তর হালনাগাদ করুন</button>
                 </form>
+                @unless(auth()->user()->assistsSpeaker($speaker))
                 <form method="POST" action="{{ route('questions.consent', $question) }}" data-confirm="প্রকাশের অনুমতি তুলে নিতে চান? উত্তরটি প্রোফাইল থেকে নেমে যাবে।" class="mt-2">
                     @csrf
                     <input type="hidden" name="speaker_consent" value="0">
                     <button type="submit" class="btn-outline-danger btn-sm">প্রকাশের অনুমতি তুলে নিন</button>
                 </form>
+                @endunless
             </li>
         @endforeach
     </ul>

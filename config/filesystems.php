@@ -33,7 +33,25 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // NOT served: this root holds verification documents
+            // (see 'private' disk below); a signed-URL route over
+            // it is an unnecessary exposure. Public images live on
+            // the 'public' disk behind the storage symlink.
+            'serve' => false,
+            'throw' => false,
+            'report' => false,
+        ],
+
+        // Verification documents (NID / certificates). Private root
+        // OUTSIDE the public symlink, no URL, never served directly:
+        // the only way in is the admin-only download route
+        // (Admin\VerificationController::document). Audit C1: this
+        // disk was missing entirely, so document uploads crashed.
+        'private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'serve' => false,
+            'visibility' => 'private',
             'throw' => false,
             'report' => false,
         ],

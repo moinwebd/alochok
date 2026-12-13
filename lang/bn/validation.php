@@ -1,10 +1,10 @@
 <?php
 
 /*
- * Bengali validation messages. The framework ships English validation
- * messages in vendor; this file provides Bengali ones for the rules
- * the public forms use. Rules not listed here fall back to the
- * English framework messages via APP_FALLBACK_LOCALE=en.
+ * Bengali validation messages. Locale and fallback are both pinned
+ * to bn (config/app.php), so every rule the app uses needs a
+ * Bengali message here — otherwise the raw validation.xxx key
+ * would show to the user (audit M11).
  */
 
 return [
@@ -34,6 +34,7 @@ return [
         'numeric' => ':attribute :min থেকে :max-এর মধ্যে হতে হবে।',
         'string' => ':attribute :min থেকে :max অক্ষরের মধ্যে হতে হবে।',
         'array' => ':attribute-তে :min থেকে :maxটি উপাদান থাকতে হবে।',
+        'file' => ':attribute :min থেকে :max কিলোবাইটের মধ্যে হতে হবে।',
     ],
     'date' => ':attribute সঠিক তারিখ হতে হবে।',
     'after_or_equal' => ':attribute :date অথবা তার পরের তারিখ হতে হবে।',
@@ -47,6 +48,72 @@ return [
     'file' => ':attribute ফাইল হতে হবে।',
     'digits' => ':attribute :digits অঙ্কের সংখ্যা হতে হবে।',
     'regex' => ':attribute সঠিক নয়।',
+
+    'date_format' => ':attribute সঠিক তারিখের ফরম্যাটে হতে হবে।',
+    'after' => ':attribute :date-এর পরের তারিখ হতে হবে।',
+    'before' => ':attribute :date-এর আগের তারিখ হতে হবে।',
+    'gt' => [
+        'numeric' => ':attribute :value-এর বেশি হতে হবে।',
+        'string' => ':attribute :value অক্ষরের বেশি হতে হবে।',
+        'array' => ':attribute-তে :valueটির বেশি উপাদান থাকতে হবে।',
+        'file' => ':attribute :value কিলোবাইটের বেশি হতে হবে।',
+    ],
+    'gte' => [
+        'numeric' => ':attribute অন্তত :value হতে হবে।',
+        'string' => ':attribute অন্তত :value অক্ষরের হতে হবে।',
+        'array' => ':attribute-তে অন্তত :valueটি উপাদান থাকতে হবে।',
+        'file' => ':attribute অন্তত :value কিলোবাইট হতে হবে।',
+    ],
+    'lt' => [
+        'numeric' => ':attribute :value-এর কম হতে হবে।',
+        'string' => ':attribute :value অক্ষরের কম হতে হবে।',
+        'array' => ':attribute-তে :valueটির কম উপাদান থাকতে হবে।',
+        'file' => ':attribute :value কিলোবাইটের কম হতে হবে।',
+    ],
+    'lte' => [
+        'numeric' => ':attribute সর্বোচ্চ :value হতে পারে।',
+        'string' => ':attribute সর্বোচ্চ :value অক্ষরের হতে পারে।',
+        'array' => ':attribute-তে সর্বোচ্চ :valueটি উপাদান থাকতে পারে।',
+        'file' => ':attribute সর্বোচ্চ :value কিলোবাইট হতে পারে।',
+    ],
+    'size' => [
+        'numeric' => ':attribute ঠিক :size হতে হবে।',
+        'string' => ':attribute ঠিক :size অক্ষরের হতে হবে।',
+        'array' => ':attribute-তে ঠিক :sizeটি উপাদান থাকতে হবে।',
+        'file' => ':attribute ঠিক :size কিলোবাইট হতে হবে।',
+    ],
+    'current_password' => 'বর্তমান পাসওয়ার্ডটি সঠিক নয়।',
+    'password' => [
+        'letters' => ':attribute-এ অন্তত একটি অক্ষর থাকতে হবে।',
+        'numbers' => ':attribute-এ অন্তত একটি সংখ্যা থাকতে হবে।',
+        'mixed' => ':attribute-এ বড় ও ছোট হাতের অক্ষর থাকতে হবে।',
+        'symbols' => ':attribute-এ অন্তত একটি চিহ্ন থাকতে হবে।',
+        'uncompromised' => 'এই :attribute আগেই ফাঁস হয়েছে — অন্য পাসওয়ার্ড দিন।',
+    ],
+    'same' => ':attribute ও :other এক হতে হবে।',
+    'different' => ':attribute ও :other আলাদা হতে হবে।',
+    'distinct' => ':attribute-তে একই মান দুবার দেওয়া যাবে না।',
+    'accepted' => ':attribute মেনে নিতে হবে।',
+    'declined' => ':attribute মেনে নেওয়া যাবে না।',
+    'required_if' => ':other :value হলে :attribute দিতে হবে।',
+    'required_unless' => ':other :value না হলে :attribute দিতে হবে।',
+    'required_without_all' => ':values-এর কোনোটিই না থাকলে :attribute দিতে হবে।',
+    'required_with_all' => ':values থাকলে :attribute দিতে হবে।',
+    'prohibited' => ':attribute দেওয়া যাবে না।',
+    'prohibited_if' => ':other :value হলে :attribute দেওয়া যাবে না।',
+    'filled' => ':attribute খালি রাখা যাবে না।',
+    'present' => ':attribute থাকতে হবে।',
+    'alpha' => ':attribute-তে শুধু অক্ষর থাকতে পারে।',
+    'alpha_num' => ':attribute-তে শুধু অক্ষর ও সংখ্যা থাকতে পারে।',
+    'starts_with' => ':attribute :values দিয়ে শুরু হতে হবে।',
+    'ends_with' => ':attribute :values দিয়ে শেষ হতে হবে।',
+    'in_array' => ':attribute নির্বাচিত তালিকায় নেই।',
+    'mimetypes' => ':attribute :values ধরনের ফাইল হতে হবে।',
+    'extensions' => ':attribute :values এক্সটেনশনের ফাইল হতে হবে।',
+    'dimensions' => ':attribute ছবির মাপ সঠিক নয়।',
+    'timezone' => ':attribute সঠিক টাইমজোন হতে হবে।',
+    'uuid' => ':attribute সঠিক শনাক্তকারী হতে হবে।',
+    'json' => ':attribute সঠিক JSON হতে হবে।',
 
     'attributes' => [
         'name' => 'নাম',
@@ -120,5 +187,34 @@ return [
         'reference_2_phone' => 'দ্বিতীয় রেফারেন্সের ফোন',
         'nid_document' => 'এনআইডি নথি',
         'certificate_document' => 'সার্টিফিকেট নথি',
+        'owner_email' => 'মালিকের ইমেইল',
+        'organiser_email' => 'আয়োজকের ইমেইল',
+        'slug' => 'লিংক (স্লাগ)',
+        'excerpt' => 'সংক্ষিপ্ত বিবরণ',
+        'meta_title' => 'SEO শিরোনাম',
+        'meta_description' => 'SEO বিবরণ',
+        'featured_image' => 'প্রচ্ছদ ছবি',
+        'category_id' => 'ক্যাটাগরি',
+        'role' => 'অ্যাকাউন্টের ধরন',
+        'current_password' => 'বর্তমান পাসওয়ার্ড',
+        'step_identity' => 'পরিচয় যাচাই ধাপ',
+        'step_video_call' => 'ভিডিও কল ধাপ',
+        'step_institution' => 'প্রতিষ্ঠান যাচাই ধাপ',
+        'step_social' => 'সোশ্যাল পেজ যাচাই ধাপ',
+        'video_call_notes' => 'ভিডিও কলের নোট',
+        'institution_notes' => 'প্রতিষ্ঠান যাচাইয়ের নোট',
+        'date_to' => 'শেষ তারিখ',
+        'speaker_id' => 'বক্তা',
+        'premium' => 'প্রিমিয়াম',
+        'profile' => 'প্রোফাইল',
+        'application' => 'আবেদন',
+        'reverify' => 'পুনঃযাচাই',
+        're_review' => 'আবার দেখা',
+        'import' => 'তারিখ আমদানি',
+        'book' => 'বুকিং',
+        'waitlist' => 'অপেক্ষমাণ তালিকা',
+        'restore' => 'ফেরত আনা',
+        'republish' => 'আবার প্রকাশ',
+        'convert' => 'রূপান্তর',
     ],
 ];

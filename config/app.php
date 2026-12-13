@@ -80,9 +80,12 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'bn'),
+    // Bengali-only (Moin): pinned, not env-driven. A fallback of
+    // 'en' (or a missing key under 'bn') used to surface English /
+    // raw validation.xxx keys; lang/bn covers the rules in use.
+    'locale' => 'bn',
 
-    'fallback_locale' => env('APP_FALLBACK_LOCALE', 'bn'),
+    'fallback_locale' => 'bn',
 
     'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),
 

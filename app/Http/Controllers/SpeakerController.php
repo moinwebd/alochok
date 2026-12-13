@@ -6,6 +6,7 @@ use App\Models\District;
 use App\Models\Division;
 use App\Models\Review;
 use App\Models\Speaker;
+use App\Support\DirectoryCache;
 use App\Support\DirectoryRanking;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -16,8 +17,10 @@ class SpeakerController extends Controller
 {
     public function index(Request $request)
     {
-        $districts = District::orderBy('name')->get();
-        $divisions = Division::orderBy('name')->get();
+        [$districts, $divisions] = DirectoryCache::remember('places', fn () => [
+            District::orderBy('name')->get(),
+            Division::orderBy('name')->get(),
+        ]);
         $categories = Speaker::CATEGORIES;
         $feeTypes = Speaker::FEE_TYPES;
 
@@ -64,67 +67,91 @@ class SpeakerController extends Controller
         ];
         $filterQuery = $this->filterQuery($filters);
 
-        $query = $this->directorySpeakerQuery();
-
-        if ($selectedCategories !== []) {
-            $query->whereIn('category', $selectedCategories);
-        }
-        if ($queryText !== '') {
-            $query->search($queryText);
-        }
-        if ($selectedTopics !== []) {
-            $query->where(function (Builder $topicQuery) use ($selectedTopics) {
-                foreach ($selectedTopics as $topic) {
-                    $topicQuery->orWhereJsonContains('topics', $topic);
-                }
-            });
-        }
-        if ($districtId) {
-            $query->where('district_id', $districtId);
-        }
-        if ($divisionId) {
-            $query->where('division_id', $divisionId);
-        }
-        if ($feeType) {
-            $query->where('fee_type', $feeType);
-        }
-        if ($onlineOnly) {
-            $query->where('online_available', true);
-        }
-        // "Who is free on this date" — exclude speakers taken that
-        // day. A pending slot does not exclude a multi-event speaker
-        // (they can still take another event); booked/blocked does.
-        if ($date) {
-            $query->whereDoesntHave('slots', function ($q) use ($date) {
-                $q->whereDate('date', $date->toDateString())
-                    ->where(function ($q) {
-                        $q->whereIn('status', ['booked', 'blocked'])
-                            ->orWhere(function ($q) {
-                                $q->where('status', 'pending')
-                                    ->whereHas('speaker', fn ($s) => $s->where('allow_multiple_per_day', false));
-                            });
-                    });
-            });
-        }
-
         // Fair requirements-based ranking (see DirectoryRanking):
         // nobody is pinned at the top — completeness, recent
         // activity, genuine engagement and availability decide, and
         // equals rotate daily. Premium buys no main-list points; its
         // paid placement is the labelled premium strip below.
-        // The matching set is scored in PHP (profile completeness
-        // reuses the exact dashboard logic), then paginated manually;
-        // the order is stable within a day across pages.
-        $ranked = DirectoryRanking::sort($query->get());
-        $speakers = $this->paginateRanked($ranked, $request, $filterQuery);
+        // The ranked ID list is cached for five minutes per filter
+        // signature + date (DirectoryCache, audit H8) and invalidated
+        // immediately when a speaker/premium record changes; only
+        // the speakers actually shown are loaded per request.
+        $rankedData = DirectoryCache::rankedIds('directory', $filters, function () use (
+            $selectedCategories, $queryText, $selectedTopics, $districtId,
+            $divisionId, $feeType, $onlineOnly, $date
+        ) {
+            $query = $this->directorySpeakerQuery();
+
+            if ($selectedCategories !== []) {
+                $query->whereIn('category', $selectedCategories);
+            }
+            if ($queryText !== '') {
+                $query->search($queryText);
+            }
+            if ($selectedTopics !== []) {
+                $query->where(function (Builder $topicQuery) use ($selectedTopics) {
+                    foreach ($selectedTopics as $topic) {
+                        $topicQuery->orWhereJsonContains('topics', $topic);
+                    }
+                });
+            }
+            if ($districtId) {
+                $query->where('district_id', $districtId);
+            }
+            if ($divisionId) {
+                $query->where('division_id', $divisionId);
+            }
+            if ($feeType) {
+                $query->where('fee_type', $feeType);
+            }
+            if ($onlineOnly) {
+                $query->where('online_available', true);
+            }
+            // "Who is free on this date" (audit M5): blocked /
+            // imported-booked excludes at any cap; live capacity
+            // (requested+confirmed vs the speaker's daily cap) is
+            // filtered in PHP below.
+            if ($date) {
+                $query->whereDoesntHave('slots', function ($q) use ($date) {
+                    $q->whereDate('date', $date->toDateString())
+                        ->where(function ($q) {
+                            $q->where('status', 'blocked')
+                                ->orWhere(fn ($q) => $q->where('status', 'booked')->whereNull('booking_id'));
+                        });
+                })->withCount(['bookings as live_on_date_count' => fn ($q) => $q
+                    ->whereDate('date', $date->toDateString())
+                    ->whereIn('status', ['requested', 'confirmed'])]);
+            }
+
+            $matching = $query->get();
+            if ($date) {
+                $matching = $matching->filter(
+                    fn (Speaker $sp) => (int) ($sp->live_on_date_count ?? 0) < $sp->effectiveDailyCap()
+                )->values();
+            }
+
+            return $matching;
+        });
+        // Hydrate the page and the premium strip in one query.
+        $page = max(1, (int) $request->input('page', 1));
+        $pageIds = array_slice($rankedData['ids'], ($page - 1) * 12, 12);
+        $hydrated = DirectoryCache::hydrate(
+            array_values(array_unique(array_merge($pageIds, $rankedData['premium_ids'])))
+        )->keyBy('id');
+        $speakers = (new LengthAwarePaginator(
+            collect($pageIds)->map(fn ($id) => $hydrated->get($id))->filter()->values(),
+            count($rankedData['ids']),
+            12,
+            $page,
+            ['path' => $request->url()]
+        ))->appends($filterQuery);
 
         // Premium strip: guaranteed labelled placement at the top of
         // the directory for the whole paid period, gated only by the
         // basic quality gate (published + verified + photo/bio/
         // topics/fee filled). Order inside the strip rotates daily.
-        $premiumSpeakers = DirectoryRanking::sortPremiumStrip(
-            $ranked->filter(fn (Speaker $speaker) => DirectoryRanking::premiumStripEligible($speaker))
-        )->take(4);
+        $premiumSpeakers = collect($rankedData['premium_ids'])
+            ->map(fn ($id) => $hydrated->get($id))->filter()->values();
 
         $topicGroups = [];
         foreach (array_keys(Speaker::CATEGORIES) as $categoryKey) {
@@ -147,45 +174,55 @@ class SpeakerController extends Controller
             }
         }
 
-        $statsRow = Speaker::published()->verified()
-            ->selectRaw('count(*) as total, count(distinct district_id) as districts, count(distinct category) as categories')
-            ->first();
-        $stats = [
-            'total' => (int) ($statsRow->total ?? 0),
-            'districts' => (int) ($statsRow->districts ?? 0),
-            'categories' => (int) ($statsRow->categories ?? 0),
-        ];
+        $stats = DirectoryCache::remember('directory-stats', function () {
+            $statsRow = Speaker::published()->verified()
+                ->selectRaw('count(*) as total, count(distinct district_id) as districts, count(distinct category) as categories')
+                ->first();
 
-        // Popular / recent / reviews use genuine records only and
-        // exclude sample profiles. With samples alone these stay
-        // empty, so the Blade sections are not rendered at all.
-        $popularSpeakers = $this->directorySpeakerQuery()
-            ->where('is_sample', false)
-            ->where(function (Builder $q) {
-                $q->where('views_count', '>', 0)
-                    ->orWhereHas('bookings', fn (Builder $bookingQuery) => $bookingQuery->whereIn('status', ['confirmed', 'completed']));
-            })
-            ->orderByDesc('confirmed_bookings_count')
-            ->orderByDesc('views_count')
-            ->orderBy('name')
-            ->take(4)
-            ->get();
+            return [
+                'total' => (int) ($statsRow->total ?? 0),
+                'districts' => (int) ($statsRow->districts ?? 0),
+                'categories' => (int) ($statsRow->categories ?? 0),
+            ];
+        });
 
-        $recentSpeakers = $this->directorySpeakerQuery()
-            ->where('is_sample', false)
-            ->latest('created_at')
-            ->latest('id')
-            ->take(4)
-            ->get();
-
-        $directoryReviews = Review::approved()
-            // Review->speaker is withTrashed (history stays readable),
-            // so exclude soft-deleted speakers explicitly here.
-            ->whereHas('speaker', fn (Builder $q) => $q->published()->verified()->where('is_sample', false)->whereNull('speakers.deleted_at'))
-            ->with(['speaker.district', 'speaker.division', 'organiser'])
-            ->latest()
-            ->take(6)
-            ->get();
+        // Discovery rails belong to the unfiltered first page;
+        // filtered results should contain only matching speakers,
+        // so they are not even queried there. Popular / recent /
+        // reviews use genuine records only and exclude sample
+        // profiles. With samples alone these stay empty, so the
+        // Blade sections are not rendered at all.
+        $showDiscoverySections = $filterQuery === [] && $speakers->currentPage() === 1;
+        [$popularSpeakers, $recentSpeakers, $directoryReviews] = $showDiscoverySections
+            ? DirectoryCache::remember('directory-discovery', fn () => [
+                $this->directorySpeakerQuery()
+                    ->where('is_sample', false)
+                    ->where(function (Builder $q) {
+                        $q->where('views_count', '>', 0)
+                            ->orWhereHas('bookings', fn (Builder $bookingQuery) => $bookingQuery->whereIn('status', ['confirmed', 'completed']));
+                    })
+                    ->orderByDesc('confirmed_bookings_count')
+                    ->orderByDesc('views_count')
+                    ->orderBy('name')
+                    ->take(4)
+                    ->get(),
+                $this->directorySpeakerQuery()
+                    ->where('is_sample', false)
+                    ->latest('created_at')
+                    ->latest('id')
+                    ->take(4)
+                    ->get(),
+                Review::approved()
+                    // Review->speaker is withTrashed (history stays
+                    // readable), so exclude soft-deleted speakers
+                    // explicitly here.
+                    ->whereHas('speaker', fn (Builder $q) => $q->published()->verified()->where('is_sample', false)->whereNull('speakers.deleted_at'))
+                    ->with(['speaker.district', 'speaker.division', 'organiser'])
+                    ->latest()
+                    ->take(6)
+                    ->get(),
+            ])
+            : [collect(), collect(), collect()];
 
         return view('speakers.index', [
             'speakers' => $speakers,
@@ -200,9 +237,7 @@ class SpeakerController extends Controller
             'popularSpeakers' => $popularSpeakers,
             'recentSpeakers' => $recentSpeakers,
             'directoryReviews' => $directoryReviews,
-            // Discovery rails belong to the unfiltered first page;
-            // filtered results should contain only matching speakers.
-            'showDiscoverySections' => $filterQuery === [] && $speakers->currentPage() === 1,
+            'showDiscoverySections' => $showDiscoverySections,
             'faqs' => $this->directoryFaqs(),
             // Backwards-compatible name for any older partials.
             'category' => $selectedCategories[0] ?? null,
@@ -212,7 +247,7 @@ class SpeakerController extends Controller
     public function show(Speaker $speaker, Request $request)
     {
         abort_unless($speaker->status === 'published' && $speaker->verified, 404);
-        $speaker->increment('views_count');
+        $this->countProfileView($speaker, $request);
 
         // Calendar month to show (within the 24-month window).
         $month = ($this->parseDate($request->input('month')) ?? today())->startOfMonth();
@@ -228,10 +263,23 @@ class SpeakerController extends Controller
             ->whereDate('date', '>=', $month->toDateString())
             ->whereDate('date', '<=', $month->copy()->endOfMonth()->toDateString())
             ->get()->keyBy(fn ($s) => $s->date->toDateString());
+        $partialDates = [];
+        if ($speaker->effectiveDailyCap() > 1) {
+            $liveByDate = $speaker->bookings()
+                ->whereDate('date', '>=', $month->toDateString())
+                ->whereDate('date', '<=', $month->copy()->endOfMonth()->toDateString())
+                ->whereIn('status', ['requested', 'confirmed'])
+                ->get()->groupBy(fn ($b) => $b->date->toDateString());
+            foreach ($liveByDate as $key => $rows) {
+                if ($rows->count() < $speaker->effectiveDailyCap()) {
+                    $partialDates[$key] = $rows->count();
+                }
+            }
+        }
         $reviews = $speaker->approvedReviews()->with('organiser')->latest()->take(10)->get();
         $publishedQuestions = $speaker->publishedQuestions()->with('asker')->latest()->take(10)->get();
 
-        return view('speakers.show', compact('speaker', 'month', 'slots', 'reviews', 'publishedQuestions'));
+        return view('speakers.show', compact('speaker', 'month', 'slots', 'reviews', 'publishedQuestions', 'partialDates'));
     }
 
     public function freeOnDate(Request $request)
@@ -245,25 +293,38 @@ class SpeakerController extends Controller
         if (! is_string($category) || ! isset(Speaker::CATEGORIES[$category])) {
             $category = null;
         }
-        $query = DirectoryRanking::withRankingData(
-            Speaker::published()->verified()->with(['district', 'division'])
-        )
-            ->when($category, fn ($q) => $q->where('category', $category))
-            ->whereDoesntHave('slots', function ($q) use ($date) {
-                $q->whereDate('date', $date->toDateString())
-                    ->where(function ($q) {
-                        $q->whereIn('status', ['booked', 'blocked'])
-                            ->orWhere(function ($q) {
-                                $q->where('status', 'pending')
-                                    ->whereHas('speaker', fn ($s) => $s->where('allow_multiple_per_day', false));
-                            });
-                    });
-            });
-
         // Same fair ranking as the directory: requirements decide,
         // equals rotate daily, premium buys no position here.
+        // Ranked IDs cached per date + category (DirectoryCache).
+        $rankedData = DirectoryCache::rankedIds(
+            'free-on-date',
+            ['date' => $date->toDateString(), 'category' => $category],
+            function () use ($category, $date) {
+                // Blocked / imported-booked excludes at any cap;
+                // live capacity vs daily cap filtered in PHP (M5).
+                $matching = DirectoryRanking::withRankingData(
+                    Speaker::published()->verified()->with(['district', 'division'])
+                )
+                    ->when($category, fn ($q) => $q->where('category', $category))
+                    ->whereDoesntHave('slots', function ($q) use ($date) {
+                        $q->whereDate('date', $date->toDateString())
+                            ->where(function ($q) {
+                                $q->where('status', 'blocked')
+                                    ->orWhere(fn ($q) => $q->where('status', 'booked')->whereNull('booking_id'));
+                            });
+                    })
+                    ->withCount(['bookings as live_on_date_count' => fn ($q) => $q
+                        ->whereDate('date', $date->toDateString())
+                        ->whereIn('status', ['requested', 'confirmed'])])
+                    ->get();
+
+                return $matching->filter(
+                    fn (Speaker $sp) => (int) ($sp->live_on_date_count ?? 0) < $sp->effectiveDailyCap()
+                )->values();
+            }
+        );
         $speakers = $this->paginateRanked(
-            DirectoryRanking::sort($query->get()),
+            $rankedData['ids'],
             $request,
             array_filter([
                 'date' => $date->toDateString(),
@@ -274,6 +335,29 @@ class SpeakerController extends Controller
         $categories = Speaker::CATEGORIES;
 
         return view('speakers.free-on-date', compact('speakers', 'date', 'categories', 'category'));
+    }
+
+    /**
+     * views_count honesty (low): owner/assistant and admins do not
+     * inflate it, obvious bots do not count, one session counts at
+     * most once per speaker per day.
+     */
+    private function countProfileView(Speaker $speaker, Request $request): void
+    {
+        $user = $request->user();
+        if ($user && ($user->isAdmin() || $user->managesSpeaker($speaker))) {
+            return;
+        }
+        $ua = (string) $request->userAgent();
+        if ($ua === '' || preg_match('/bot|crawl|spider|slurp|preview|monitor|curl|wget|python-requests/i', $ua)) {
+            return;
+        }
+        $key = 'viewed_speaker_'.$speaker->id.'_'.today()->toDateString();
+        if ($request->session()->has($key)) {
+            return;
+        }
+        $request->session()->put($key, true);
+        $speaker->increment('views_count');
     }
 
     /**
@@ -288,16 +372,19 @@ class SpeakerController extends Controller
     }
 
     /**
-     * Paginate an already-ranked collection (12 per page), preserving
-     * the active filters in the page links.
+     * Paginate ranked speaker IDs (12 per page), hydrating only the
+     * current page and preserving the active filters in page links.
+     *
+     * @param  array<int, int>  $rankedIds
      */
-    private function paginateRanked($ranked, Request $request, array $filterQuery): LengthAwarePaginator
+    private function paginateRanked(array $rankedIds, Request $request, array $filterQuery): LengthAwarePaginator
     {
         $page = max(1, (int) $request->input('page', 1));
+        $pageIds = array_slice($rankedIds, ($page - 1) * 12, 12);
 
         return (new LengthAwarePaginator(
-            $ranked->forPage($page, 12)->values(),
-            $ranked->count(),
+            DirectoryCache::hydrate($pageIds),
+            count($rankedIds),
             12,
             $page,
             ['path' => $request->url()]

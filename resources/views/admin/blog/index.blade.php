@@ -65,9 +65,19 @@
 
 <section class="admin-section mt-6">
     <h2 class="admin-panel-title">ব্লগ ক্যাটাগরি</h2>
-    <ul class="mt-3 flex flex-wrap gap-2">
+    <ul class="mt-3 space-y-2">
         @foreach($categories ?? [] as $category)
-            <li class="admin-chip">{{ $category->label() }} ({{ $category->posts_count }})</li>
+            <li class="flex flex-wrap items-center gap-2">
+                <span class="admin-chip">{{ $category->label() }} ({{ $category->posts_count }})</span>
+                <form method="POST" action="{{ route('admin.blog.category.update', $category) }}" class="flex flex-wrap items-center gap-2">
+                    @csrf
+                    <input type="text" name="name" required value="{{ $category->name }}" aria-label="ক্যাটাগরির নাম" class="admin-input mt-0 w-48">
+                    <button type="submit" class="btn-outline btn-sm">নাম বদলান</button>
+                </form>
+                <form method="POST" action="{{ route('admin.blog.category.destroy', $category) }}" data-confirm="ক্যাটাগরিটি মুছে ফেলা হবে। নিশ্চিত?">
+                    @csrf<button type="submit" class="btn-outline-danger btn-sm">মুছুন</button>
+                </form>
+            </li>
         @endforeach
     </ul>
     <form method="POST" action="{{ route('admin.blog.category.store') }}" class="admin-filter-bar mt-4">

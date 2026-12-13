@@ -28,9 +28,10 @@ class BlogCategory extends Model
     protected static function booted(): void
     {
         static::creating(function (BlogCategory $category) {
-            if (! $category->slug) {
-                $category->slug = Str::slug($category->name) ?: 'category-'.Str::random(6);
-            }
+            // Always uniquify (M8): a duplicate slug must become
+            // slug-2, never a DB unique-index 500.
+            $category->slug = \App\Support\Slugger::unique(
+                self::class, $category->slug ?: $category->name, 'category');
         });
     }
 }

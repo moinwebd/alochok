@@ -60,16 +60,28 @@ class CalendarService
                 ->lockForUpdate()
                 ->first();
 
-            $taken = $slot && in_array($slot->status, ['pending', 'booked', 'blocked'], true);
-            // A waitlist offer holds the freed date for its organiser:
-            // the slot is pending with the offer marker, and only that
-            // organiser may convert it into a booking.
+            // M5 capacity: live bookings (holds + confirmed) count
+            // against the speaker's daily cap. Blocked and imported
+            // booked days are unavailable at any cap.
             $isOwnOfferHold = $slot
                 && $slot->status === 'pending'
                 && ! $slot->booking_id
                 && $waitlistOffer
                 && $slot->note === 'waitlist_offer:'.$waitlistOffer->id;
-            if ($taken && ! $isOwnOfferHold && ! ($slot->status === 'pending' && $speaker->allow_multiple_per_day)) {
+            $offerHoldForOther = $slot
+                && $slot->status === 'pending'
+                && ! $slot->booking_id
+                && is_string($slot->note)
+                && str_starts_with($slot->note, 'waitlist_offer:')
+                && ! $isOwnOfferHold;
+            $liveCount = Booking::where('speaker_id', $speaker->id)
+                ->whereDate('date', $date->toDateString())
+                ->whereIn('status', ['requested', 'confirmed'])
+                ->lockForUpdate()->count();
+            $unavailable = ($slot && $slot->status === 'blocked')
+                || ($slot && $slot->status === 'booked' && ! $slot->booking_id)
+                || $liveCount + ($offerHoldForOther ? 1 : 0) >= $speaker->effectiveDailyCap();
+            if ($unavailable) {
                 throw ValidationException::withMessages([
                     'date' => 'এই তারিখটি ইতিমধ্যে বুকড / অনুরোধ ঝুলে আছে। অপেক্ষমাণ তালিকায় নাম রাখতে পারেন।',
                 ]);
@@ -153,22 +165,20 @@ class CalendarService
                 ->lockForUpdate()
                 ->first();
 
+            // An imported booked day (no booking behind it) blocks
+            // everyone at any cap.
             $slotTakenByOther = $slot
                 && $slot->status === 'booked'
-                && (int) $slot->booking_id !== $booking->id
-                // An imported booked day (no booking behind it)
-                // blocks everyone; a day booked by another booking
-                // only blocks single-event speakers — a
-                // multiple-per-day speaker may confirm both.
-                && (! $slot->booking_id || ! $speaker->allow_multiple_per_day);
+                && ! $slot->booking_id;
 
-            $otherConfirmed = ! $speaker->allow_multiple_per_day
-                && Booking::where('speaker_id', $booking->speaker_id)
-                    ->whereDate('date', $booking->date->toDateString())
-                    ->where('status', 'confirmed')
-                    ->whereKeyNot($booking->id)
-                    ->lockForUpdate()
-                    ->exists();
+            // M5: confirmed bookings may not exceed the daily cap.
+            $otherConfirmedCount = Booking::where('speaker_id', $booking->speaker_id)
+                ->whereDate('date', $booking->date->toDateString())
+                ->where('status', 'confirmed')
+                ->whereKeyNot($booking->id)
+                ->lockForUpdate()
+                ->count();
+            $otherConfirmed = $otherConfirmedCount >= $speaker->effectiveDailyCap();
 
             if (($slot && $slot->status === 'blocked') || $slotTakenByOther || $otherConfirmed) {
                 throw ValidationException::withMessages([
@@ -207,6 +217,18 @@ class CalendarService
         }
 
         return DB::transaction(function () use ($booking, $actor, $reason) {
+            // H3: re-read under lock; a concurrent cancel/confirm
+            // that already finished wins, this one is told plainly
+            // instead of double-notifying.
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            if (in_array($booking->status, ['cancelled', 'expired', 'completed'], true)) {
+                throw ValidationException::withMessages([
+                    'booking' => 'এই বুকিংটি ইতিমধ্যে নিষ্পত্তি হয়ে গেছে — আবার বাতিল করা যাবে না।',
+                ]);
+            }
+            ScheduleSlot::where('speaker_id', $booking->speaker_id)
+                ->whereDate('date', $booking->date->toDateString())
+                ->lockForUpdate()->first();
             $booking->update([
                 'status' => 'cancelled',
                 'cancelled_reason' => $reason,
@@ -267,7 +289,12 @@ class CalendarService
             ->get();
 
         foreach ($expired as $booking) {
-            DB::transaction(function () use ($booking, &$released) {
+            $didRelease = DB::transaction(function () use ($booking, &$released) {
+                $booking = Booking::whereKey($booking->id)->lockForUpdate()->first();
+                if (! $booking || $booking->status !== 'requested'
+                    || ! $booking->hold_expires_at || $booking->hold_expires_at->isFuture()) {
+                    return false; // confirmed/cancelled meanwhile (H3)
+                }
                 $booking->update(['status' => 'expired', 'hold_expires_at' => null]);
                 ScheduleSlot::where('speaker_id', $booking->speaker_id)
                     ->whereDate('date', $booking->date->toDateString())
@@ -290,8 +317,11 @@ class CalendarService
                     ['booking_id' => $booking->id],
                 ));
                 $released++;
+                return true;
             });
-            $this->offerToNextWaitlisted($booking->speaker, $booking->date);
+            if ($didRelease) {
+                $this->offerToNextWaitlisted($booking->speaker, $booking->date);
+            }
         }
 
         return $released;
@@ -323,11 +353,19 @@ class CalendarService
             // Never offer a date that is actually taken: booked,
             // blocked, held by a live booking (single-event speaker),
             // or already held for another waitlist offer.
-            if ($slot && in_array($slot->status, ['booked', 'blocked'], true)) {
+            if ($slot && $slot->status === 'blocked') {
                 return null;
             }
-            if ($slot && $slot->status === 'pending' && $slot->booking_id && ! $speaker->allow_multiple_per_day) {
+            // M5: offer only when capacity actually remains.
+            $liveCount = Booking::where('speaker_id', $speaker->id)
+                ->whereDate('date', $date->toDateString())
+                ->whereIn('status', ['requested', 'confirmed'])
+                ->lockForUpdate()->count();
+            if ($liveCount >= $speaker->effectiveDailyCap()) {
                 return null;
+            }
+            if ($slot && $slot->status === 'booked' && ! $slot->booking_id) {
+                return null; // imported booked day
             }
             if ($slot && $slot->status === 'pending' && ! $slot->booking_id
                 && is_string($slot->note) && str_starts_with($slot->note, 'waitlist_offer:')) {
@@ -363,7 +401,12 @@ class CalendarService
             ->get();
 
         foreach ($offers as $entry) {
-            DB::transaction(function () use ($entry, &$count) {
+            $didExpire = DB::transaction(function () use ($entry, &$count) {
+                $entry = WaitlistEntry::whereKey($entry->id)->lockForUpdate()->first();
+                if (! $entry || $entry->status !== 'offered'
+                    || ! $entry->offered_expires_at || $entry->offered_expires_at->isFuture()) {
+                    return false; // accepted/left meanwhile (H3)
+                }
                 $entry->update(['status' => 'expired']);
                 $count++;
 
@@ -377,8 +420,11 @@ class CalendarService
                     $slot->update(['status' => 'free', 'district' => null, 'note' => null]);
                     $this->repointSlotToLiveBooking($entry->speaker_id, $entry->date->toDateString());
                 }
+                return true;
             });
-            $this->offerToNextWaitlisted($entry->speaker, $entry->date);
+            if ($didExpire) {
+                $this->offerToNextWaitlisted($entry->speaker, $entry->date);
+            }
         }
 
         return $count;
@@ -437,8 +483,10 @@ class CalendarService
     /** Block / unblock a day (holiday, travel, illness). */
     public function setBlocked(Speaker $speaker, Carbon $date, bool $blocked, ?User $actor = null): ScheduleSlot
     {
+        return DB::transaction(function () use ($speaker, $date, $blocked, $actor) {
         $slot = ScheduleSlot::where('speaker_id', $speaker->id)
             ->whereDate('date', $date->toDateString())
+            ->lockForUpdate()
             ->first();
 
         if ($blocked && $slot && in_array($slot->status, ['booked', 'pending'], true)) {
@@ -478,6 +526,7 @@ class CalendarService
         }
 
         return $slot;
+        });
     }
 
     /**

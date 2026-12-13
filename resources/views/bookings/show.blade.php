@@ -7,9 +7,12 @@
 @php
     // Commission is internal economics: the speaker themselves and
     // admins may see it; the organiser and the speaker's assistant
-    // may not (the assistant still sees payment TrxIDs below).
+    // may not; payment records below are hidden from assistants too.
     $canSeeCommission = auth()->user()->isAdmin()
         || auth()->id() === $booking->speaker->user_id;
+    // Payment records are owner/organiser/admin only (audit H7):
+    // the assistant manages the booking, not the money.
+    $canSeePayments = ! auth()->user()->assistsSpeaker($booking->speaker);
 @endphp
 <h1 class="text-3xl font-bold text-emerald-950">বুকিং — {{ $booking->date->format('d M Y') }}</h1>
 <div class="mt-4 max-w-2xl rounded-lg border border-line bg-white p-6">
@@ -56,7 +59,7 @@
         </ul>
     </div>
 
-    @if($booking->payments->isNotEmpty())
+    @if($canSeePayments && $booking->payments->isNotEmpty())
         <div class="mt-5">
             <h2 class="font-semibold text-emerald-900">অগ্রিম পেমেন্টের রেকর্ড</h2>
             <ul class="mt-2 space-y-2 text-sm">

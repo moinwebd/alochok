@@ -6,6 +6,8 @@ use App\Models\District;
 use App\Models\Speaker;
 use App\Models\VerificationApplication;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -28,6 +30,12 @@ class ApplicationController extends Controller
         if ($user->isAssistant()) {
             return redirect()->route('speaker.dashboard')
                 ->with('status', 'সহকারী অ্যাকাউন্ট থেকে যাচাইয়ের আবেদন করা যায় না — বক্তা নিজের অ্যাকাউন্ট থেকে আবেদন করবেন।');
+        }
+
+        // Email is the identity link (audit H6): verify first.
+        if (! $user->hasVerifiedEmail()) {
+            return redirect()->route('verification.notice')
+                ->with('status', 'যাচাইয়ের আবেদন করার আগে আপনার ইমেইল যাচাই করুন — যাচাই লিংক আপনার ইমেইলে পাঠানো হয়েছে।');
         }
 
         // A soft-deleted profile must not be bypassed by simply
@@ -59,6 +67,10 @@ class ApplicationController extends Controller
     {
         $user = $request->user();
         abort_unless($user && $user->isSpeaker(), 403, 'আবেদন করতে বক্তা অ্যাকাউন্টে লগইন করুন।');
+        if (! $user->hasVerifiedEmail()) {
+            return redirect()->route('verification.notice')
+                ->with('status', 'যাচাইয়ের আবেদন করার আগে আপনার ইমেইল যাচাই করুন — যাচাই লিংক আপনার ইমেইলে পাঠানো হয়েছে।');
+        }
 
         // A soft-deleted profile must not be bypassed by simply
         // applying again — admin decides on restore first.
@@ -140,40 +152,66 @@ class ApplicationController extends Controller
             'facebook_url' => $data['facebook_url'] ?? null,
             'youtube_url' => $data['youtube_url'] ?? null,
             'demo_video_url' => $data['demo_video_url'] ?? null,
-            'status' => 'draft',
+            // status defaults to 'draft' and is not mass-assignable.
         ];
 
-        // Re-applying after a rejection updates the same profile —
-        // one account, one speaker profile, slug kept stable.
-        if ($existingSpeaker) {
-            $existingSpeaker->update($profile);
-            $speaker = $existingSpeaker->fresh();
-        } else {
-            $profile['slug'] = (Str::slug($data['name']) ?: 'bokta')
-                .'-'.Str::lower(Str::random(4));
-            $speaker = Speaker::create($profile);
-        }
+        // Atomic (audit C1): profile + application + document
+        // uploads succeed together or not at all. A failed upload
+        // must never leave a half-created pending application that
+        // blocks the applicant from applying again, and any file
+        // already stored is removed on failure.
+        $storedPaths = [];
+        try {
+            DB::transaction(function () use ($request, $user, $existingSpeaker, $profile, $data, $duplicate, &$storedPaths) {
+                // Re-applying after a rejection updates the same
+                // profile — one account, one speaker profile, slug
+                // kept stable. New slugs are uniquified (audit M8),
+                // including against soft-deleted speakers.
+                if ($existingSpeaker) {
+                    $existingSpeaker->update($profile);
+                    $speaker = $existingSpeaker->fresh();
+                } else {
+                    $profile['slug'] = \App\Support\Slugger::unique(
+                        Speaker::class,
+                        (Str::slug($data['name']) ?: 'bokta').'-'.Str::lower(Str::random(4)),
+                        'bokta');
+                    $speaker = Speaker::create($profile);
+                }
 
-        $application = VerificationApplication::create([
-            'speaker_id' => $speaker->id,
-            'user_id' => $user->id,
-            'duplicate_warning' => $duplicate,
-            'references' => array_values(array_filter([
-                ($data['reference_1_name'] ?? null) ? ['name' => $data['reference_1_name'], 'phone' => $data['reference_1_phone'] ?? null] : null,
-                ($data['reference_2_name'] ?? null) ? ['name' => $data['reference_2_name'], 'phone' => $data['reference_2_phone'] ?? null] : null,
-            ])),
-        ]);
+                $application = VerificationApplication::create([
+                    'speaker_id' => $speaker->id,
+                    'user_id' => $user->id,
+                    'duplicate_warning' => $duplicate,
+                    'references' => array_values(array_filter([
+                        ($data['reference_1_name'] ?? null) ? ['name' => $data['reference_1_name'], 'phone' => $data['reference_1_phone'] ?? null] : null,
+                        ($data['reference_2_name'] ?? null) ? ['name' => $data['reference_2_name'], 'phone' => $data['reference_2_phone'] ?? null] : null,
+                    ])),
+                ]);
 
-        // Documents go to the PRIVATE disk — no public URL exists.
-        if ($request->hasFile('nid_document')) {
-            $application->nid_document_path = $request->file('nid_document')
-                ->store('verification/'.$speaker->id, 'private');
+                // Documents go to the PRIVATE disk — no public URL.
+                if ($request->hasFile('nid_document')) {
+                    $application->nid_document_path = $request->file('nid_document')
+                        ->store('verification/'.$speaker->id, 'private');
+                    $storedPaths[] = $application->nid_document_path;
+                }
+                if ($request->hasFile('certificate_document')) {
+                    $application->certificate_document_path = $request->file('certificate_document')
+                        ->store('verification/'.$speaker->id, 'private');
+                    $storedPaths[] = $application->certificate_document_path;
+                }
+                if ($storedPaths !== []) {
+                    if (in_array(false, $storedPaths, true)) {
+                        throw new \RuntimeException('Verification document upload failed.');
+                    }
+                    $application->save();
+                }
+            });
+        } catch (\Throwable $e) {
+            foreach (array_filter($storedPaths) as $path) {
+                Storage::disk('private')->delete($path);
+            }
+            throw $e;
         }
-        if ($request->hasFile('certificate_document')) {
-            $application->certificate_document_path = $request->file('certificate_document')
-                ->store('verification/'.$speaker->id, 'private');
-        }
-        $application->save();
 
         return redirect()->route('speaker.dashboard')
             ->with('status', 'আপনার আবেদন জমা হয়েছে। যাচাই শেষ হলে জানানো হবে।');

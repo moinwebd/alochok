@@ -26,6 +26,7 @@ class BookingPayment extends Model
         'booking_id', 'recorded_by', 'amount_bdt', 'payment_method',
         'trx_id', 'status', 'commission_percent', 'commission_amount_bdt',
         'admin_notes', 'reviewed_by', 'reviewed_at',
+        'refund_trx_id', 'refund_amount_bdt', 'refund_method', 'refunded_at',
     ];
 
     protected $casts = [
@@ -33,7 +34,20 @@ class BookingPayment extends Model
         'commission_percent' => 'decimal:2',
         'commission_amount_bdt' => 'integer',
         'reviewed_at' => 'datetime',
+        'refund_amount_bdt' => 'integer',
+        'refunded_at' => 'datetime',
     ];
+
+    /** TrxIDs are stored in one canonical form (H2). */
+    public function setTrxIdAttribute(?string $value): void
+    {
+        $this->attributes['trx_id'] = \App\Support\TrxId::normalize($value);
+    }
+
+    public function setRefundTrxIdAttribute(?string $value): void
+    {
+        $this->attributes['refund_trx_id'] = \App\Support\TrxId::normalize($value);
+    }
 
     public function booking(): BelongsTo
     {

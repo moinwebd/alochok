@@ -18,6 +18,16 @@ return [
     | stops working immediately. NOTE: a running `php artisan
     | serve` does NOT pick up .env changes — restart the server.
     |
+    | PRODUCTION: if ADMIN_PATH is unset, "admin", or the
+    | .env.example placeholder, the admin routes are NOT registered
+    | at all (App\Support\AdminGuard, audit M2) — the panel never
+    | falls back to a guessable URL in production. The 'admin'
+    | default below exists for local development only.
     */
     'path' => env('ADMIN_PATH', 'admin'),
+
+    // Admin seed account (AdminUserSeeder). In production the
+    // seeder refuses the placeholder password (audit M2).
+    'email' => env('ADMIN_EMAIL', 'admin@alochok.com'),
+    'password' => env('ADMIN_PASSWORD'),
 ];

@@ -24,6 +24,17 @@
                 <p class="admin-meta">{{ $message->created_at->format('d M Y H:i') }} · ইমেইল: {{ $message->email_sent ? 'পাঠানো হয়েছে' : 'পাঠানো হয়নি/নিশ্চিত নয়' }}</p>
             </div>
             <p class="mt-3 whitespace-pre-line leading-relaxed">{{ $message->message }}</p>
+            @if($message->reply_body)
+                <div class="mt-3 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2">
+                    <p class="admin-meta">আপনার উত্তর{{ $message->replied_at ? ' — পাঠানো হয়েছে '.$message->replied_at->format('d M Y H:i') : ' — রেকর্ড আছে, ইমেইল পাঠানো হয়নি (SMTP সেটআপ বাকি)' }}</p>
+                    <p class="mt-1 whitespace-pre-line leading-relaxed">{{ $message->reply_body }}</p>
+                </div>
+            @endif
+            <form method="POST" action="{{ route('admin.contact.reply', $message) }}" class="mt-3 flex flex-wrap gap-2">
+                @csrf
+                <textarea name="reply_body" required rows="2" placeholder="ইমেইলে উত্তর লিখুন…" class="admin-input mt-0 min-w-0 flex-1"></textarea>
+                <button type="submit" class="btn-primary btn-sm self-start">উত্তর পাঠান</button>
+            </form>
             <div class="mt-3 flex flex-wrap gap-2">
                 @unless($message->read_at)
                     <form method="POST" action="{{ route('admin.contact.read', $message) }}">

@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Report;
 use App\Notifications\DecisionNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ReportController extends Controller
 {
@@ -22,8 +23,10 @@ class ReportController extends Controller
 
     public function resolve(Request $request, Report $report)
     {
+        return DB::transaction(function () use ($request, $report) {
+        $report = Report::whereKey($report->id)->lockForUpdate()->firstOrFail();
         if ($report->status !== 'pending') {
-            return back()->withErrors(['report' => 'শুধু অপেক্ষমাণ রিপোর্ট নিষ্পত্তি করা যায়।']);
+            return back()->withErrors(['report' => 'এই রিপোর্টটি ইতিমধ্যে নিষ্পত্তি হয়ে গেছে।']);
         }
         $data = $request->validate(['admin_notes' => 'nullable|string|max:2000']);
         $report->update(['status' => 'resolved', 'admin_notes' => $data['admin_notes'] ?? null]);
@@ -35,12 +38,15 @@ class ReportController extends Controller
             'আপনার করা রিপোর্টটি যাচাই করে নিষ্পত্তি করা হয়েছে। ধন্যবাদ।',
         ));
         return back()->with('status', 'রিপোর্ট নিষ্পত্তি হয়েছে।');
+        });
     }
 
     public function dismiss(Request $request, Report $report)
     {
+        return DB::transaction(function () use ($request, $report) {
+        $report = Report::whereKey($report->id)->lockForUpdate()->firstOrFail();
         if ($report->status !== 'pending') {
-            return back()->withErrors(['report' => 'শুধু অপেক্ষমাণ রিপোর্ট খারিজ করা যায়।']);
+            return back()->withErrors(['report' => 'এই রিপোর্টটি ইতিমধ্যে নিষ্পত্তি হয়ে গেছে।']);
         }
         $data = $request->validate(['admin_notes' => 'nullable|string|max:2000']);
         $report->update(['status' => 'dismissed', 'admin_notes' => $data['admin_notes'] ?? null]);
@@ -52,5 +58,6 @@ class ReportController extends Controller
             'আপনার করা রিপোর্টটি যাচাই করা হয়েছে — ব্যবস্থা নেওয়ার মতো কিছু পাওয়া যায়নি।',
         ));
         return back()->with('status', 'রিপোর্ট খারিজ হয়েছে।');
+        });
     }
 }

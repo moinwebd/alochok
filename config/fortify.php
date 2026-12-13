@@ -164,6 +164,10 @@ return [
     'features' => [
         Features::registration(),
         Features::resetPasswords(),
+        // Email is the identity link for owner/assistant assignment
+        // and booking contact (audit H6). Verification gates only
+        // the sensitive actions, not browsing or login.
+        Features::emailVerification(),
         // No two-factor, no passkeys (Moin's rule, as in MadrasaKhoj).
     ],
 

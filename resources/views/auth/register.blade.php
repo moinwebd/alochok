@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'নিবন্ধন | আলোচক')
+@section('robots', 'noindex, nofollow')
 @section('content')
 <div class="mx-auto max-w-md rounded-lg border border-line bg-white p-6">
     <a href="{{ route('home') }}" class="mb-4 flex justify-center" aria-label="আলোচক — হোম">
@@ -10,6 +11,7 @@
     
     <form method="POST" action="{{ route('register.store') }}" class="mt-4 space-y-3">
         @csrf
+        @include('partials.honeypot')
         <div>
             <label for="name" class="text-sm font-semibold">নাম *</label>
             <input id="name" type="text" name="name" required autofocus value="{{ old('name') }}" class="mt-1 w-full rounded-md border border-line px-3 py-2">

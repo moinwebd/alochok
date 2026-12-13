@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Question;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -12,7 +13,7 @@ use Illuminate\Notifications\Notification;
  * published / rejected (to the asker). Without these the Q&A flow
  * was a black hole — nobody learned anything had happened.
  */
-class QuestionActivityNotification extends Notification
+class QuestionActivityNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 

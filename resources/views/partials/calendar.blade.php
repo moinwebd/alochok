@@ -22,8 +22,9 @@
         'booked' => 'bg-emerald-800 text-white',
         'blocked' => 'bg-stone-200 text-stone-500',
         'past' => 'bg-stone-50 text-stone-400',
+        'partial' => 'bg-teal-100 text-teal-900 ring-1 ring-teal-300',
     ];
-    $statusLabel = ['free' => 'ফাঁকা', 'pending' => 'ঝুলে আছে', 'booked' => 'বুকড', 'blocked' => 'বন্ধ', 'past' => 'গত'];
+    $statusLabel = ['free' => 'ফাঁকা', 'pending' => 'ঝুলে আছে', 'booked' => 'বুকড', 'blocked' => 'বন্ধ', 'past' => 'গত', 'partial' => 'আংশিক বুকড — আরও অনুরোধ করা যাবে'];
 @endphp
 <div class="rounded-lg border border-line bg-white p-4">
     <div class="mb-3 flex items-center justify-between">
@@ -55,9 +56,17 @@
                 // "past" for isPast(), which hid today's booked/blocked
                 // state and district. Only days before today are past.
                 $status = $date->lessThan(today()) ? 'past' : ($slot ? $slot->status : 'free');
-                $district = $slot?->district;
+                // M5: multi-per-day day with capacity left is
+                // honestly "partial", and still bookable publicly.
+                if (! ($interactive ?? false) && $status !== 'past'
+                    && isset(($partialDates ?? [])[$key])) {
+                    $status = 'partial';
+                }
+                // District is public only on booked days — never in
+                // a pending/partial day's title.
+                $district = $status === 'booked' ? $slot?->district : null;
             @endphp
-            @if(($linkBooking ?? false) && $status === 'free')
+            @if(($linkBooking ?? false) && in_array($status, ['free', 'partial'], true))
                 <a href="#booking-form" data-book-date="{{ $key }}" class="{{ $statusClass[$status] }} flex min-h-11 flex-col items-center justify-center rounded-md px-1 py-1 text-sm hover:ring-2 hover:ring-emerald-700" title="{{ $statusLabel[$status] }}">
                     <span>{{ $day }}</span>
                 </a>
@@ -76,7 +85,7 @@
                         @endif
                     </button>
                 @elseif($slot?->booking_id)
-                    <a href="{{ route('bookings.show', $slot->booking_id) }}" data-calendar-day data-date="{{ $key }}" data-action="detail" class="{{ $dayClass }}" title="{{ $statusLabel[$status] }} — ক্লিক করলে বুকিংয়ের বিস্তারিত খুলবে@if($district) ({{ $district }})@endif">
+                    <a href="{{ route('bookings.show', $slot->booking_id) }}" data-calendar-day data-date="{{ $key }}" data-action="detail" class="{{ $dayClass }}" title="{{ $statusLabel[$status] }} — ক্লিক করলে বুকিংয়ের বিস্তারিত খুলবে@if($status === 'booked' && $district) ({{ $district }})@endif">
                         <span>{{ $day }}</span>
                         @if($status === 'booked' && $district)
                             <span class="max-w-full truncate text-[10px] leading-tight">{{ $district }}</span>
@@ -89,7 +98,7 @@
                 @else
                     {{-- Booked with no booking behind it and not imported:
                          nothing safe to open, stays inert. --}}
-                    <span class="{{ $statusClass[$status] }} flex min-h-11 flex-col items-center justify-center rounded-md px-1 py-1 text-sm" title="{{ $statusLabel[$status] }}@if($district) — {{ $district }} @endif">
+                    <span class="{{ $statusClass[$status] }} flex min-h-11 flex-col items-center justify-center rounded-md px-1 py-1 text-sm" title="{{ $statusLabel[$status] }}@if($status === 'booked' && $district) — {{ $district }} @endif">
                         <span>{{ $day }}</span>
                         @if($status === 'booked' && $district)
                             <span class="max-w-full truncate text-[10px] leading-tight">{{ $district }}</span>
@@ -97,7 +106,7 @@
                     </span>
                 @endif
             @else
-                <span class="{{ $statusClass[$status] }} flex min-h-11 flex-col items-center justify-center rounded-md px-1 py-1 text-sm" title="{{ $statusLabel[$status] }}@if($district) — {{ $district }} @endif">
+                <span class="{{ $statusClass[$status] }} flex min-h-11 flex-col items-center justify-center rounded-md px-1 py-1 text-sm" title="{{ $statusLabel[$status] }}@if($status === 'booked' && $district) — {{ $district }} @endif">
                     <span>{{ $day }}</span>
                     @if($status === 'booked' && $district)
                         <span class="max-w-full truncate text-[10px] leading-tight">{{ $district }}</span>
@@ -112,6 +121,7 @@
         <span><span class="inline-block h-3 w-3 rounded-sm bg-emerald-800"></span> বুকড</span>
         <span><span class="inline-block h-3 w-3 rounded-sm bg-stone-200"></span> বন্ধ</span>
         <span><span class="inline-block h-3 w-3 rounded-sm bg-stone-50 ring-1 ring-stone-200"></span> গত</span>
+        @if(! empty($partialDates))<span><span class="inline-block h-3 w-3 rounded-sm bg-teal-100 ring-1 ring-teal-300"></span> আংশিক বুকড — আরও অনুরোধ করা যাবে</span>@endif
     </div>
     <p class="mt-2 text-xs text-stone-500">ক্যালেন্ডার আজ থেকে আগামী ২৪ মাস পর্যন্ত দেখা যায়। বুকড দিনে শুধু জেলা দেখানো হয় — আয়োজকের নাম কখনো দেখানো হয় না।</p>
 </div>

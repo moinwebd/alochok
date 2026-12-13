@@ -130,6 +130,12 @@ class ChatController extends Controller
     public function store(Request $request, ChatThread $thread, ChatService $chat)
     {
         abort_unless($thread->canAccess($request->user()), 403);
+        // M4: a removed speaker's chat is read-only for the two
+        // parties (admin may still write to settle obligations).
+        if ($thread->speaker?->trashed() && ! $request->user()->isAdmin()) {
+            return back()->withErrors(['body' =>
+                'বক্তার প্রোফাইল সরিয়ে ফেলা হয়েছে — এই কথোপকথন এখন শুধু পড়া যাবে, নতুন বার্তা পাঠানো যাবে না। প্রয়োজনে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।']);
+        }
         $data = $request->validate(['body' => 'required|string|max:1000']);
         $chat->send($thread, $request->user(), $data['body']);
 

@@ -159,9 +159,9 @@ class ProspectController extends Controller
         if ($prospect->status !== 'verification_in_progress') {
             return back()->withErrors(['convert' => 'রূপান্তরের আগে অবস্থা "যাচাই চলছে" করতে হবে।']);
         }
-        if (Speaker::where('slug', $prospect->slug)->exists()) {
-            return back()->withErrors(['convert' => 'একই স্লাগের বক্তা ইতিমধ্যে আছেন।']);
-        }
+        // M8: slug collision (incl. a soft-deleted speaker holding
+        // the slug) uniquifies to slug-2 instead of erroring/500.
+        $speakerSlug = \App\Support\Slugger::unique(Speaker::class, $prospect->slug, 'bokta');
 
         // Optional owner account: linking it now creates the pending
         // verification application, so the draft can actually reach
@@ -180,23 +180,26 @@ class ProspectController extends Controller
             if ($owner->speaker()->exists()) {
                 return back()->withErrors(['owner_email' => 'এই অ্যাকাউন্টের ইতিমধ্যে একটি বক্তা প্রোফাইল আছে।']);
             }
+            if (! $owner->hasVerifiedEmail()) {
+                return back()->withErrors(['owner_email' => 'এই অ্যাকাউন্টের ইমেইল এখনো যাচাই করা হয়নি — বক্তাকে আগে ইমেইল যাচাই করতে বলুন, তারপর মালিক যুক্ত করুন।']);
+            }
         }
 
         [$topicKeys, $unmapped] = $prospect->topicKeys();
 
-        $speaker = DB::transaction(function () use ($prospect, $topicKeys, $unmapped, $owner) {
+        $speaker = DB::transaction(function () use ($prospect, $topicKeys, $unmapped, $owner, $speakerSlug) {
             $speaker = Speaker::create([
                 'user_id' => $owner?->id,
                 'name' => $prospect->name,
-                'slug' => $prospect->slug,
+                'slug' => $speakerSlug,
                 'district_id' => $prospect->district_id,
                 'category' => $prospect->category,
                 'topics' => $topicKeys,
                 'facebook_url' => $prospect->facebook_url,
                 'youtube_url' => $prospect->youtube_url,
                 'fee_type' => 'negotiable',
-                'verified' => false,
-                'status' => 'draft',
+                // verified/status default to false/draft and are
+                // not mass-assignable.
             ]);
             // Status stays 'verification_in_progress': the speaker is
             // a draft and must still pass the 4-step verification.

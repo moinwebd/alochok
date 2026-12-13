@@ -61,6 +61,12 @@ class VerificationService
         }
 
         return DB::transaction(function () use ($speaker, $admin) {
+            $speaker = Speaker::whereKey($speaker->id)->lockForUpdate()->firstOrFail();
+            if ($speaker->applications()->where('status', 'pending')->exists()) {
+                throw ValidationException::withMessages([
+                    'reverify' => 'এই বক্তার একটি যাচাই আবেদন ইতিমধ্যে অপেক্ষমাণ আছে — আগে সেটি নিষ্পত্তি করুন।',
+                ]);
+            }
             $application = VerificationApplication::create([
                 'speaker_id' => $speaker->id,
                 // Owner of record when linked; otherwise the admin
@@ -104,6 +110,12 @@ class VerificationService
         }
 
         return DB::transaction(function () use ($application, $admin) {
+            $application = VerificationApplication::whereKey($application->id)->lockForUpdate()->firstOrFail();
+            if ($application->status !== 'pending' || ! $application->allStepsDone()) {
+                throw ValidationException::withMessages([
+                    'application' => 'এই আবেদনটি ইতিমধ্যে নিষ্পত্তি হয়ে গেছে অথবা ধাপ অসম্পূর্ণ।',
+                ]);
+            }
             $application->update([
                 'status' => 'approved',
                 'reviewed_by' => $admin->id,
@@ -111,8 +123,13 @@ class VerificationService
             ]);
 
             $speaker = $application->speaker;
-            $speaker->update([
+            // verified/status are not mass-assignable; approving
+            // (or re-approving) also clears any re-review flag.
+            $speaker->forceFill([
                 'verified' => true,
+                'needs_re_review' => false,
+                're_review_requested_at' => null,
+                're_review_fields' => null,
                 'verified_at' => now(),
                 'verified_what' => $application->verifiedWhat(),
                 'reverify_due_at' => now()->addYear(),
@@ -122,7 +139,7 @@ class VerificationService
                 // admin deliberately unpublished is not silently
                 // put back up by a re-check.
                 'status' => $application->is_reverification ? $speaker->status : 'published',
-            ]);
+            ])->save();
 
             $speaker->applications()->where('id', '!=', $application->id)
                 ->where('status', 'pending')->update(['status' => 'rejected', 'rejection_reason' => 'অন্য আবেদনে অনুমোদিত হয়েছে।']);
@@ -173,6 +190,12 @@ class VerificationService
         }
 
         return DB::transaction(function () use ($application, $admin, $reason) {
+            $application = VerificationApplication::whereKey($application->id)->lockForUpdate()->firstOrFail();
+            if ($application->status !== 'pending') {
+                throw ValidationException::withMessages([
+                    'application' => 'এই আবেদনটি ইতিমধ্যে নিষ্পত্তি হয়ে গেছে।',
+                ]);
+            }
             $application->update([
                 'status' => 'rejected',
                 'rejection_reason' => $reason,

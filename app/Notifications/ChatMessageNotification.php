@@ -5,10 +5,10 @@ namespace App\Notifications;
 use App\Models\ChatMessage;
 use App\Models\ChatThread;
 use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
-class ChatMessageNotification extends Notification
+class ChatMessageNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 

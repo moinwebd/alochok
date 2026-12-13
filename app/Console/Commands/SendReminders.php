@@ -13,7 +13,8 @@ class SendReminders extends Command
     public function handle(ReminderService $reminders): int
     {
         $sent = $reminders->sendDue();
-        $this->info("Sent {$sent} reminder(s).");
+        $premium = $reminders->sendPremiumExpiryReminders();
+        $this->info("Sent {$sent} reminder(s), {$premium} premium expiry reminder(s).");
         return self::SUCCESS;
     }
 }

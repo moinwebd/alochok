@@ -19,8 +19,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('bookings:complete-past')->dailyAt('01:00');
         $schedule->command('reminders:send')->everyFifteenMinutes()->withoutOverlapping();
         $schedule->command('speakers:reverify-check')->dailyAt('06:00');
+        // Local backup (audit C2); offsite destination pending.
+        $schedule->command('alochok:backup')->dailyAt('03:30')->withoutOverlapping();
     })
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->web(append: [\App\Http\Middleware\EnsureNotDisabled::class]);
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
             'speaker.manager' => \App\Http\Middleware\EnsureSpeakerManager::class,

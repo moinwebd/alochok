@@ -76,8 +76,9 @@ class ReviewPrivacyTest extends AlochokTestCase
     public function test_banglish_search_finds_bengali_name(): void
     {
         $speaker = Speaker::create([
-            'name' => 'মুফতি আবদুল করিম', 'slug' => 'mufti-abdul-karim', 'verified' => true, 'status' => 'published',
+            'name' => 'মুফতি আবদুল করিম', 'slug' => 'mufti-abdul-karim',
         ]);
+        $speaker->forceFill(['verified' => true, 'status' => 'published'])->save();
 
         $response = $this->get(route('speakers.index', ['q' => 'mufti abdul']));
         $response->assertOk();

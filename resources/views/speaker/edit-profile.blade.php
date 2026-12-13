@@ -13,12 +13,19 @@
     নাম পরিবর্তন করা যায় না — নাম বদলাতে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।
     ক্যাটাগরি: <strong>{{ $speaker->categoryLabel() }}</strong> — যাচাইয়ের পর ক্যাটাগরি নিজে বদলানো যায় না; বদলাতে হলে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।
 </div>
+@php $isAssistant = auth()->check() && auth()->user()->assistsSpeaker($speaker); @endphp
+@if($isAssistant)
+<div class="speaker-alert mt-4 max-w-3xl text-sm">
+    আপনি এই প্রোফাইলের সহকারী — ক্যালেন্ডার, বুকিং ও চ্যাট চালাতে পারবেন। পদবি, প্রতিষ্ঠান, শিক্ষা, বিষয়, লিংক, ছবি, ফি ও হোয়াটসঅ্যাপ শুধু বক্তা নিজে বদলাতে পারেন, তাই সেগুলো এখানে দেখানো হয়নি।
+</div>
+@endif
 <form method="POST" action="{{ route('speaker.profile.update') }}" enctype="multipart/form-data" class="mt-6 max-w-3xl space-y-6">
     @csrf
         <section class="speaker-section" aria-label="পরিচিতি ও প্রতিষ্ঠান">
         <h2 class="speaker-section-title">পরিচিতি ও প্রতিষ্ঠান</h2>
             <p class="speaker-section-note">পদবি, বর্তমান প্রতিষ্ঠান, জেলা ও অভিজ্ঞতা।</p>
         <div class="grid gap-4 sm:grid-cols-2">
+@unless($isAssistant)
 <div>
             <label for="designation" class="speaker-label">পদবি</label>
             <input id="designation" type="text" name="designation" value="{{ old('designation', $speaker->designation) }}" class="speaker-input">
@@ -27,6 +34,7 @@
             <label for="institution" class="speaker-label">বর্তমান প্রতিষ্ঠান</label>
             <input id="institution" type="text" name="institution" value="{{ old('institution', $speaker->institution) }}" class="speaker-input">
         </div>
+@endunless
         <div>
             <label for="district_id" class="speaker-label">জেলা</label>
             <select id="district_id" name="district_id" class="speaker-input">
@@ -42,6 +50,7 @@
         </div>
         </div>
     </section>
+    @unless($isAssistant)
     <section class="speaker-section" aria-label="শিক্ষাগত যোগ্যতা">
         <h2 class="speaker-section-title">শিক্ষাগত যোগ্যতা</h2>
         <div class="grid gap-4 sm:grid-cols-2">
@@ -71,10 +80,12 @@
         </div>
         </div>
     </section>
+    @endunless
     <section class="speaker-section" aria-label="ফি ও প্রাপ্যতা">
         <h2 class="speaker-section-title">ফি ও প্রাপ্যতা</h2>
             <p class="speaker-section-note">ফি-এর ধরন ও অঙ্ক, আর অনলাইন/একদিনে একাধিক অনুষ্ঠানের সুযোগ।</p>
         <div class="grid gap-4 sm:grid-cols-2">
+        @unless($isAssistant)
         <div>
             <label for="fee_type" class="speaker-label">ফি</label>
             <select id="fee_type" name="fee_type" class="speaker-input">
@@ -92,12 +103,18 @@
             <label for="fee_inperson" class="speaker-label">সরাসরি ফি (টাকা)</label>
             <input id="fee_inperson" type="number" name="fee_inperson" min="0" max="10000000" value="{{ old('fee_inperson', $speaker->fee_inperson) }}" class="speaker-input">
         </div>
+        @endunless
         <div class="flex flex-col gap-2 text-sm">
             <label class="flex items-center gap-2"><input type="checkbox" name="online_available" value="1" @checked(session()->hasOldInput() ? old('online_available') : $speaker->online_available)> অনলাইনে আলোচনা করি</label>
             <label class="flex items-center gap-2"><input type="checkbox" name="allow_multiple_per_day" value="1" @checked(session()->hasOldInput() ? old('allow_multiple_per_day') : $speaker->allow_multiple_per_day)> এক দিনে একাধিক অনুষ্ঠান করতে পারি</label>
+            <label class="flex items-center gap-2">এক দিনে সর্বোচ্চ অনুষ্ঠান
+                <input type="number" name="max_bookings_per_day" min="2" max="10" value="{{ old('max_bookings_per_day', $speaker->allow_multiple_per_day ? $speaker->effectiveDailyCap() : 3) }}" class="speaker-input w-24">
+            </label>
+            <span class="text-stone-500">একাধিক অনুষ্ঠান চালু থাকলে এই সংখ্যা পর্যন্ত নিশ্চিত বুকিং একই দিনে হতে পারবে।</span>
         </div>
         </div>
     </section>
+    @unless($isAssistant)
     <section class="speaker-section" aria-label="লিংক ও ডেমো">
         <h2 class="speaker-section-title">লিংক ও ডেমো</h2>
             <p class="speaker-section-note">ডেমো ভিডিও-অডিও, সোশ্যাল পেজ ও হোয়াটসঅ্যাপ।</p>
@@ -175,9 +192,11 @@
         </div>
         </div>
     </section>
+    @endunless
     <section class="speaker-section" aria-label="বিষয় ও জীবনী">
         <h2 class="speaker-section-title">বিষয় ও জীবনী</h2>
             <p class="speaker-section-note">যে বিষয়ে আলোচনা করেন এবং নিজের সম্পর্কে সংক্ষিপ্ত পরিচিতি।</p>
+        @unless($isAssistant)
         <div>
             <span class="speaker-label">বিষয়</span>
         <div class="mt-1 flex flex-wrap gap-2">
@@ -186,6 +205,7 @@
             @endforeach
         </div>
     </div>
+        @endunless
         <div class="mt-5">
             <label for="bio" class="speaker-label">নিজের সম্পর্কে</label>
         <textarea id="bio" name="bio" rows="4" class="speaker-input">{{ old('bio', $speaker->bio) }}</textarea>

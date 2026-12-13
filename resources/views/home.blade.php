@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('ui.seo.site_title'))
+@section('canonical', route('home'))
 @section('content')
 {{-- Hero — editorial split: copy + search left, verification
      ledger panel right. All copy and the search form (name + date

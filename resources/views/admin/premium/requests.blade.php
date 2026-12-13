@@ -29,6 +29,10 @@
             @if($req->starts_at)<p class="admin-meta mt-1">মেয়াদ: {{ $req->starts_at->format('d M Y') }} — {{ $req->expires_at?->format('d M Y') }}</p>@endif
             @if($req->admin_notes)<p class="admin-meta mt-1">অ্যাডমিনের মন্তব্য: {{ $req->admin_notes }}</p>@endif
             @if($req->status === 'pending')
+                @php($eligibilityMissing = \App\Support\DirectoryRanking::premiumEligibilityMissing($req->speaker))
+                @if($eligibilityMissing)
+                    <p class="mt-3 rounded-xl border border-amber-200 bg-amber-100 px-3 py-2 font-semibold text-amber-900">সতর্কতা: প্রোফাইলের এই শর্তগুলো এখন পূরণ হচ্ছে না — {{ implode(', ', $eligibilityMissing) }}। ঠিক না হলে অনুমোদন আটকে থাকবে।</p>
+                @endif
                 <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-4">
                     <form method="POST" action="{{ route('admin.premium.approve', $req) }}">@csrf<button type="submit" class="btn-primary btn-sm">যাচাই করে অনুমোদন করুন</button></form>
                     <form method="POST" action="{{ route('admin.premium.reject', $req) }}" class="flex min-w-0 flex-1 flex-wrap gap-2 sm:flex-none">

@@ -13,7 +13,7 @@
             'name' => $faq['question'],
             'acceptedAnswer' => ['@type' => 'Answer', 'text' => $faq['answer']],
         ])->all(),
-    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 @endpush
 
 @section('content')
@@ -66,7 +66,7 @@
         </div>
         <div>
             <label for="topic" class="mb-1 block text-[15px] font-semibold text-emerald-950">বিষয়</label>
-            <select id="topic" name="topic" class="field min-h-12" data-directory-topic data-topic-groups="{{ json_encode($topicGroups, JSON_UNESCAPED_UNICODE) }}">
+            <select id="topic" name="topic" class="field min-h-12" data-directory-topic data-topic-groups="{{ json_encode($topicGroups, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) }}">
                 <option value="">সব বিষয়</option>
                 @foreach($topics as $key => $label)
                     <option value="{{ $key }}" @selected(($filters['topics'][0] ?? null) === $key)>{{ $label }}</option>

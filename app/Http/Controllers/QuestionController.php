@@ -9,6 +9,7 @@ use App\Models\Question;
 use App\Models\Speaker;
 use App\Notifications\QuestionActivityNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Visitor questions to a speaker. Asking needs a logged-in account
@@ -57,7 +58,17 @@ class QuestionController extends Controller
             'answer' => 'required|string|max:5000',
             'speaker_consent' => 'nullable|boolean',
         ]);
-        $consent = $request->boolean('speaker_consent');
+        // Consent is the speaker's own decision (audit H7): an
+        // assistant may answer, but may not give/withdraw consent.
+        if ($request->user()->assistsSpeaker($question->speaker)
+            && $request->has('speaker_consent')
+            && $request->boolean('speaker_consent') !== (bool) $question->speaker_consent) {
+            return back()->withErrors(['speaker_consent' =>
+                'প্রকাশের অনুমতি শুধু বক্তা নিজে দিতে বা তুলতে পারেন — সহকারী উত্তর লিখতে পারবেন, অনুমতির সিদ্ধান্ত বক্তার।']);
+        }
+        $consent = $request->user()->assistsSpeaker($question->speaker)
+            ? (bool) $question->speaker_consent
+            : $request->boolean('speaker_consent');
         $wasPublished = $question->status === 'published';
         // Only the FIRST answer notifies the asker — editing an
         // existing answer must not re-notify on every save.
@@ -65,17 +76,28 @@ class QuestionController extends Controller
             || ! $question->answer
             || trim((string) $question->answer) === '';
 
-        // Editing a published answer must not silently unpublish
-        // it: with consent it stays published; without consent it
-        // comes down explicitly and consistently.
+        // M7 re-moderation: a materially edited published answer
+        // goes back to pending moderation (status 'answered' is
+        // the admin queue), unpublished — and its derived blog
+        // copy comes down too — until the admin re-approves.
+        // Consent must be re-confirmed for the new text (the
+        // checkbox on this submit is that re-confirmation).
+        $normalize = fn (?string $t) => preg_replace('/\s+/u', ' ', trim((string) $t));
+        $materiallyEdited = $wasPublished
+            && $normalize($question->answer) !== $normalize($data['answer']);
         $question->update([
             'answer' => $data['answer'],
             'answered_by' => $request->user()->id,
             'answered_at' => now(),
             'speaker_consent' => $consent,
-            'status' => $wasPublished && $consent ? 'published' : 'answered',
-            'published_at' => $wasPublished && $consent ? $question->published_at : null,
+            'status' => ($wasPublished && $consent && ! $materiallyEdited) ? 'published' : 'answered',
+            'published_at' => ($wasPublished && $consent && ! $materiallyEdited) ? $question->published_at : null,
         ]);
+        if ($materiallyEdited || ($wasPublished && ! $consent)) {
+            foreach ($question->blogPosts()->where('status', 'published')->get() as $post) {
+                $post->unpublishDerivedCopy();
+            }
+        }
 
         ActivityLog::record($request->user(), 'question.answered', $question, [
             'speaker' => $question->speaker->name,
@@ -85,17 +107,23 @@ class QuestionController extends Controller
             \App\Support\SafeNotify::send($question->asker, new QuestionActivityNotification($question, 'answered'));
         }
 
-        return back()->with('status', $wasPublished
-            ? ($consent
-                ? 'উত্তর হালনাগাদ হয়েছে — প্রশ্নোত্তরটি প্রকাশিতই আছে।'
-                : 'উত্তর হালনাগাদ হয়েছে এবং প্রকাশের অনুমতি না থাকায় প্রশ্নোত্তরটি প্রকাশ থেকে সরানো হয়েছে।')
-            : 'উত্তর সংরক্ষিত হয়েছে।');
+        return back()->with('status', $materiallyEdited
+            ? 'উত্তর বদলানো হয়েছে বলে প্রশ্নোত্তরটি আবার যাচাইয়ের অপেক্ষায় গেছে — অ্যাডমিন আবার অনুমোদন না করা পর্যন্ত এটি (এবং এর ব্লগ কপি) প্রকাশিত থাকবে না। প্রকাশের অনুমতি নতুন উত্তরের জন্য নিশ্চিত করা হয়েছে কিনা দেখে নিন।'
+            : ($wasPublished
+                ? ($consent
+                    ? 'উত্তর হালনাগাদ হয়েছে — প্রশ্নোত্তরটি প্রকাশিতই আছে।'
+                    : 'উত্তর হালনাগাদ হয়েছে এবং প্রকাশের অনুমতি না থাকায় প্রশ্নোত্তরটি প্রকাশ থেকে সরানো হয়েছে।')
+                : 'উত্তর সংরক্ষিত হয়েছে।'));
     }
 
     /** Speaker toggles publication consent on an answered question. */
     public function consent(Request $request, Question $question)
     {
         abort_unless($request->user()->managesSpeaker($question->speaker), 403);
+        if ($request->user()->assistsSpeaker($question->speaker)) {
+            return back()->withErrors(['speaker_consent' =>
+                'প্রকাশের অনুমতি শুধু বক্তা নিজে দিতে বা তুলতে পারেন — সহকারী উত্তর লিখতে পারবেন, অনুমতির সিদ্ধান্ত বক্তার।']);
+        }
 
         $data = $request->validate(['speaker_consent' => 'required|boolean']);
 
@@ -113,9 +141,10 @@ class QuestionController extends Controller
 
         $question->update(['speaker_consent' => $data['speaker_consent']]);
 
-        // Withdrawing consent unpublishes immediately.
-        if (! $data['speaker_consent'] && $question->status === 'published') {
-            $question->update(['status' => 'answered', 'published_at' => null]);
+        // Withdrawing consent unpublishes immediately — the Q&A
+        // AND any blog copy derived from it (M7).
+        if (! $data['speaker_consent']) {
+            $question->unpublishWithDerivedBlog();
         }
 
         return back()->with('status', $data['speaker_consent']
@@ -126,15 +155,20 @@ class QuestionController extends Controller
     /** Admin publishes an answered question — only with consent. */
     public function publish(Request $request, Question $question)
     {
-        if (! $question->canBePublished()) {
-            return back()->withErrors(['question' => 'উত্তর নেই বা বক্তার প্রকাশের অনুমতি নেই — প্রকাশ করা যাবে না।']);
-        }
+        return DB::transaction(function () use ($request, $question) {
+            $question = Question::whereKey($question->id)->lockForUpdate()->firstOrFail();
+            if ($question->status === 'published') {
+                return back()->withErrors(['question' => 'এই প্রশ্নোত্তরটি ইতিমধ্যে প্রকাশিত হয়েছে।']);
+            }
+            if (! $question->canBePublished()) {
+                return back()->withErrors(['question' => 'উত্তর নেই বা বক্তার প্রকাশের অনুমতি নেই — প্রকাশ করা যাবে না।']);
+            }
+            $question->update(['status' => 'published', 'published_at' => now()]);
+            ActivityLog::record($request->user(), 'question.published', $question);
+            \App\Support\SafeNotify::send($question->asker, new QuestionActivityNotification($question, 'published'));
 
-        $question->update(['status' => 'published', 'published_at' => now()]);
-        ActivityLog::record($request->user(), 'question.published', $question);
-        \App\Support\SafeNotify::send($question->asker, new QuestionActivityNotification($question, 'published'));
-
-        return back()->with('status', 'প্রশ্নোত্তর প্রকাশিত হয়েছে।');
+            return back()->with('status', 'প্রশ্নোত্তর প্রকাশিত হয়েছে।');
+        });
     }
 
     /** Admin rejects a question with a reason. */
@@ -151,6 +185,9 @@ class QuestionController extends Controller
             'status' => 'rejected',
             'rejection_reason' => $data['rejection_reason'],
         ]);
+        foreach ($question->blogPosts()->where('status', 'published')->get() as $post) {
+            $post->unpublishDerivedCopy();
+        }
         ActivityLog::record($request->user(), 'question.rejected', $question);
         \App\Support\SafeNotify::send($question->asker, new QuestionActivityNotification($question, 'rejected'));
 

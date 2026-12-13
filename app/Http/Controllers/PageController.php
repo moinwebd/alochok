@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\ContactMessageMail;
 use App\Models\ContactMessage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -39,6 +40,10 @@ class PageController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
             'message' => 'required|string|max:2000',
+            // Honeypot: invisible to people, bots fill it in.
+            'website' => 'prohibited',
+        ], [
+            'website.prohibited' => 'ফরমটি আবার যাচাই করে পাঠান।',
         ]);
 
         // Store first: even if mail is down or still on the log
@@ -46,10 +51,11 @@ class PageController extends Controller
         $contact = ContactMessage::create($data);
 
         try {
-            Mail::raw(
-                "Alochok contact form\n\nName: {$data['name']}\nEmail: {$data['email']}\n\n{$data['message']}",
-                fn ($m) => $m->to(config('mail.from.address'))->subject('Alochok — যোগাযোগ ফরম')
-            );
+            // Queued mail (audit H9): the visitor never waits on
+            // SMTP. email_sent means "handed to the queue" (or sent
+            // immediately on the sync connection); delivery failures
+            // land in failed_jobs and the admin inbox still has it.
+            Mail::to(config('mail.from.address'))->queue(new ContactMessageMail($contact));
             if (config('mail.default') !== 'log') {
                 $contact->update(['email_sent' => true]);
             }

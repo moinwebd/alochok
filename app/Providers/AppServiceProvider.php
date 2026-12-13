@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Models\BookingPayment;
+use App\Models\PremiumRequest;
+use App\Models\Speaker;
+use App\Observers\SpeakerDirectoryCacheObserver;
 use App\Models\User;
 use App\Notifications\DecisionNotification;
 use App\Support\SafeNotify;
@@ -27,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
         App::setLocale('bn');
 
         $this->registerRateLimiters();
+        // Directory ranking cache invalidation (audit H8).
+        Speaker::observe(SpeakerDirectoryCacheObserver::class);
+        PremiumRequest::observe(SpeakerDirectoryCacheObserver::class);
         $this->registerPaymentAdminNotifications();
     }
 

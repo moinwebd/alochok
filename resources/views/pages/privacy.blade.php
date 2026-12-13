@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'গোপনীয়তা নীতি | আলোচক')
+@section('canonical', route('privacy.show'))
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">গোপনীয়তা নীতি</h1>
 <div class="mt-4 max-w-2xl space-y-4 leading-relaxed text-stone-700">

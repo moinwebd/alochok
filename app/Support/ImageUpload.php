@@ -19,6 +19,11 @@ class ImageUpload
 {
     public const MAX_BYTES = 200 * 1024;
 
+    /** Reject decompression bombs before GD decodes a single pixel. */
+    public const MAX_DIMENSION_PX = 8000;
+
+    public const MAX_PIXELS = 40_000_000; // 40 MP
+
     /**
      * @param  string  $field  form field name, for the Bengali error
      * @return string stored path on the public disk
@@ -30,7 +35,16 @@ class ImageUpload
         int $maxDimension = 800,
     ): string {
         $path = $file->getRealPath();
+        // Header-only size check FIRST: a tiny file can declare
+        // enormous dimensions and exhaust memory inside GD.
         $info = $path ? @getimagesize($path) : false;
+        if ($info !== false
+            && ($info[0] > self::MAX_DIMENSION_PX || $info[1] > self::MAX_DIMENSION_PX
+                || $info[0] * $info[1] > self::MAX_PIXELS)) {
+            throw ValidationException::withMessages([
+                $field => 'ছবিটি অনেক বড় — সর্বোচ্চ ৮০০০×৮০০০ পিক্সেলের ছবি দিন।',
+            ]);
+        }
 
         $image = match ($info[2] ?? null) {
             IMAGETYPE_JPEG => @imagecreatefromjpeg($path),

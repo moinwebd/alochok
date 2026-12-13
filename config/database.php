@@ -38,9 +38,16 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
-            'synchronous' => null,
+            // Concurrency hardening (audit H9): WAL lets readers and
+            // one writer work at the same time, busy_timeout makes a
+            // blocked writer wait instead of failing instantly with
+            // "database is locked", and synchronous=NORMAL is the
+            // safe WAL pairing (still crash-safe, much faster than
+            // FULL). All env-overridable; MySQL below stays ready if
+            // the live decision goes that way instead.
+            'busy_timeout' => env('DB_BUSY_TIMEOUT', 5000),
+            'journal_mode' => env('DB_JOURNAL_MODE', 'WAL'),
+            'synchronous' => env('DB_SYNCHRONOUS', 'NORMAL'),
             'transaction_mode' => 'DEFERRED',
         ],
 

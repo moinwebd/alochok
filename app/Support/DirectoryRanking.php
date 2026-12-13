@@ -88,6 +88,32 @@ class DirectoryRanking
         ));
     }
 
+    /**
+     * H5 purchase/approval gate: everything that must hold before
+     * premium money is taken or approved — published, verified,
+     * not sample, not soft-deleted, plus the strip basics.
+     *
+     * @return array<int, string> Bengali labels of what is missing
+     */
+    public static function premiumEligibilityMissing(Speaker $speaker): array
+    {
+        $missing = [];
+        if ($speaker->trashed()) {
+            $missing[] = 'প্রোফাইল মুছে ফেলা হয়েছে';
+        }
+        if ($speaker->is_sample) {
+            $missing[] = 'নমুনা প্রোফাইল (আসল বক্তা নন)';
+        }
+        if ($speaker->status !== 'published') {
+            $missing[] = 'প্রোফাইল প্রকাশিত নয়';
+        }
+        if (! $speaker->verified) {
+            $missing[] = 'পরিচয় যাচাই সম্পন্ন নয়';
+        }
+
+        return array_merge($missing, self::premiumBasicsMissing($speaker));
+    }
+
     public static function premiumStripEligible(Speaker $speaker): bool
     {
         return $speaker->status === 'published'

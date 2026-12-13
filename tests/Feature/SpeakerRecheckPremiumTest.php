@@ -92,19 +92,20 @@ class SpeakerRecheckPremiumTest extends AlochokTestCase
             ->assertDontSee('অনুরোধ পাঠান');
     }
 
-    public function test_assistant_can_still_request_premium_for_published_speaker(): void
+    public function test_assistant_cannot_request_premium_for_published_speaker(): void
     {
+        // Audit H7 (was: assistant could buy premium): premium is
+        // the speaker's own money decision — owner only.
         $assistant = User::factory()->create(['role' => 'assistant']);
-        $speaker = $this->publishedSpeaker(['assistant_user_id' => $assistant->id]);
+        $speaker = $this->makePremiumEligible($this->publishedSpeaker(['assistant_user_id' => $assistant->id]));
         $plan = $this->premiumPlan();
 
         $this->actingAs($assistant)->post(route('speaker.premium.store'), [
             'premium_plan_id' => $plan->id,
             'payment_method' => 'nagad',
             'trx_id' => 'ASSIST1',
-        ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame(1, PremiumRequest::count());
-        $this->assertSame($assistant->id, PremiumRequest::first()->user_id);
+        ])->assertRedirect(route('speaker.dashboard'))->assertSessionHasErrors('premium');
+        $this->assertSame(0, PremiumRequest::count());
     }
 
     public function test_pending_request_warns_and_hides_the_form(): void
@@ -397,14 +398,15 @@ class SpeakerRecheckPremiumTest extends AlochokTestCase
 
         $this->actingAs($organiser)->get(route('bookings.show', $booking))
             ->assertOk()
-            ->assertSee('TRX-COMMISSION-1')
+            ->assertSee('TRXCOMMISSION1') // stored normalized (H2)
             ->assertDontSee('>কমিশন (খসড়া)</dt>', false)
             ->assertDontSee('কমিশন (খসড়া):');
 
-        // Assistant keeps the TrxID, but not the commission.
+        // Audit H7 (was: assistant kept the TrxID): payment records
+        // and commission are both hidden from the assistant.
         $this->actingAs($assistant)->get(route('bookings.show', $booking))
             ->assertOk()
-            ->assertSee('TRX-COMMISSION-1')
+            ->assertDontSee('TRXCOMMISSION1') // normalized form, still hidden (H2+H7)
             ->assertDontSee('>কমিশন (খসড়া)</dt>', false)
             ->assertDontSee('কমিশন (খসড়া):');
 

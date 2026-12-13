@@ -9,6 +9,7 @@ use App\Models\WaitlistEntry;
 use App\Services\CalendarService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class BookingController extends Controller
@@ -20,6 +21,11 @@ class BookingController extends Controller
         abort_unless($user, 403);
         // Nobody books (or reviews) their own profile.
         abort_if($user->managesSpeaker($speaker), 403, 'নিজের প্রোফাইলে বুকিং করা যায় না।');
+        // Email is the booking contact identity (audit H6).
+        if (! $user->isAdmin() && ! $user->hasVerifiedEmail()) {
+            return redirect()->route('verification.notice')
+                ->with('status', 'বুকিং অনুরোধ পাঠানোর আগে আপনার ইমেইল যাচাই করুন — যাচাই লিংক আপনার ইমেইলে পাঠানো হয়েছে।');
+        }
 
         $data = $request->validate([
             'date' => 'required|date',
@@ -87,6 +93,7 @@ class BookingController extends Controller
             ]);
         }
 
+        return DB::transaction(function () use ($speaker, $user, $date) {
         $existing = WaitlistEntry::where('speaker_id', $speaker->id)
             ->where('organiser_id', $user->id)
             ->whereDate('date', $date->toDateString())
@@ -96,11 +103,11 @@ class BookingController extends Controller
             return back()->with('status', 'আপনার নাম ইতিমধ্যে এই তারিখের অপেক্ষমাণ তালিকায় আছে।');
         }
 
-        // The waitlist is only for dates that are actually taken.
+        // The waitlist is only for dates that are actually full
+        // (M5: capacity reached, blocked, or imported-booked).
         $slot = ScheduleSlot::where('speaker_id', $speaker->id)
-            ->whereDate('date', $date->toDateString())->first();
-        $taken = $slot && in_array($slot->status, ['pending', 'booked', 'blocked'], true)
-            && ! ($slot->status === 'pending' && $speaker->allow_multiple_per_day && $slot->booking_id);
+            ->whereDate('date', $date->toDateString())->lockForUpdate()->first();
+        $taken = ! $speaker->isFreeOn($date);
         if (! $taken) {
             throw ValidationException::withMessages([
                 'date' => 'এই তারিখটি ফাঁকা আছে — অপেক্ষমাণ তালিকার বদলে সরাসরি বুকিং অনুরোধ পাঠান।',
@@ -120,6 +127,7 @@ class BookingController extends Controller
         ]);
 
         return back()->with('status', 'অপেক্ষমাণ তালিকায় নাম রাখা হয়েছে। তারিখ ফাঁকা হলে জানানো হবে।');
+        });
     }
 
     /** Leave the waitlist; an offered date passes to the next organiser. */
@@ -127,20 +135,36 @@ class BookingController extends Controller
     {
         $user = $request->user();
         abort_unless($user && $entry->organiser_id === $user->id, 403);
+        if (! $user->isAdmin() && ! $user->hasVerifiedEmail()) {
+            return redirect()->route('verification.notice')
+                ->with('status', 'বুকিং অনুরোধ পাঠানোর আগে আপনার ইমেইল যাচাই করুন — যাচাই লিংক আপনার ইমেইলে পাঠানো হয়েছে।');
+        }
         if (! in_array($entry->status, ['waiting', 'offered'], true)) {
             return redirect()->route('organiser.dashboard')
                 ->withErrors(['waitlist' => 'এই অপেক্ষমাণ তালিকার এন্ট্রিটি আর সক্রিয় নেই।']);
         }
 
-        $wasOffered = $entry->status === 'offered';
-        $entry->update(['status' => 'cancelled', 'offered_expires_at' => null]);
-
+        $wasOffered = DB::transaction(function () use ($entry) {
+            $entry = WaitlistEntry::whereKey($entry->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($entry->status, ['waiting', 'offered'], true)) {
+                return null; // already processed (H3)
+            }
+            $wasOffered = $entry->status === 'offered';
+            $entry->update(['status' => 'cancelled', 'offered_expires_at' => null]);
+            if ($wasOffered) {
+                ScheduleSlot::where('speaker_id', $entry->speaker_id)
+                    ->whereDate('date', $entry->date->toDateString())
+                    ->where('note', 'waitlist_offer:'.$entry->id)
+                    ->whereNull('booking_id')
+                    ->update(['status' => 'free', 'district' => null, 'note' => null]);
+            }
+            return $wasOffered;
+        });
+        if ($wasOffered === null) {
+            return redirect()->route('organiser.dashboard')
+                ->withErrors(['waitlist' => 'এই অপেক্ষমাণ তালিকার এন্ট্রিটি ইতিমধ্যে নিষ্পত্তি হয়ে গেছে।']);
+        }
         if ($wasOffered) {
-            ScheduleSlot::where('speaker_id', $entry->speaker_id)
-                ->whereDate('date', $entry->date->toDateString())
-                ->where('note', 'waitlist_offer:'.$entry->id)
-                ->whereNull('booking_id')
-                ->update(['status' => 'free', 'district' => null, 'note' => null]);
             $calendar->offerToNextWaitlisted($entry->speaker, $entry->date);
         }
 
@@ -159,11 +183,23 @@ class BookingController extends Controller
                 ->withErrors(['waitlist' => 'দুঃখিত, এই তারিখের সুযোগটির মেয়াদ শেষ হয়ে গেছে — তারিখটি আর আপনার জন্য ধরে রাখা নেই। চাইলে আবার অপেক্ষমাণ তালিকায় নাম রাখুন বা অন্য তারিখে বুকিং অনুরোধ পাঠান।']);
         }
 
-        $booking = $calendar->requestBooking($entry->speaker, $user, [
-            'date' => $entry->date->toDateString(),
-            'district' => null,
-        ], waitlistOffer: $entry);
-        $entry->update(['status' => 'converted', 'booking_id' => $booking->id]);
+        try {
+            DB::transaction(function () use ($entry, $user, $calendar) {
+                $entry = WaitlistEntry::whereKey($entry->id)->lockForUpdate()->firstOrFail();
+                if ($entry->status !== 'offered' || ! $entry->offered_expires_at?->isFuture()) {
+                    throw ValidationException::withMessages([
+                        'waitlist' => 'দুঃখিত, এই তারিখের সুযোগটি ইতিমধ্যে নিষ্পত্তি হয়ে গেছে বা মেয়াদ শেষ।',
+                    ]);
+                }
+                $booking = $calendar->requestBooking($entry->speaker, $user, [
+                    'date' => $entry->date->toDateString(),
+                    'district' => null,
+                ], waitlistOffer: $entry);
+                $entry->update(['status' => 'converted', 'booking_id' => $booking->id]);
+            });
+        } catch (ValidationException $e) {
+            return redirect()->route('organiser.dashboard')->withErrors($e->errors());
+        }
 
         return redirect()->route('organiser.dashboard')
             ->with('status', 'বুকিং অনুরোধ পাঠানো হয়েছে — বক্তার নিশ্চিতকরণের অপেক্ষায়।');

@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Booking;
 use App\Services\CalendarService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class BookingController extends Controller
 {
@@ -38,15 +39,39 @@ class BookingController extends Controller
 
     public function complete(Request $request, Booking $booking)
     {
-        if ($booking->status !== 'confirmed') {
-            return back()->withErrors(['booking' => 'শুধু নিশ্চিত বুকিং সম্পন্ন হিসেবে চিহ্নিত করা যায়।']);
-        }
-        if ($booking->date->copy()->startOfDay()->greaterThan(today())) {
-            return back()->withErrors(['booking' => 'অনুষ্ঠানের তারিখ আসার আগে বুকিং সম্পন্ন করা যাবে না।']);
-        }
-        $booking->update(['status' => 'completed']);
-        $booking->reminders()->whereNull('sent_at')->delete();
-        ActivityLog::record($request->user(), 'booking.completed', $booking);
-        return back()->with('status', 'বুকিং সম্পন্ন হিসেবে চিহ্নিত হয়েছে — আয়োজক এখন রিভিউ দিতে পারবেন।');
+        return DB::transaction(function () use ($request, $booking) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            if ($booking->status !== 'confirmed') {
+                return back()->withErrors(['booking' => 'এই বুকিংটি ইতিমধ্যে নিষ্পত্তি হয়ে গেছে — সম্পন্ন হিসেবে চিহ্নিত করা যাবে না।']);
+            }
+            if ($booking->date->copy()->startOfDay()->greaterThan(today())) {
+                return back()->withErrors(['booking' => 'অনুষ্ঠানের তারিখ আসার আগে বুকিং সম্পন্ন করা যাবে না।']);
+            }
+            $booking->update(['status' => 'completed']);
+            $booking->reminders()->whereNull('sent_at')->delete();
+            ActivityLog::record($request->user(), 'booking.completed', $booking);
+            return back()->with('status', 'বুকিং সম্পন্ন হিসেবে চিহ্নিত হয়েছে — আয়োজক এখন রিভিউ দিতে পারবেন।');
+        });
+    }
+
+    /**
+     * M6: set the per-booking commission (draft rate). 0–10% until
+     * Moin finalises it; snapshotted onto advance payments at
+     * approval. Visible to owner + admin only (existing rule).
+     */
+    public function setCommission(Request $request, Booking $booking)
+    {
+        $data = $request->validate([
+            'commission_percent' => 'nullable|numeric|min:0|max:10',
+        ], [
+            'commission_percent.max' => 'কমিশন (খসড়া হার) সর্বোচ্চ ১০% হতে পারে — চূড়ান্ত হার ঠিক হলে এই সীমা বদলাবে।',
+            'commission_percent.min' => 'কমিশন ০%-এর কম হতে পারে না।',
+        ]);
+        $booking->update(['commission_percent' => $data['commission_percent'] ?? null]);
+        ActivityLog::record($request->user(), 'booking.commission_set', $booking, [
+            'commission_percent' => $booking->commission_percent,
+        ]);
+
+        return back()->with('status', 'কমিশন (খসড়া হার) সংরক্ষিত হয়েছে — অগ্রিম অনুমোদনের সময় এটি রেকর্ডে বসবে।');
     }
 }

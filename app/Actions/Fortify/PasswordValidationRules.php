@@ -14,6 +14,11 @@ trait PasswordValidationRules
      */
     protected function passwordRules(): array
     {
-        return ['required', 'string', Password::default(), 'confirmed'];
+        // One rule everywhere a password is set (register, reset,
+        // update): at least 8 characters, letters and numbers.
+        // No uncompromised() check: it needs a network call to an
+        // external API and could block password resets offline —
+        // noted as pending in the audit fix report.
+        return ['required', 'string', Password::min(8)->letters()->numbers(), 'confirmed'];
     }
 }

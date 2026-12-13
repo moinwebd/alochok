@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Review;
 use App\Notifications\DecisionNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ReviewController extends Controller
 {
@@ -22,8 +23,10 @@ class ReviewController extends Controller
 
     public function approve(Request $request, Review $review)
     {
+        return DB::transaction(function () use ($request, $review) {
+        $review = Review::whereKey($review->id)->lockForUpdate()->firstOrFail();
         if ($review->status !== 'pending') {
-            return back()->withErrors(['review' => 'শুধু অপেক্ষমাণ রিভিউ অনুমোদন করা যায়।']);
+            return back()->withErrors(['review' => 'এই রিভিউটি ইতিমধ্যে নিষ্পত্তি হয়ে গেছে।']);
         }
         $review->update(['status' => 'approved']);
         ActivityLog::record($request->user(), 'review.approved', $review);
@@ -33,12 +36,15 @@ class ReviewController extends Controller
             $review->booking_id ? route('bookings.show', $review->booking_id) : route('organiser.dashboard'),
         ));
         return back()->with('status', 'রিভিউ প্রকাশ করা হয়েছে।');
+        });
     }
 
     public function reject(Request $request, Review $review)
     {
+        return DB::transaction(function () use ($request, $review) {
+        $review = Review::whereKey($review->id)->lockForUpdate()->firstOrFail();
         if ($review->status !== 'pending') {
-            return back()->withErrors(['review' => 'শুধু অপেক্ষমাণ রিভিউ বাতিল করা যায়।']);
+            return back()->withErrors(['review' => 'এই রিভিউটি ইতিমধ্যে নিষ্পত্তি হয়ে গেছে।']);
         }
         $data = $request->validate(['rejection_reason' => 'nullable|string|max:1000']);
         $review->update(['status' => 'rejected', 'rejection_reason' => $data['rejection_reason'] ?? null]);
@@ -52,5 +58,6 @@ class ReviewController extends Controller
             route('organiser.dashboard'),
         ));
         return back()->with('status', 'রিভিউ বাতিল হয়েছে।');
+        });
     }
 }

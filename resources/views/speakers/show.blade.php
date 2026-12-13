@@ -13,7 +13,7 @@
     'jobTitle' => $speaker->designation,
     'description' => $speaker->bio,
     'url' => route('speakers.show', $speaker->slug),
-], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}
+], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}
 </script>
 @endpush
 @section('content')
@@ -173,7 +173,7 @@
                 <h2 class="text-lg font-bold text-emerald-950">শিডিউল ক্যালেন্ডার — আগামী ২৪ মাস</h2>
             </div>
             <p class="mt-1 text-sm text-stone-500">ফাঁকা দিনে ক্লিক করলে বুকিং ফর্মে ওই তারিখ বসবে।</p>
-            <div class="mt-4">@include('partials.calendar', ['month' => $month, 'slots' => $slots, 'speaker' => $speaker, 'linkBooking' => true])</div>
+            <div class="mt-4">@include('partials.calendar', ['month' => $month, 'slots' => $slots, 'speaker' => $speaker, 'linkBooking' => true, 'partialDates' => $partialDates ?? []])</div>
         </section>
 
         <section class="rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6">
@@ -268,6 +268,7 @@
                 <p class="mt-3 text-sm leading-relaxed text-stone-600">প্রোফাইলটি ভুয়া মনে হলে, তথ্য ভুল থাকলে বা হয়রানির অভিযোগ থাকলে জানান — অ্যাডমিন যাচাই করে দেখবেন।</p>
                 <form method="POST" action="{{ route('reports.store', $speaker->slug) }}" class="mt-3">
                     @csrf
+                    @include('partials.honeypot')
                     <label for="reason" class="text-sm font-semibold">কারণ *</label>
                     <input id="reason" type="text" name="reason" required class="mt-1 w-full rounded-md border border-line px-3 py-2" placeholder="যেমন: এই নম্বরটি বক্তার নয়">
                     <label for="report-details" class="mt-3 block text-sm font-semibold">বিস্তারিত</label>

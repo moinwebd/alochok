@@ -22,7 +22,9 @@ class AuthController extends Controller
         ]);
 
         $user = \App\Models\User::where('email', $credentials['email'])->first();
-        if (! $user || ! $user->isAdmin() || ! Auth::attempt($credentials, $request->boolean('remember'))) {
+        // No remember-me for the admin panel (audit M12): a stolen
+        // remember cookie must not become a standing admin session.
+        if (! $user || ! $user->isAdmin() || ! Auth::attempt($credentials, false)) {
             throw ValidationException::withMessages([
                 'email' => 'ইমেইল বা পাসওয়ার্ড ভুল, অথবা এই অ্যাকাউন্ট অ্যাডমিন নয়।',
             ]);

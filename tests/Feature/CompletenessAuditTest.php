@@ -362,7 +362,7 @@ class CompletenessAuditTest extends AlochokTestCase
 
     public function test_premium_one_pending_duplicate_trx_and_renewal_extends(): void
     {
-        $speaker = $this->publishedSpeaker();
+        $speaker = $this->makePremiumEligible($this->publishedSpeaker());
         $plan = $this->premiumPlan();
 
         $this->actingAs($speaker->user)->post(route('speaker.premium.store'), [

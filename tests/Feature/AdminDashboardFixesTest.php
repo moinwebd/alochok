@@ -235,7 +235,7 @@ class AdminDashboardFixesTest extends AlochokTestCase
         $this->assertNull($pending->fresh()->answer);
     }
 
-    public function test_editing_published_answer_keeps_publication_while_consent_remains(): void
+    public function test_editing_published_answer_goes_back_to_remoderation(): void
     {
         $speaker = $this->publishedSpeaker();
         $publishedAt = now()->subDay();
@@ -246,15 +246,20 @@ class AdminDashboardFixesTest extends AlochokTestCase
             'published_at' => $publishedAt,
         ]);
 
+        // M7: a materially edited published answer returns to
+        // pending moderation, unpublished until admin re-approves.
         $this->actingAs($speaker->user)->post(route('questions.answer', $question), [
             'answer' => 'নতুন উত্তর।', 'speaker_consent' => 1,
         ])->assertRedirect();
         $question->refresh();
-        $this->assertSame('published', $question->status);
+        $this->assertSame('answered', $question->status);
         $this->assertSame('নতুন উত্তর।', $question->answer);
-        $this->assertSame($publishedAt->timestamp, $question->published_at->timestamp);
+        $this->assertNull($question->published_at);
 
-        // Withdrawing consent in the edit unpublishes explicitly.
+        // Admin re-approves, then withdrawing consent in an edit
+        // (same text) unpublishes explicitly.
+        $this->actingAs($this->admin())->post(route('admin.questions.publish', $question));
+        $this->assertSame('published', $question->fresh()->status);
         $this->actingAs($speaker->user)->post(route('questions.answer', $question), [
             'answer' => 'নতুন উত্তর।', 'speaker_consent' => 0,
         ]);
@@ -301,7 +306,7 @@ class AdminDashboardFixesTest extends AlochokTestCase
 
     public function test_trxid_cannot_be_reused_across_booking_payments_and_premium(): void
     {
-        $speaker = $this->publishedSpeaker();
+        $speaker = $this->makePremiumEligible($this->publishedSpeaker());
         $organiser = $this->organiser();
         $booking = $this->confirmedBooking($speaker, $organiser);
         $plan = $this->premiumPlan();
@@ -326,16 +331,14 @@ class AdminDashboardFixesTest extends AlochokTestCase
         ])->assertSessionHasErrors('trx_id');
         $this->assertSame(1, BookingPayment::count());
 
-        // Admin approve re-checks: force a duplicate past validation
-        // and approval must refuse.
-        $payment = BookingPayment::create([
+        // H2: the DB unique index itself refuses a forced duplicate
+        // live record in the same table.
+        $this->expectException(\Illuminate\Database\QueryException::class);
+        BookingPayment::create([
             'booking_id' => $booking->id, 'recorded_by' => $organiser->id,
-            'amount_bdt' => 1000, 'payment_method' => 'nagad', 'trx_id' => 'CROSS2',
+            'amount_bdt' => 1000, 'payment_method' => 'bkash', 'trx_id' => 'CROSS1',
             'status' => 'pending',
         ]);
-        $this->actingAs($this->admin())->post(route('admin.payments.approve', $payment))
-            ->assertSessionHasErrors('payment');
-        $this->assertSame('pending', $payment->fresh()->status);
     }
 
     public function test_report_admin_notes_are_stored_and_shown(): void
@@ -439,7 +442,8 @@ class AdminDashboardFixesTest extends AlochokTestCase
         $this->assertSame('verified', $prospect->fresh()->status);
 
         // Verified needs published too, not just verified.
-        $speaker->update(['status' => 'draft']);
+        // status is not mass-assignable (audit LOW).
+        $speaker->forceFill(['status' => 'draft'])->save();
         $prospect->update(['status' => 'verification_in_progress']);
         $this->actingAs($admin)->post(route('admin.prospects.status', $prospect), [
             'status' => 'verified',

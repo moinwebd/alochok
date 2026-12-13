@@ -46,6 +46,15 @@
         @endif
     </div>
     @endunless
+    @if($speaker->needs_re_review && ! $speaker->trashed())
+    <div class="admin-section border-amber-200 bg-amber-50">
+        <h2 class="admin-panel-title">আবার দেখুন — যাচাইয়ের পর তথ্য বদলেছে</h2>
+        <p class="admin-section-note">বদলেছে: <strong>{{ implode(', ', $speaker->reReviewFieldLabels()) }}</strong>@if($speaker->re_review_requested_at) · {{ $speaker->re_review_requested_at->format('d M Y H:i') }}@endif। যাচাই ব্যাজ এখনো প্রকাশিত আছে — তথ্য ঠিক থাকলে পতাকা সরান, সন্দেহ থাকলে পুনঃযাচাই শুরু করুন অথবা প্রকাশ থেকে সরান।</p>
+        <form method="POST" action="{{ route('admin.speakers.clear_re_review', $speaker) }}" class="mt-3" data-confirm="বদলানো তথ্য দেখেছেন এবং ঠিক আছে বলে পতাকা সরানো হবে। নিশ্চিত?">
+            @csrf<button type="submit" class="btn-primary btn-sm">দেখেছি — পতাকা সরান</button>
+        </form>
+    </div>
+    @endif
     @if($speaker->verified && ! $speaker->trashed())
     <div class="admin-section">
         <h2 class="admin-panel-title">পুনঃযাচাই</h2>

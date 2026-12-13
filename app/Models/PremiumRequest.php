@@ -25,6 +25,7 @@ class PremiumRequest extends Model
         'speaker_id', 'premium_plan_id', 'user_id', 'status',
         'payment_method', 'trx_id', 'price_bdt', 'duration_days', 'starts_at', 'expires_at',
         'admin_notes', 'reviewed_by', 'reviewed_at',
+        'expiry_reminder_7d_sent_at', 'expiry_reminder_1d_sent_at',
     ];
 
     protected $casts = [
@@ -33,7 +34,15 @@ class PremiumRequest extends Model
         'starts_at' => 'datetime',
         'expires_at' => 'datetime',
         'reviewed_at' => 'datetime',
+        'expiry_reminder_7d_sent_at' => 'datetime',
+        'expiry_reminder_1d_sent_at' => 'datetime',
     ];
+
+    /** TrxIDs are stored in one canonical form (H2). */
+    public function setTrxIdAttribute(?string $value): void
+    {
+        $this->attributes['trx_id'] = \App\Support\TrxId::normalize($value);
+    }
 
     public function speaker(): BelongsTo
     {

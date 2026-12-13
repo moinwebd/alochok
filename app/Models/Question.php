@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A visitor's question to a speaker. Published only when the
@@ -39,6 +40,25 @@ class Question extends Model
     public function answeredBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'answered_by');
+    }
+
+    public function blogPosts(): HasMany
+    {
+        return $this->hasMany(BlogPost::class);
+    }
+
+    /**
+     * Consent withdrawn / answer re-moderation (M7): the Q&A comes
+     * down AND every blog copy derived from it is unpublished too.
+     */
+    public function unpublishWithDerivedBlog(): void
+    {
+        if ($this->status === 'published') {
+            $this->update(['status' => 'answered', 'published_at' => null]);
+        }
+        foreach ($this->blogPosts()->where('status', 'published')->get() as $post) {
+            $post->unpublishDerivedCopy();
+        }
     }
 
     public function scopePublished($query)

@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Booking;
 use App\Models\Reminder;
+use App\Models\PremiumRequest;
+use App\Notifications\DecisionNotification;
 use App\Notifications\ReminderDueNotification;
 
 /**
@@ -69,6 +71,7 @@ class ReminderService
             // (scheduler was down past the event) — "আজ অনুষ্ঠান"
             // the day after helps nobody.
             if (! $booking || $booking->status !== 'confirmed'
+                || $booking->speaker?->trashed()
                 || $booking->date->copy()->startOfDay()->lessThan(today())) {
                 foreach ($reminders as $reminder) {
                     $reminder->delete();
@@ -94,6 +97,63 @@ class ReminderService
                 continue;
             }
             $this->notify($booking, $latest->type);
+            $sent++;
+        }
+
+        return $sent;
+    }
+
+    /**
+     * Premium expiry reminders (audit gap): 7 days and 1 day before
+     * expiry, in-app + email via DecisionNotification, deduped by
+     * the sent-at stamps claimed atomically. Deleted speakers are
+     * skipped (premium is paused, M4).
+     */
+    public function sendPremiumExpiryReminders(): int
+    {
+        $sent = 0;
+        $candidates = PremiumRequest::where('status', 'approved')
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '>', now())
+            ->where('expires_at', '<=', now()->addDays(7))
+            ->with('speaker.user')
+            ->get();
+        foreach ($candidates as $premium) {
+            $speaker = $premium->speaker;
+            if (! $speaker || $speaker->trashed() || ! $speaker->user) {
+                continue;
+            }
+            $withinOneDay = $premium->expires_at->lessThanOrEqualTo(now()->addDay());
+            if ($withinOneDay) {
+                if ($premium->expiry_reminder_1d_sent_at) {
+                    continue;
+                }
+                $claimed = PremiumRequest::whereKey($premium->id)
+                    ->whereNull('expiry_reminder_1d_sent_at')
+                    ->update([
+                        'expiry_reminder_1d_sent_at' => now(),
+                        'expiry_reminder_7d_sent_at' => $premium->expiry_reminder_7d_sent_at ?? now(),
+                    ]);
+                $when = 'আগামীকাল';
+            } else {
+                if ($premium->expiry_reminder_7d_sent_at) {
+                    continue;
+                }
+                $claimed = PremiumRequest::whereKey($premium->id)
+                    ->whereNull('expiry_reminder_7d_sent_at')
+                    ->update(['expiry_reminder_7d_sent_at' => now()]);
+                $when = '৭ দিনের মধ্যে';
+            }
+            if ($claimed !== 1) {
+                continue;
+            }
+            \App\Support\SafeNotify::send($speaker->user, new DecisionNotification(
+                'premium_expiry_reminder',
+                'প্রিমিয়ামের মেয়াদ শেষ হতে চলেছে',
+                'আপনার প্রিমিয়াম প্রোফাইলের মেয়াদ '.$when.' শেষ হবে ('
+                    .$premium->expires_at->format('d M Y').')। নবায়ন করলে মেয়াদ বর্তমান মেয়াদের পর থেকে বাড়বে।',
+                route('speaker.premium.index'),
+            ));
             $sent++;
         }
 

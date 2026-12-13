@@ -28,6 +28,9 @@ class PremiumController extends Controller
         if ($redirect) {
             return $redirect;
         }
+        if ($denied = $this->assistantDenied($request, $speaker)) {
+            return $denied;
+        }
 
         $plans = PremiumPlan::active()->orderBy('price_bdt')->get();
         $requests = $speaker->premiumRequests()->with('plan')->latest()->paginate(10);
@@ -43,9 +46,7 @@ class PremiumController extends Controller
                         ->where('expires_at', '<=', now()));
             })
             ->latest('expires_at')->first();
-        $premiumBasicsMissing = $active
-            ? DirectoryRanking::premiumBasicsMissing($speaker)
-            : [];
+        $premiumBasicsMissing = DirectoryRanking::premiumEligibilityMissing($speaker);
 
         $managedSpeakers = $this->managedSpeakers($request->user());
 
@@ -58,18 +59,27 @@ class PremiumController extends Controller
         if ($redirect) {
             return $redirect;
         }
-        if (! $speaker->verified) {
-            return back()->withErrors(['premium' => 'শুধু যাচাইকৃত প্রোফাইলের জন্য প্রিমিয়াম অনুরোধ করা যায়।'])->withInput();
+        // H7: premium purchase is owner-only (assistants denied).
+        if ($denied = $this->assistantDenied($request, $speaker)) {
+            return $denied;
         }
-        // Never take money for a strip placement that cannot happen:
-        // sample profiles are not real speakers, and an unpublished
-        // profile cannot appear in the premium strip at all.
-        if ($speaker->is_sample) {
-            return back()->withErrors(['premium' => 'নমুনা প্রোফাইলের জন্য প্রিমিয়াম কেনা যায় না — এটি পরীক্ষার জন্য তৈরি, আসল বক্তার প্রোফাইল নয়।'])->withInput();
+        // H5: never take money for a strip placement that cannot
+        // happen. Full eligibility (published + verified + not
+        // sample + photo/bio/topics/fee basics) is checked BEFORE
+        // any payment record exists, naming what is missing.
+        $missing = DirectoryRanking::premiumEligibilityMissing($speaker);
+        if ($missing !== []) {
+            return back()->withErrors(['premium' =>
+                'প্রিমিয়াম কেনার আগে প্রোফাইলের এই অংশগুলো সম্পন্ন করুন: '.implode(', ', $missing)
+                .'। এগুলো ছাড়া প্রিমিয়াম তালিকায় প্রোফাইল দেখানো যাবে না, তাই এখন টাকা নেওয়া হচ্ছে না।',
+            ])->withInput();
         }
-        if ($speaker->status !== 'published') {
-            return back()->withErrors(['premium' => 'প্রোফাইল প্রকাশিত না হলে প্রিমিয়াম কেনা যাবে না — আগে প্রোফাইল প্রকাশ করুন, তারপর প্রিমিয়াম অনুরোধ করুন।'])->withInput();
+        // Payee-number gate (same as booking payments): no record
+        // for a method whose receiving number is unpublished.
+        if (! \App\Support\PaymentGate::configured($request->input('payment_method'))) {
+            return back()->withErrors(['payment_method' => \App\Support\PaymentGate::blockedMessage()])->withInput();
         }
+        $request->merge(['trx_id' => \App\Support\TrxId::normalize($request->input('trx_id'))]);
 
         $data = $request->validate([
             'premium_plan_id' => 'required|exists:premium_plans,id',
@@ -101,7 +111,8 @@ class PremiumController extends Controller
             return back()->withErrors(['premium' => 'একটি প্রিমিয়াম অনুরোধ ইতিমধ্যে অপেক্ষমাণ আছে — সেটি নিষ্পত্তি হলে আবার অনুরোধ করুন।'])->withInput();
         }
 
-        PremiumRequest::create([
+        try {
+            PremiumRequest::create([
             'speaker_id' => $speaker->id,
             'premium_plan_id' => $plan->id,
             'user_id' => $request->user()->id,
@@ -110,7 +121,10 @@ class PremiumController extends Controller
             'trx_id' => $data['trx_id'],
             'price_bdt' => $plan->price_bdt,
             'duration_days' => $plan->duration_days,
-        ]);
+            ]);
+        } catch (\Illuminate\Database\QueryException) {
+            return back()->withErrors(['trx_id' => 'এই TrxID দিয়ে আগেই একটি প্রিমিয়াম অনুরোধ করা হয়েছে।'])->withInput();
+        }
         ActivityLog::record($request->user(), 'premium.requested', $speaker, [
             'plan' => $plan->name, 'trx_id' => $data['trx_id'],
         ]);
@@ -124,6 +138,9 @@ class PremiumController extends Controller
         [$speaker, $redirect] = $this->speakerOrRedirect($request);
         if ($redirect) {
             return $redirect;
+        }
+        if ($denied = $this->assistantDenied($request, $speaker)) {
+            return $denied;
         }
 
         $month = $this->parseReportMonth($request->input('month'));
@@ -159,6 +176,20 @@ class PremiumController extends Controller
         $managedSpeakers = $this->managedSpeakers($request->user());
 
         return view('speaker.premium.report', compact('speaker', 'stats', 'bookings', 'managedSpeakers'));
+    }
+
+    /**
+     * Assistant scope (audit H7): premium purchase and payment
+     * reports are the speaker's own money decisions — owner only.
+     */
+    private function assistantDenied(Request $request, $speaker)
+    {
+        if (! $request->user()->assistsSpeaker($speaker)) {
+            return null;
+        }
+
+        return redirect()->route('speaker.dashboard')
+            ->withErrors(['premium' => 'সহকারী হিসেবে প্রিমিয়াম কেনা বা পেমেন্ট রিপোর্ট দেখা যায় না — এগুলো বক্তা নিজে করবেন।']);
     }
 
     /**

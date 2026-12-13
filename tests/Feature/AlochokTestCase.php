@@ -14,6 +14,28 @@ abstract class AlochokTestCase extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Payee numbers are "configured" in tests (H5 gate): tests
+        // for the unconfigured case override these explicitly.
+        config([
+            'payments.bkash_number' => '01700000001',
+            'payments.nagad_number' => '01700000002',
+        ]);
+    }
+
+    /** Fill the premium strip basics (photo/bio) on a speaker. */
+    protected function makePremiumEligible(Speaker $speaker): Speaker
+    {
+        $speaker->update([
+            'photo_path' => $speaker->photo_path ?: 'speakers/test/photo.jpg',
+            'bio' => $speaker->bio ?: 'সংক্ষিপ্ত জীবনী।',
+        ]);
+
+        return $speaker->fresh();
+    }
+
     protected function admin(): User
     {
         return User::factory()->create(['is_admin' => true, 'role' => 'speaker']);
@@ -56,7 +78,7 @@ abstract class AlochokTestCase extends TestCase
     protected function publishedSpeaker(array $overrides = []): Speaker
     {
         $owner = $this->speakerUser();
-        return Speaker::create(array_merge([
+        $attributes = array_merge([
             'user_id' => $owner->id,
             'name' => 'পরীক্ষা বক্তা',
             'slug' => 'test-speaker-'.uniqid(),
@@ -67,6 +89,14 @@ abstract class AlochokTestCase extends TestCase
             'verified_at' => now(),
             'verified_what' => ['identity', 'degree', 'institution', 'social'],
             'status' => 'published',
-        ], $overrides));
+        ], $overrides);
+        // verified/status are not mass-assignable (audit LOW).
+        $verified = $attributes['verified'] ?? false;
+        $status = $attributes['status'] ?? 'draft';
+        unset($attributes['verified'], $attributes['status']);
+        $speaker = Speaker::create($attributes);
+        $speaker->forceFill(['verified' => $verified, 'status' => $status])->save();
+
+        return $speaker;
     }
 }

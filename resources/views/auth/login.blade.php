@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'লগইন | আলোচক')
+@section('robots', 'noindex, nofollow')
 @section('content')
 <div class="mx-auto max-w-md rounded-lg border border-line bg-white p-6">
     <a href="{{ route('home') }}" class="mb-4 flex justify-center" aria-label="আলোচক — হোম">

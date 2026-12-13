@@ -20,7 +20,7 @@
 @endif
 @if(! empty($premiumBasicsMissing))
     <div class="speaker-alert mt-4" role="status">
-        আপনার প্রিমিয়াম সক্রিয় আছে, কিন্তু ডিরেক্টরির “প্রিমিয়াম বক্তা” সেকশনে জায়গা পেতে প্রোফাইলে এই তথ্যগুলো বাকি:
+        প্রিমিয়াম কেনা/তালিকায় জায়গা পেতে প্রোফাইলে এই শর্তগুলো বাকি — এগুলো সম্পন্ন না হলে প্রিমিয়াম অনুরোধ নেওয়া হবে না:
         <strong>{{ implode(', ', $premiumBasicsMissing) }}</strong>।
         এগুলো দিলেই পুরো মেয়াদজুড়ে সেকশনে নিশ্চিত জায়গা পাবেন।
         <a href="{{ route('speaker.profile.edit') }}" class="font-semibold underline">প্রোফাইল সম্পূর্ণ করুন</a>

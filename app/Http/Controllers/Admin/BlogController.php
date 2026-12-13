@@ -96,6 +96,30 @@ class BlogController extends Controller
         return back()->with('status', 'ব্লগ ক্যাটাগরি তৈরি হয়েছে।');
     }
 
+    public function updateCategory(Request $request, BlogCategory $category)
+    {
+        $data = $request->validate(['name' => 'required|string|max:255']);
+        // Renaming keeps the slug (public URLs must not break).
+        $category->update(['name' => $data['name']]);
+        ActivityLog::record($request->user(), 'blog.category_updated', $category);
+
+        return back()->with('status', 'ব্লগ ক্যাটাগরির নাম হালনাগাদ হয়েছে।');
+    }
+
+    public function destroyCategory(Request $request, BlogCategory $category)
+    {
+        if ($category->posts()->exists()) {
+            return back()->withErrors(['category' =>
+                'এই ক্যাটাগরিতে লেখা আছে — আগে লেখাগুলো অন্য ক্যাটাগরিতে সরান, তারপর মুছুন।']);
+        }
+        ActivityLog::record($request->user(), 'blog.category_deleted', $category, [
+            'name' => $category->name,
+        ]);
+        $category->delete();
+
+        return back()->with('status', 'ব্লগ ক্যাটাগরি মুছে ফেলা হয়েছে।');
+    }
+
     public function destroy(Request $request, BlogPost $post)
     {
         if ($post->featured_image_path) {
@@ -147,13 +171,6 @@ class BlogController extends Controller
 
     private function uniqueSlug(?string $slug, string $title, ?int $ignoreId = null): string
     {
-        $slug = $slug ? Str::slug($slug) : Str::slug($title);
-        $slug = $slug ?: 'lekha-'.Str::random(6);
-        $base = $slug;
-        $i = 2;
-        while (BlogPost::where('slug', $slug)->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->exists()) {
-            $slug = $base.'-'.$i++;
-        }
-        return $slug;
+        return \App\Support\Slugger::unique(BlogPost::class, $slug ?: $title, 'lekha', $ignoreId);
     }
 }

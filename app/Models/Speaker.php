@@ -102,8 +102,11 @@ class Speaker extends Model
         'education', 'experience_years', 'demo_video_url',
         'demo_video_url_2', 'demo_audio_url', 'facebook_url', 'youtube_url',
         'fee_type', 'fee_online', 'fee_inperson', 'online_available',
-        'allow_multiple_per_day', 'verified', 'verified_at',
-        'verified_what', 'reverify_due_at', 'status', 'category', 'is_sample',
+        // verified / status are deliberately NOT mass-assignable
+        // (audit LOW): verification and publication state change
+        // only through explicit forceFill() in admin/service code.
+        'allow_multiple_per_day', 'max_bookings_per_day', 'verified_at',
+        'verified_what', 'reverify_due_at', 'category', 'is_sample',
         'views_count', 'whatsapp_number', 'whatsapp_opt_in',
         'demo_video_url_3', 'demo_video_url_4', 'gallery_images',
     ];
@@ -114,13 +117,74 @@ class Speaker extends Model
         'verified_what' => 'array',
         'online_available' => 'boolean',
         'allow_multiple_per_day' => 'boolean',
+        'max_bookings_per_day' => 'integer',
         'verified' => 'boolean',
         'verified_at' => 'datetime',
         'reverify_due_at' => 'datetime',
         'is_sample' => 'boolean',
         'whatsapp_opt_in' => 'boolean',
         'gallery_images' => 'array',
+        'needs_re_review' => 'boolean',
+        're_review_requested_at' => 'datetime',
+        're_review_fields' => 'array',
     ];
+
+    /**
+     * Identity fields the verified badge vouches for. Editing any
+     * of these after verification flags the profile for admin
+     * re-review (audit H4); the badge stays up meanwhile.
+     * Key => Bengali label shown to the admin.
+     */
+    public const RE_REVIEW_FIELDS = [
+        'designation' => 'পদবি',
+        'institution' => 'প্রতিষ্ঠান',
+        'education' => 'শিক্ষাগত যোগ্যতা',
+        'topics' => 'বিষয়',
+        'bio' => 'সংক্ষিপ্ত জীবনী',
+        'demo_video_url' => 'ডেমো ভিডিও লিংক',
+        'demo_video_url_2' => 'দ্বিতীয় ডেমো ভিডিও লিংক',
+        'demo_video_url_3' => 'বাড়তি ডেমো ভিডিও লিংক ১',
+        'demo_video_url_4' => 'বাড়তি ডেমো ভিডিও লিংক ২',
+        'demo_audio_url' => 'ডেমো অডিও লিংক',
+        'facebook_url' => 'ফেসবুক পেজের লিংক',
+        'youtube_url' => 'ইউটিউব চ্যানেলের লিংক',
+        'photo_path' => 'প্রোফাইল ছবি',
+        'gallery_images' => 'গ্যালারি ছবি',
+    ];
+
+    /** Bengali labels of the fields awaiting re-review. */
+    public function reReviewFieldLabels(): array
+    {
+        return array_values(array_filter(array_map(
+            fn ($key) => self::RE_REVIEW_FIELDS[$key] ?? null,
+            $this->re_review_fields ?? []
+        )));
+    }
+
+    /** Flag changed identity fields for admin re-review (merges). */
+    public function flagForReReview(array $fields): void
+    {
+        $fields = array_values(array_intersect($fields, array_keys(self::RE_REVIEW_FIELDS)));
+        if ($fields === []) {
+            return;
+        }
+        $this->forceFill([
+            'needs_re_review' => true,
+            're_review_requested_at' => now(),
+            're_review_fields' => array_values(array_unique(array_merge(
+                $this->re_review_fields ?? [], $fields
+            ))),
+        ])->save();
+    }
+
+    public function clearReReview(): void
+    {
+        $this->forceFill([
+            'needs_re_review' => false,
+            're_review_requested_at' => null,
+            're_review_fields' => null,
+        ])->save();
+    }
 
     public function user(): BelongsTo
     {
@@ -270,11 +334,17 @@ class Speaker extends Model
         }
         $bengali = array_values(array_filter($bengali));
 
-        return $query->where(function ($q) use ($term, $bengali) {
-            $q->where('name', 'like', '%'.$term.'%')
-                ->orWhere('slug', 'like', '%'.Str::slug($term).'%');
+        // Escape LIKE wildcards in user input: "%" or "_" typed by a
+        // visitor must search literally, not match everyone.
+        $escape = fn (string $v) => addcslashes($v, '%_\\');
+        return $query->where(function ($q) use ($term, $bengali, $escape) {
+            $q->whereRaw("name like ? escape '\\'", ['%'.$escape($term).'%']);
+            $slugTerm = Str::slug($term);
+            if ($slugTerm !== '') {
+                $q->orWhereRaw("slug like ? escape '\\'", ['%'.$escape($slugTerm).'%']);
+            }
             foreach ($bengali as $word) {
-                $q->orWhere('name', 'like', '%'.$word.'%');
+                $q->orWhereRaw("name like ? escape '\\'", ['%'.$escape($word).'%']);
             }
         });
     }
@@ -308,31 +378,73 @@ class Speaker extends Model
         };
     }
 
-    /** Status of a date: free | pending | booked | blocked (past = past). */
+    /**
+     * M5: how many CONFIRMED (plus pending-hold) bookings one day
+     * may carry. Single-event speakers: 1. Multi-per-day speakers:
+     * their own cap (default 3 when enabled without a cap).
+     */
+    public function effectiveDailyCap(): int
+    {
+        if (! $this->allow_multiple_per_day) {
+            return 1;
+        }
+        $cap = (int) ($this->max_bookings_per_day ?? 0);
+
+        return $cap >= 2 ? min($cap, 10) : 3;
+    }
+
+    /** Live (requested hold + confirmed) bookings on a date. */
+    public function liveBookingsOn(Carbon $date): int
+    {
+        return $this->bookings()
+            ->whereDate('date', $date->toDateString())
+            ->whereIn('status', ['requested', 'confirmed'])
+            ->count();
+    }
+
+    /**
+     * Status of a date: free | partial | pending | booked | blocked
+     * (past = past). "partial" = a multi-per-day speaker already has
+     * a live booking that day but capacity remains (M5) — shown
+     * honestly on the public calendar instead of plain "booked".
+     */
     public function statusOn(Carbon $date): string
     {
-        if ($date->isPast()) {
+        if ($date->copy()->startOfDay()->lessThan(today())) {
             return 'past';
         }
         $slot = $this->slots()->whereDate('date', $date->toDateString())->first();
-        return $slot ? $slot->status : 'free';
+        if ($slot && $slot->status === 'blocked') {
+            return 'blocked';
+        }
+        if ($slot && $slot->status === 'booked' && ! $slot->booking_id) {
+            return 'booked'; // imported booked day: unavailable
+        }
+        $live = $this->liveBookingsOn($date);
+        if ($live === 0) {
+            return ($slot && $slot->status === 'pending') ? 'pending' : 'free';
+        }
+        if ($live < $this->effectiveDailyCap()) {
+            return 'partial';
+        }
+        $confirmed = $this->bookings()->whereDate('date', $date->toDateString())
+            ->where('status', 'confirmed')->exists();
+
+        return $confirmed ? 'booked' : 'pending';
     }
 
     public function isFreeOn(Carbon $date): bool
     {
-        if ($date->isPast()) {
+        if ($date->copy()->startOfDay()->lessThan(today())) {
             return false;
         }
         $slot = $this->slots()->whereDate('date', $date->toDateString())->first();
-        if (! $slot) {
-            return true;
+        if ($slot && ($slot->status === 'blocked'
+            || ($slot->status === 'booked' && ! $slot->booking_id))) {
+            return false;
         }
-        if ($slot->status === 'free') {
-            return true;
-        }
-        // Pending hold: free again only if the speaker allows several
-        // events on one day.
-        return $slot->status === 'pending' && $this->allow_multiple_per_day;
+
+        return $this->liveBookingsOn($date) < $this->effectiveDailyCap();
     }
 
     /**
@@ -347,12 +459,31 @@ class Speaker extends Model
             ->whereDate('date', '>=', $from->toDateString())
             ->whereDate('date', '<=', $to->toDateString())
             ->get()->keyBy(fn ($slot) => $slot->date->toDateString());
+        $liveCounts = $this->bookings()
+            ->whereDate('date', '>=', $from->toDateString())
+            ->whereDate('date', '<=', $to->toDateString())
+            ->whereIn('status', ['requested', 'confirmed'])
+            ->get()->groupBy(fn ($b) => $b->date->toDateString())
+            ->map(fn ($rows) => $rows->count());
+        $cap = $this->effectiveDailyCap();
 
         $map = [];
         $day = $from->copy();
         while ($day->lte($to)) {
             $key = $day->toDateString();
-            $map[$key] = $slots->has($key) ? $slots->get($key)->status : 'free';
+            $slot = $slots->get($key);
+            $live = (int) ($liveCounts[$key] ?? 0);
+            if ($slot && $slot->status === 'blocked') {
+                $map[$key] = 'blocked';
+            } elseif ($slot && $slot->status === 'booked' && ! $slot->booking_id) {
+                $map[$key] = 'booked';
+            } elseif ($live > 0 && $live < $cap) {
+                $map[$key] = 'partial';
+            } elseif ($slot) {
+                $map[$key] = $slot->status;
+            } else {
+                $map[$key] = 'free';
+            }
             $day->addDay();
         }
 
@@ -450,9 +581,10 @@ class Speaker extends Model
     protected static function booted(): void
     {
         static::creating(function (Speaker $speaker) {
-            if (! $speaker->slug) {
-                $speaker->slug = Str::slug($speaker->name) ?: 'bokta-'.Str::random(6);
-            }
+            // Always uniquify, including against soft-deleted rows
+            // (M8): slug, slug-2, slug-3 ... never a 500.
+            $speaker->slug = \App\Support\Slugger::unique(
+                self::class, $speaker->slug ?: $speaker->name, 'bokta');
         });
     }
 }

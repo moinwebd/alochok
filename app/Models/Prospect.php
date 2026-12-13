@@ -151,9 +151,8 @@ class Prospect extends Model
     protected static function booted(): void
     {
         static::creating(function (Prospect $prospect) {
-            if (! $prospect->slug) {
-                $prospect->slug = \Illuminate\Support\Str::slug($prospect->name) ?: 'prospect-'.\Illuminate\Support\Str::random(6);
-            }
+            $prospect->slug = \App\Support\Slugger::unique(
+                self::class, $prospect->slug ?: $prospect->name, 'prospect');
             if ($prospect->verification_checklist === null) {
                 $prospect->verification_checklist = array_fill_keys(
                     array_keys(self::CHECKLIST_STEPS), 'pending'

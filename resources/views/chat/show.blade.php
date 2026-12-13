@@ -22,6 +22,9 @@
         <p class="text-stone-500">এখনো কোনো বার্তা নেই।</p>
     @endforelse
 </div>
+@if($thread->speaker?->trashed() && ! auth()->user()->isAdmin())
+    <p class="speaker-alert mt-3 max-w-2xl" role="status">বক্তার প্রোফাইল সরিয়ে ফেলা হয়েছে — এই কথোপকথন এখন শুধু পড়া যাবে, নতুন বার্তা পাঠানো যাবে না। প্রয়োজনে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।</p>
+@else
 <form method="POST" action="{{ route('chat.store', $thread) }}" class="mt-3 max-w-2xl rounded-lg border border-line bg-white p-4">
     @csrf
     <label for="body" class="sr-only">বার্তা লিখুন</label>
@@ -30,4 +33,5 @@
         <button type="submit" class="btn-primary">পাঠান</button>
     </div>
 </form>
+@endif
 @endsection

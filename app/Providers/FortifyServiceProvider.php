@@ -55,12 +55,48 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::requestPasswordResetLinkView('auth.forgot-password');
         Fortify::resetPasswordView('auth.reset-password');
         Fortify::confirmPasswordView('auth.confirm-password');
+        Fortify::verifyEmailView('auth.verify-email');
+
+        // Bengali verification mail (the framework default is English).
+        \Illuminate\Auth\Notifications\VerifyEmail::toMailUsing(
+            function ($notifiable, string $url) {
+                return (new \Illuminate\Notifications\Messages\MailMessage)
+                    ->subject('আলোচক — ইমেইল যাচাই করুন')
+                    ->line('আসসালামু আলাইকুম,')
+                    ->line('আপনার আলোচক অ্যাকাউন্টের ইমেইল যাচাই করতে নিচের বাটনে ক্লিক করুন। বুকিং অনুরোধ ও যাচাই আবেদনের আগে ইমেইল যাচাই করা দরকার।')
+                    ->action('ইমেইল যাচাই করুন', $url)
+                    ->line('আপনি এই অ্যাকাউন্ট খোলেননি হলে এই ইমেইল উপেক্ষা করুন — কোনো ব্যবস্থা নেওয়ার দরকার নেই।');
+            }
+        );
+
+        // Bengali password-reset mail (framework default is English).
+        \Illuminate\Auth\Notifications\ResetPassword::toMailUsing(
+            function ($notifiable, string $token) {
+                $url = url(route('password.reset', [
+                    'token' => $token,
+                    'email' => $notifiable->getEmailForPasswordReset(),
+                ], false));
+
+                return (new \Illuminate\Notifications\Messages\MailMessage)
+                    ->subject('আলোচক — পাসওয়ার্ড বদলান')
+                    ->line('আসসালামু আলাইকুম,')
+                    ->line('আপনার আলোচক অ্যাকাউন্টের পাসওয়ার্ড বদলানোর অনুরোধ এসেছে। নিচের বাটনে ক্লিক করে নতুন পাসওয়ার্ড দিন।')
+                    ->action('পাসওয়ার্ড বদলান', $url)
+                    ->line('এই লিংকটি ৬০ মিনিট পর্যন্ত কাজ করবে। আপনি অনুরোধ না করে থাকলে এই ইমেইল উপেক্ষা করুন — আপনার পাসওয়ার্ড আগেরটাই থাকবে।');
+            }
+        );
 
         Fortify::authenticateUsing(function (Request $request) {
             $user = User::where('email', $request->input('email'))->first();
 
             if (! $user || ! Hash::check((string) $request->input('password'), $user->password)) {
                 return null;
+            }
+
+            if ($user->isDisabled()) {
+                throw ValidationException::withMessages([
+                    'email' => 'আপনার অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে — প্রয়োজনে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।',
+                ]);
             }
 
             if ($user->isAdmin()) {

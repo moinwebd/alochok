@@ -9,6 +9,7 @@
 <nav class="mt-5 flex flex-wrap gap-2" aria-label="বক্তা তালিকার ধরন">
     <a href="{{ route('admin.speakers.index') }}" class="admin-chip {{ ! ($deleted ?? false) ? 'admin-chip-active' : '' }}">সব বক্তা</a>
     <a href="{{ route('admin.speakers.index', ['deleted' => 1]) }}" class="admin-chip {{ ($deleted ?? false) ? 'admin-chip-active' : '' }}">মুছে ফেলা ({{ $deletedCount ?? 0 }})</a>
+    <a href="{{ route('admin.speakers.index', ['re_review' => 1]) }}" class="admin-chip {{ ($reReview ?? false) ? 'admin-chip-active' : '' }}">আবার দেখুন ({{ $reReviewCount ?? 0 }})</a>
 </nav>
 <form method="GET" action="{{ route('admin.speakers.index') }}" class="admin-filter-bar mt-4">
     @if($reverify ?? false)<input type="hidden" name="reverify" value="due">@endif
@@ -25,7 +26,7 @@
         <tbody>
             @forelse($speakers as $speaker)
                 <tr>
-                    <td class="font-semibold">{{ $speaker->name }} @if($speaker->is_sample)<span class="badge-soft">নমুনা</span>@endif @if($speaker->trashed())<span class="admin-status-badge admin-status-red">মুছে ফেলা</span>@endif</td>
+                    <td class="font-semibold">{{ $speaker->name }} @if($speaker->is_sample)<span class="badge-soft">নমুনা</span>@endif @if($speaker->trashed())<span class="admin-status-badge admin-status-red">মুছে ফেলা</span>@endif @if($speaker->needs_re_review)<span class="admin-status-badge admin-status-amber">আবার দেখুন</span>@endif</td>
                     <td>{{ $speaker->district?->label() ?? '—' }}</td>
                     <td><span class="admin-status-badge admin-status-{{ match($speaker->status) { 'published' => 'green', 'pending' => 'amber', 'rejected' => 'red', default => 'neutral' } }}">{{ __('ui.common.'.$speaker->status) }}</span></td>
                     <td>{{ $speaker->verified ? 'হ্যাঁ' : 'না' }}</td>

@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'এই দিনে কে ফাঁকা | আলোচক')
+@section('canonical', route('speakers.free_on_date'))
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">এই দিনে কে ফাঁকা আছেন</h1>
 <p class="mt-1 text-stone-600">তারিখ বাছুন — ওই দিন বুকড, অনুরোধ ঝুলে আছে বা বন্ধ, এমন বক্তারা তালিকায় আসবেন না।</p>

@@ -9,6 +9,7 @@ use App\Models\BookingPayment;
 use App\Models\PremiumRequest;
 use App\Notifications\DecisionNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Premium plans + requests (admin side). Plans carry DRAFT prices
@@ -95,11 +96,23 @@ class PremiumController extends Controller
 
     public function approve(Request $request, PremiumRequest $premiumRequest)
     {
+        return DB::transaction(function () use ($request, $premiumRequest) {
+        $premiumRequest = PremiumRequest::whereKey($premiumRequest->id)->lockForUpdate()->firstOrFail();
         if ($premiumRequest->status !== 'pending') {
-            return back()->withErrors(['premium' => 'শুধু অপেক্ষমাণ অনুরোধ অনুমোদন করা যায়।']);
+            return back()->withErrors(['premium' => 'এই অনুরোধটি ইতিমধ্যে নিষ্পত্তি হয়ে গেছে — আবার অনুমোদন করা যাবে না।']);
         }
-        if (! $premiumRequest->speaker->verified) {
-            return back()->withErrors(['premium' => 'শুধু যাচাইকৃত বক্তার প্রোফাইল প্রিমিয়াম করা যায়।']);
+        // H5 re-check at approval: eligibility lost since purchase
+        // (unpublished, basics removed, soft-deleted...) blocks
+        // approval with the reason shown — no silent override.
+        $missing = \App\Support\DirectoryRanking::premiumEligibilityMissing($premiumRequest->speaker);
+        if ($missing !== []) {
+            return back()->withErrors(['premium' =>
+                'অনুমোদন আটকে আছে — প্রোফাইলের এই শর্তগুলো এখন পূরণ হচ্ছে না: '.implode(', ', $missing)
+                .'। এগুলো ঠিক হলে তবেই অনুমোদন করা যাবে; নইলে অনুরোধ বাতিল করে ফেরতের ব্যবস্থা করুন।']);
+        }
+        if (! \App\Support\PaymentGate::configured($premiumRequest->payment_method)) {
+            return back()->withErrors(['premium' =>
+                'এই মাধ্যমের প্রাপক নম্বর এখনো প্রকাশ করা হয়নি — পেমেন্ট যাচাইয়ের ভিত্তি নেই বলে অনুমোদন আটকে আছে। আগে নম্বর প্রকাশ/নিশ্চিত করুন।']);
         }
         // Re-check the TrxID at approval time: the same
         // method+TrxID must not already be used by another live
@@ -142,12 +155,15 @@ class PremiumController extends Controller
             route('speaker.premium.index'),
         ));
         return back()->with('status', 'প্রিমিয়াম অনুরোধ অনুমোদিত হয়েছে — প্রোফাইল এখন প্রিমিয়াম।');
+        });
     }
 
     public function reject(Request $request, PremiumRequest $premiumRequest)
     {
+        return DB::transaction(function () use ($request, $premiumRequest) {
+        $premiumRequest = PremiumRequest::whereKey($premiumRequest->id)->lockForUpdate()->firstOrFail();
         if ($premiumRequest->status !== 'pending') {
-            return back()->withErrors(['premium' => 'শুধু অপেক্ষমাণ অনুরোধ বাতিল করা যায়।']);
+            return back()->withErrors(['premium' => 'এই অনুরোধটি ইতিমধ্যে নিষ্পত্তি হয়ে গেছে — আবার বাতিল করা যাবে না।']);
         }
 
         $data = $request->validate(['admin_notes' => 'nullable|string|max:1000']);
@@ -168,5 +184,6 @@ class PremiumController extends Controller
             route('speaker.premium.index'),
         ));
         return back()->with('status', 'প্রিমিয়াম অনুরোধ বাতিল করা হয়েছে।');
+        });
     }
 }

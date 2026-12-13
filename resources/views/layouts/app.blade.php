@@ -5,9 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', __('ui.seo.site_title'))</title>
     <meta name="description" content="@yield('meta_description', __('ui.seo.site_desc'))">
-    @hasSection('canonical')
-        <link rel="canonical" href="@yield('canonical')">
+    @hasSection('robots')
+        <meta name="robots" content="@yield('robots')">
     @endif
+    {{-- Every public page gets a canonical: the page's own section
+         when it declares one (query-string filters stripped there),
+         otherwise the current URL. --}}
+    <link rel="canonical" href="@yield('canonical', url()->current())">
+    <meta property="og:url" content="@yield('canonical', url()->current())">
+    <meta property="og:locale" content="bn_BD">
     <meta property="og:type" content="@yield('og_type', 'website')">
     <meta property="og:title" content="@yield('og_title', trim($__env->yieldContent('title', __('ui.seo.site_title'))))">
     <meta property="og:description" content="@yield('og_description', trim($__env->yieldContent('meta_description', __('ui.seo.site_desc'))))">
@@ -18,11 +24,12 @@
     @include('partials.brand-head')
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
 </head>
 <body class="flex min-h-screen flex-col bg-paper font-sans text-ink">
+    <a href="#main-content" class="skip-link">মূল বিষয়বস্তুতে যান</a>
     @php
         $navLinks = [
             ['route' => 'speakers.index', 'label' => __('ui.nav.speakers'), 'active' => request()->routeIs('speakers.index', 'speakers.show')],
@@ -105,7 +112,15 @@
     </header>
     <button type="button" data-mobile-nav-backdrop class="mobile-nav-backdrop lg:hidden" aria-label="মেনু বন্ধ করুন" tabindex="-1" hidden></button>
 
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+    <main id="main-content" tabindex="-1" class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+        @auth
+            @if(! auth()->user()->isAdmin() && ! auth()->user()->hasVerifiedEmail())
+                <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900" role="status">
+                    আপনার ইমেইল এখনো যাচাই করা হয়নি — বুকিং অনুরোধ ও যাচাই আবেদনের আগে ইমেইল যাচাই করুন।
+                    <a href="{{ route('verification.notice') }}" class="font-semibold underline">ইমেইল যাচাই করুন</a>
+                </div>
+            @endif
+        @endauth
         @if(session('status'))
             <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900" role="status">{{ session('status') }}</div>
         @endif

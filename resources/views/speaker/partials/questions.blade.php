@@ -17,10 +17,10 @@
                     <input type="hidden" name="question_id" value="{{ $question->id }}">
                     <label for="answer-{{ $question->id }}" class="speaker-label">উত্তর *</label>
                     <textarea id="answer-{{ $question->id }}" name="answer" rows="3" required maxlength="5000" class="speaker-input">{{ (string) old('question_id') === (string) $question->id ? old('answer') : $question->answer }}</textarea>
-                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked((string) old('question_id') === (string) $question->id ? old('speaker_consent') : $question->speaker_consent)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>
+                    @unless(auth()->user()->assistsSpeaker($speaker))<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked((string) old('question_id') === (string) $question->id ? old('speaker_consent') : $question->speaker_consent)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>@endunless
                     <button type="submit" class="btn-primary btn-sm">উত্তর সংরক্ষণ করুন</button>
                 </form>
-                @if($question->status === 'answered')
+                @if($question->status === 'answered' && ! auth()->user()->assistsSpeaker($speaker))
                     <form method="POST" action="{{ route('questions.consent', $question) }}" class="mt-2">
                         @csrf
                         <input type="hidden" name="speaker_consent" value="{{ $question->speaker_consent ? 0 : 1 }}">
@@ -44,14 +44,16 @@
                     <input type="hidden" name="question_id" value="{{ $question->id }}">
                     <label for="answer-{{ $question->id }}" class="speaker-label">উত্তর *</label>
                     <textarea id="answer-{{ $question->id }}" name="answer" rows="3" required maxlength="5000" class="speaker-input">{{ (string) old('question_id') === (string) $question->id ? old('answer') : $question->answer }}</textarea>
-                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked((string) old('question_id') === (string) $question->id ? old('speaker_consent') : $question->speaker_consent)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>
+                    @unless(auth()->user()->assistsSpeaker($speaker))<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="speaker_consent" value="1" @checked((string) old('question_id') === (string) $question->id ? old('speaker_consent') : $question->speaker_consent)> এই উত্তর প্রকাশের অনুমতি দিচ্ছি</label>@endunless
                     <button type="submit" class="btn-primary btn-sm">উত্তর সংরক্ষণ করুন</button>
                 </form>
+                @unless(auth()->user()->assistsSpeaker($speaker))
                 <form method="POST" action="{{ route('questions.consent', $question) }}" class="mt-2">
                     @csrf
                     <input type="hidden" name="speaker_consent" value="{{ $question->speaker_consent ? 0 : 1 }}">
                     <button type="submit" class="btn-outline btn-sm">{{ $question->speaker_consent ? 'প্রকাশের অনুমতি তুলে নিন' : 'প্রকাশের অনুমতি দিন' }}</button>
                 </form>
+                @endunless
             </li>
         @endforeach
     </ul>

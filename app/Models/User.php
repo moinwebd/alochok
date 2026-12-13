@@ -2,18 +2,30 @@
 
 namespace App\Models;
 
+use App\Notifications\QueuedResetPassword;
+use App\Notifications\QueuedVerifyEmail;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-class User extends Authenticatable
+/**
+ * Email is the identity link for owner/assistant assignment and
+ * booking contact, so accounts must verify it before the sensitive
+ * actions (application submit, booking request, admin linking by
+ * email). Browsing and login stay open to unverified accounts.
+ */
+class User extends Authenticatable implements MustVerifyEmail
 {
     use HasFactory, Notifiable;
 
+    // is_admin is deliberately NOT mass-assignable (audit LOW):
+    // seeders/admin code set it with forceFill() explicitly.
     protected $fillable = [
-        'name', 'email', 'password', 'role', 'is_admin', 'phone',
+        // is_admin / disabled_at deliberately NOT mass-assignable (audit LOW).
+        'name', 'email', 'password', 'role', 'phone',
     ];
 
     protected $hidden = [
@@ -26,7 +38,25 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'disabled_at' => 'datetime',
         ];
+    }
+
+    /** Queued so slow SMTP never blocks the request (audit H9a). */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new QueuedVerifyEmail);
+    }
+
+    /** Queued so slow SMTP never blocks the request (audit H9a). */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new QueuedResetPassword($token));
+    }
+
+    public function isDisabled(): bool
+    {
+        return $this->disabled_at !== null;
     }
 
     public function isAdmin(): bool
@@ -77,5 +107,18 @@ class User extends Authenticatable
     {
         return $speaker->user_id === $this->id
             || $speaker->assistant_user_id === $this->id;
+    }
+
+    /** The speaker themselves (not their assistant). */
+    public function ownsSpeaker(Speaker $speaker): bool
+    {
+        return $speaker->user_id === $this->id;
+    }
+
+    /** Assistant of this profile, and not also its owner. */
+    public function assistsSpeaker(Speaker $speaker): bool
+    {
+        return $speaker->assistant_user_id === $this->id
+            && $speaker->user_id !== $this->id;
     }
 }

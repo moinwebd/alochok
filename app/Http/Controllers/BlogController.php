@@ -23,10 +23,10 @@ class BlogController extends Controller
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
-                $like = '%'.$search.'%';
-                $q->where('title', 'like', $like)
-                    ->orWhere('excerpt', 'like', $like)
-                    ->orWhere('body', 'like', $like);
+                $like = '%'.addcslashes($search, '%_\\').'%'; // literal %/_ search
+                $q->whereRaw("title like ? escape '\\'", [$like])
+                    ->orWhereRaw("excerpt like ? escape '\\'", [$like])
+                    ->orWhereRaw("body like ? escape '\\'", [$like]);
             });
         }
 

@@ -455,9 +455,11 @@ class DashboardController extends Controller
         $data = $request->validate([
             // http(s) only: a meeting link is a web link, and an
             // ftp:/javascript: value must never be stored or shown.
-            'meeting_link' => ['nullable', 'string', 'max:255', 'regex:/^https?:\/\/[^\s]+$/i'],
+            // https only: an http meeting link can be intercepted /
+            // spoofed on the way to the organiser.
+            'meeting_link' => ['nullable', 'string', 'max:255', 'regex:/^https:\/\/[^\s]+$/i'],
         ], [
-            'meeting_link.regex' => 'মিটিং লিংক http:// বা https:// দিয়ে শুরু হতে হবে।',
+            'meeting_link.regex' => 'মিটিং লিংক অবশ্যই https:// দিয়ে শুরু হতে হবে — http:// লিংক নিরাপদ নয় বলে গ্রহণ করা হয় না।',
             'meeting_link.max' => 'মিটিং লিংক সর্বোচ্চ ২৫৫ অক্ষরের হতে হবে।',
         ]);
         $oldLink = $booking->meeting_link;
@@ -501,6 +503,8 @@ class DashboardController extends Controller
             return back()->withErrors(['amount_bdt' => 'শুধু চলমান বুকিংয়ে অগ্রিম রেকর্ড করা যায়।'])->withInput();
         }
 
+        // H2: normalize before the unique rules see the value.
+        $request->merge(['trx_id' => \App\Support\TrxId::normalize($request->input('trx_id'))]);
         $data = $request->validate([
             'amount_bdt' => 'required|integer|min:1|max:1000000',
             'payment_method' => 'required|in:bkash,nagad',
@@ -521,7 +525,22 @@ class DashboardController extends Controller
             'trx_id.unique' => 'এই TrxID দিয়ে আগেই একটি পেমেন্ট রেকর্ড করা হয়েছে।',
         ]);
 
-        $payment = $booking->payments()->create([
+        // M6: advance total may not exceed a known fixed fee.
+        $speakerFee = $booking->speaker?->fee_type === 'fixed'
+            ? max((int) ($booking->speaker->fee_inperson ?? 0), (int) ($booking->speaker->fee_online ?? 0))
+            : 0;
+        if ($speakerFee > 0) {
+            $alreadyRecorded = (int) $booking->payments()
+                ->whereIn('status', ['pending', 'approved'])->sum('amount_bdt');
+            if ($alreadyRecorded + (int) $data['amount_bdt'] > $speakerFee) {
+                return back()->withErrors(['amount_bdt' =>
+                    'অগ্রিমের মোট পরিমাণ নির্ধারিত ফি (৳'.number_format($speakerFee).') ছাড়িয়ে যাচ্ছে — এর বেশি অগ্রিম রেকর্ড করা যাবে না। যাচাই করে সঠিক পরিমাণ দিন।',
+                ])->withInput();
+            }
+        }
+
+        try {
+            $payment = $booking->payments()->create([
             'recorded_by' => $user->id,
             'amount_bdt' => $data['amount_bdt'],
             'payment_method' => $data['payment_method'],
@@ -532,7 +551,11 @@ class DashboardController extends Controller
             'commission_amount_bdt' => $booking->commission_percent !== null
                 ? (int) round($data['amount_bdt'] * (float) $booking->commission_percent / 100)
                 : null,
-        ]);
+            ]);
+        } catch (\Illuminate\Database\QueryException) {
+            // DB unique index raced the validation (H2).
+            return back()->withErrors(['trx_id' => 'এই TrxID দিয়ে আগেই একটি পেমেন্ট রেকর্ড করা হয়েছে।'])->withInput();
+        }
 
         // Tell the speaker side (owner + assistant, whoever did
         // not record it) that an advance was recorded and is
@@ -571,6 +594,13 @@ class DashboardController extends Controller
         if ($redirect) {
             return $redirect;
         }
+        $isAssistant = $request->user()->assistsSpeaker($speaker);
+        // Snapshot for the post-verification re-review flag (H4).
+        $before = [];
+        foreach (array_keys(Speaker::RE_REVIEW_FIELDS) as $field) {
+            $before[$field] = $speaker->{$field};
+        }
+        $wasFlagged = (bool) $speaker->needs_re_review;
 
         $topicKeys = array_keys(Speaker::TOPICS_BY_CATEGORY[$speaker->category] ?? Speaker::TOPICS);
 
@@ -609,6 +639,7 @@ class DashboardController extends Controller
             'fee_inperson' => 'nullable|integer|min:0|max:10000000',
             'online_available' => 'nullable|boolean',
             'allow_multiple_per_day' => 'nullable|boolean',
+            'max_bookings_per_day' => 'nullable|integer|min:1|max:10',
             'demo_video_url' => 'nullable|url|max:255',
             'demo_video_url_2' => 'nullable|url|max:255',
             'demo_audio_url' => 'nullable|url|max:255',
@@ -692,6 +723,50 @@ class DashboardController extends Controller
                 : null;
         }
 
+        // Assistant scope (audit H7): an assistant manages the
+        // calendar/bookings/chat, but identity, fee and WhatsApp
+        // fields are owner-only. The edit form hides those sections
+        // for assistants, so absent fields mean "unchanged" — but a
+        // crafted submit that tries to CHANGE one is denied.
+        if ($isAssistant) {
+            if (! $request->has('topics')) {
+                $data['topics'] = $speaker->topics ?? [];
+            }
+            if (! $request->hasAny(['education_rows', 'education_degree', 'education_institution'])) {
+                $data['education'] = $speaker->education;
+            }
+            $restricted = [
+                'designation', 'institution', 'education', 'topics',
+                'demo_video_url', 'demo_video_url_2', 'demo_video_url_3',
+                'demo_video_url_4', 'demo_audio_url', 'facebook_url',
+                'youtube_url', 'fee_type', 'fee_online', 'fee_inperson',
+                'whatsapp_number',
+            ];
+            $attempted = $request->hasFile('photo') || $request->hasFile('gallery_images')
+                || $request->boolean('remove_photo')
+                || ! empty($data['remove_gallery'] ?? [])
+                || ($request->has('whatsapp_opt_in')
+                    && $request->boolean('whatsapp_opt_in') !== (bool) $speaker->whatsapp_opt_in);
+            foreach ($restricted as $field) {
+                if (array_key_exists($field, $data)
+                    && $this->normalizedProfileValue($field, $data[$field])
+                        !== $this->normalizedProfileValue($field, $speaker->{$field})) {
+                    $attempted = true;
+                    break;
+                }
+            }
+            if ($attempted) {
+                return back()->withErrors(['profile' =>
+                    'সহকারী হিসেবে পদবি, প্রতিষ্ঠান, শিক্ষা, বিষয়, লিংক, ছবি, ফি বা হোয়াটসঅ্যাপ বদলানো যায় না — এগুলো বক্তা নিজে বদলাবেন। ক্যালেন্ডার, বুকিং ও চ্যাট আপনি চালাতে পারবেন।'])
+                    ->withInput($request->except(['photo', 'gallery_images']));
+            }
+            // Unchanged restricted values are dropped, never saved
+            // over the owner's data.
+            foreach ([...$restricted, 'whatsapp_opt_in'] as $field) {
+                unset($data[$field]);
+            }
+        }
+
         if ($request->hasFile('photo')) {
             $oldPhoto = $speaker->photo_path;
             $data['photo_path'] = ImageUpload::storeUnder200Kb(
@@ -747,13 +822,101 @@ class DashboardController extends Controller
             // crashed trying to save UploadedFile objects.)
             unset($data['gallery_images']);
         }
+        // Fee coupling (low): fixed needs a real amount; free /
+        // negotiable clears stored amounts so a stale price can
+        // never show or cap an advance. Online fee only counts
+        // when online is actually offered.
+        $feeType = $data['fee_type'] ?? $speaker->fee_type;
+        if ($feeType === 'fixed') {
+            // Absent fee fields mean "unchanged" (assistant form
+            // hides fee section, H7) — fall back to stored amounts
+            // instead of treating them as cleared.
+            $onlineFee = $request->boolean('online_available')
+                ? ($request->has('fee_online') ? ($data['fee_online'] ?? null) : $speaker->fee_online)
+                : null;
+            $inpersonFee = $request->has('fee_inperson')
+                ? ($data['fee_inperson'] ?? null)
+                : $speaker->fee_inperson;
+            if (! ($onlineFee > 0) && ! ($inpersonFee > 0)) {
+                return back()->withErrors(['fee_inperson' =>
+                    'নির্ধারিত ফি বেছে নিলে অনলাইন বা সরাসরি — অন্তত একটি ফির পরিমাণ (০-এর বেশি) দিতে হবে।',
+                ])->withInput();
+            }
+            $data['fee_online'] = $onlineFee > 0 ? $onlineFee : null;
+            $data['fee_inperson'] = $inpersonFee > 0 ? $inpersonFee : null;
+        } elseif (in_array($feeType, ['free', 'negotiable'], true)) {
+            $data['fee_online'] = null;
+            $data['fee_inperson'] = null;
+        }
         $data['online_available'] = $request->boolean('online_available');
         $data['allow_multiple_per_day'] = $request->boolean('allow_multiple_per_day');
-        $data['whatsapp_opt_in'] = $request->boolean('whatsapp_opt_in');
+        // M5 cap: multi-per-day without a chosen cap defaults to 3;
+        // single-event speakers are capped at 1.
+        $data['max_bookings_per_day'] = $data['allow_multiple_per_day']
+            ? max(2, (int) ($data['max_bookings_per_day'] ?? $speaker->max_bookings_per_day ?? 3))
+            : 1;
+        if ($data['allow_multiple_per_day'] && (int) ($data['max_bookings_per_day'] ?? 0) < 2) {
+            $data['max_bookings_per_day'] = 3;
+        }
+        // H7: WhatsApp opt-in is owner-only; assistants cannot flip it.
+        if (! $isAssistant) {
+            $data['whatsapp_opt_in'] = $request->boolean('whatsapp_opt_in');
+        }
 
         $speaker->update($data);
         ActivityLog::record($request->user(), 'speaker.profile_updated', $speaker);
+
+        // Post-verification identity edits flag the profile for
+        // admin re-review (audit H4). The verified badge stays up;
+        // the admin clears the flag after checking, or re-verifies.
+        $flaggedFields = [];
+        if ($speaker->verified) {
+            foreach (array_keys(Speaker::RE_REVIEW_FIELDS) as $field) {
+                if (array_key_exists($field, $data)
+                    && $this->normalizedProfileValue($field, $data[$field])
+                        !== $this->normalizedProfileValue($field, $before[$field])) {
+                    $flaggedFields[] = $field;
+                }
+            }
+        }
+        if ($flaggedFields !== []) {
+            $speaker->flagForReReview($flaggedFields);
+            if (! $wasFlagged) {
+                foreach (User::where('is_admin', true)->get() as $admin) {
+                    \App\Support\SafeNotify::send($admin, new DecisionNotification(
+                        'profile_re_review',
+                        'যাচাইকৃত প্রোফাইলে পরিচয়-তথ্য বদলেছে — আবার দেখুন',
+                        $speaker->name.'-এর প্রোফাইলে বদলেছে: '
+                            .implode(', ', $speaker->reReviewFieldLabels())
+                            .'। যাচাই ব্যাজ এখনো আছে — দেখে পতাকা সরান অথবা পুনঃযাচাই শুরু করুন।',
+                        route('admin.speakers.show', $speaker),
+                        ['speaker_id' => $speaker->id],
+                    ));
+                }
+            }
+
+            return back()->with('status', 'প্রোফাইল হালনাগাদ হয়েছে। পরিচয়-সংক্রান্ত তথ্য বদলানোয় অ্যাডমিন আবার যাচাই করে দেখবেন।');
+        }
+
         return back()->with('status', 'প্রোফাইল হালনাগাদ হয়েছে।');
+    }
+
+    /** Comparable form of a profile field (for change detection). */
+    private function normalizedProfileValue(string $field, $value)
+    {
+        return match ($field) {
+            'topics', 'gallery_images' => collect($value ?? [])->sort()->values()->all(),
+            'education' => collect($value ?? [])
+                ->map(fn ($row) => [
+                    'degree' => trim((string) ($row['degree'] ?? '')) ?: null,
+                    'institution' => trim((string) ($row['institution'] ?? '')) ?: null,
+                ])
+                ->filter(fn ($row) => $row['degree'] !== null || $row['institution'] !== null)
+                ->values()->all(),
+            'fee_online', 'fee_inperson', 'experience_years', 'district_id' =>
+                $value === null || $value === '' ? null : (int) $value,
+            default => is_string($value) ? (trim($value) ?: null) : $value,
+        };
     }
 
     /**

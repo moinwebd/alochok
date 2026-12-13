@@ -10,8 +10,10 @@ class SitemapController extends Controller
 {
     public function index(): Response
     {
-        $speakers = Speaker::published()->verified()->select(['slug', 'updated_at'])->get();
-        $posts = BlogPost::published()->select(['slug', 'updated_at'])->get();
+        // Sample speakers are demo data — never offer them to search engines.
+        $speakers = Speaker::published()->verified()->where('is_sample', false)->select(['slug', 'updated_at'])->get();
+        // Sample blog posts are demo data too — same rule as speakers.
+        $posts = BlogPost::published()->where('is_sample', false)->select(['slug', 'updated_at'])->get();
         $xml = view('sitemap.index', compact('speakers', 'posts'))->render();
 
         return response($xml, 200)->header('Content-Type', 'application/xml');

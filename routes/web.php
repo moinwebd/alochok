@@ -33,7 +33,10 @@ use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
 use Laravel\Fortify\Http\Controllers\ConfirmedPasswordStatusController;
 use Laravel\Fortify\Http\Controllers\NewPasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Fortify\Http\Controllers\EmailVerificationNotificationController;
+use Laravel\Fortify\Http\Controllers\EmailVerificationPromptController;
 use Laravel\Fortify\Http\Controllers\RegisteredUserController;
+use Laravel\Fortify\Http\Controllers\VerifyEmailController;
 
 Route::get('/', [HomeController::class, 'home'])->name('home');
 
@@ -53,6 +56,10 @@ Route::post('/reset-password', [NewPasswordController::class, 'store'])->middlew
 Route::get('/user/confirm-password', [ConfirmablePasswordController::class, 'show'])->middleware('auth:web')->name('password.confirm');
 Route::post('/user/confirm-password', [ConfirmablePasswordController::class, 'store'])->middleware(['auth:web', 'throttle:password-confirmations'])->name('password.confirm.store');
 Route::get('/user/confirmed-password-status', [ConfirmedPasswordStatusController::class, 'show'])->middleware('auth:web')->name('password.confirmation');
+// Email verification (audit H6): notice + signed link + resend.
+Route::get('/email/verify', EmailVerificationPromptController::class)->middleware('auth:web')->name('verification.notice');
+Route::get('/email/verify/{id}/{hash}', VerifyEmailController::class)->middleware(['auth:web', 'signed', 'throttle:6,1'])->name('verification.verify');
+Route::post('/email/verification-notification', [EmailVerificationNotificationController::class, 'store'])->middleware(['auth:web', 'throttle:6,1'])->name('verification.send');
 
 // Public directory.
 Route::get('/bokta', [SpeakerController::class, 'index'])->name('speakers.index');
@@ -134,7 +141,15 @@ Route::middleware('auth:web')->group(function () {
 Route::get('/bokta/{speaker:slug}', [SpeakerController::class, 'show'])->name('speakers.show');
 
 // Admin panel — hidden slug from ADMIN_PATH, never /admin.
+// Production guard (audit M2): an unset/placeholder/'admin' slug
+// disables the admin routes entirely instead of falling back to a
+// guessable URL; the error log says why.
 $admin = config('admin.path');
+if (! \App\Support\AdminGuard::slugUsable($admin, app()->environment())) {
+    \Illuminate\Support\Facades\Log::error(
+        'ADMIN_PATH is unset or a placeholder in production — admin routes are disabled. Set a random ADMIN_PATH in .env.'
+    );
+} else {
 Route::prefix($admin)->group(function () {
     Route::get('/login', [AdminAuthController::class, 'showLogin'])->middleware('guest:web')->name('admin.login');
     Route::post('/login', [AdminAuthController::class, 'login'])->middleware(['guest:web', 'throttle:login'])->name('admin.login.store');
@@ -177,6 +192,7 @@ Route::prefix($admin)->group(function () {
         Route::post('/bokta/{speaker}/prokash', [AdminSpeakerController::class, 'republish'])->name('admin.speakers.republish');
         Route::post('/bokta/{speaker}/malik', [AdminSpeakerController::class, 'linkOwner'])->name('admin.speakers.link_owner');
         Route::post('/bokta/{speaker}/punojachai', [AdminSpeakerController::class, 'startReverification'])->name('admin.speakers.reverify');
+        Route::post('/bokta/{speaker}/punoporjalochona-sesh', [AdminSpeakerController::class, 'clearReReview'])->name('admin.speakers.clear_re_review');
         Route::post('/bokta/{speaker}/sohokari', [AdminSpeakerController::class, 'setAssistant'])->name('admin.speakers.assistant');
         Route::post('/bokta/{speaker}/booking', [AdminSpeakerController::class, 'bookOnBehalf'])->name('admin.speakers.book');
         Route::post('/bokta/{speaker}/import', [AdminSpeakerController::class, 'importDates'])->name('admin.speakers.import');
@@ -185,6 +201,7 @@ Route::prefix($admin)->group(function () {
         Route::post('/booking/{booking}/nischit', [AdminBookingController::class, 'confirm'])->name('admin.bookings.confirm');
         Route::post('/booking/{booking}/batil', [AdminBookingController::class, 'cancel'])->name('admin.bookings.cancel');
         Route::post('/booking/{booking}/sompurno', [AdminBookingController::class, 'complete'])->name('admin.bookings.complete');
+        Route::post('/booking/{booking}/commission', [AdminBookingController::class, 'setCommission'])->name('admin.bookings.commission');
 
         Route::get('/review', [AdminReviewController::class, 'index'])->name('admin.reviews.index');
         Route::post('/review/{review}/onumodon', [AdminReviewController::class, 'approve'])->name('admin.reviews.approve');
@@ -199,6 +216,8 @@ Route::prefix($admin)->group(function () {
         Route::get('/blog/notun', [AdminBlogController::class, 'create'])->name('admin.blog.create');
         Route::post('/blog', [AdminBlogController::class, 'store'])->name('admin.blog.store');
         Route::post('/blog/category', [AdminBlogController::class, 'storeCategory'])->name('admin.blog.category.store');
+        Route::post('/blog/category/{category}', [AdminBlogController::class, 'updateCategory'])->name('admin.blog.category.update');
+        Route::post('/blog/category/{category}/muchun', [AdminBlogController::class, 'destroyCategory'])->name('admin.blog.category.destroy');
         Route::get('/blog/{post}/sompado', [AdminBlogController::class, 'edit'])->name('admin.blog.edit');
         Route::post('/blog/{post}', [AdminBlogController::class, 'update'])->name('admin.blog.update');
         Route::post('/blog/{post}/muchun', [AdminBlogController::class, 'destroy'])->name('admin.blog.destroy');
@@ -225,5 +244,12 @@ Route::prefix($admin)->group(function () {
         Route::get('/jogajog-barta', [\App\Http\Controllers\Admin\ContactMessageController::class, 'index'])->name('admin.contact.index');
         Route::post('/jogajog-barta/{message}/pora', [\App\Http\Controllers\Admin\ContactMessageController::class, 'markRead'])->name('admin.contact.read');
         Route::post('/jogajog-barta/{message}/muchun', [\App\Http\Controllers\Admin\ContactMessageController::class, 'destroy'])->name('admin.contact.destroy');
+        Route::post('/jogajog-barta/{message}/uttor', [\App\Http\Controllers\Admin\ContactMessageController::class, 'reply'])->name('admin.contact.reply');
+
+        // Minimal user management (list + disable/enable).
+        Route::get('/byaboharkari', [\App\Http\Controllers\Admin\UserController::class, 'index'])->name('admin.users.index');
+        Route::post('/byaboharkari/{user}/nishkriyo', [\App\Http\Controllers\Admin\UserController::class, 'disable'])->name('admin.users.disable');
+        Route::post('/byaboharkari/{user}/sokriyo', [\App\Http\Controllers\Admin\UserController::class, 'enable'])->name('admin.users.enable');
     });
 });
+}

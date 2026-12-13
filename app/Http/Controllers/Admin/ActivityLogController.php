@@ -71,7 +71,7 @@ class ActivityLogController extends Controller
         $logs = ActivityLog::with(['user', 'subject'])
             ->when($action, fn ($query) => $query->where('action', $action))
             ->when($q, fn ($query) => $query->where(fn ($w) => $w
-                ->where('action', 'like', '%'.$q.'%')
+                ->whereRaw("action like ? escape '\\'", ['%'.addcslashes($q, '%_\\').'%'])
                 ->when($labelMatches, fn ($w2) => $w2->orWhereIn('action', $labelMatches))))
             ->latest('id')->paginate(30)->withQueryString();
         $actions = ActivityLog::select('action')->distinct()->orderBy('action')->pluck('action');

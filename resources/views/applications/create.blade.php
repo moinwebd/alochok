@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'আলোচক হিসেবে যোগ দিন | আলোচক')
+@section('robots', 'noindex, nofollow')
 @section('content')
 <h1 class="text-3xl font-bold text-emerald-950">আলোচক হিসেবে যোগ দিন</h1>
 <p class="mt-2 max-w-2xl leading-relaxed text-stone-600">

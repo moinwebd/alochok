@@ -14,7 +14,7 @@
  * Bump CACHE_VERSION whenever precached files change; old caches
  * are deleted on activate.
  */
-var CACHE_VERSION = 'alochok-v1';
+var CACHE_VERSION = 'alochok-v2';
 var STATIC_CACHE = CACHE_VERSION + '-static';
 var PAGE_CACHE = CACHE_VERSION + '-pages';
 
@@ -45,29 +45,32 @@ var PUBLIC_PAGE_PREFIXES = [
 ];
 
 // Never touch these — always straight to the network.
+// Aligned with the real routes in routes/web.php (audit LOW):
+// notifications are /biggopti, waitlist is /opekkha, questions are
+// /proshno, email verification is /email/*. POST-only sub-paths of
+// the public profile (/bokta/{slug}/booking etc.) are never GET
+// navigations, so they need no entry here.
 var PRIVATE_PREFIXES = [
     '/bokta/dashboard',
     '/bokta/calendar',
     '/bokta/profile',
     '/bokta/import',
     '/bokta/premium',
+    '/bokta/report',
     '/ayojok',
     '/chat',
-    '/notifications',
+    '/biggopti',
     '/login',
     '/nibondhon',
     '/logout',
     '/forgot-password',
     '/reset-password',
     '/user',
+    '/email',
     '/abedon',
     '/booking',
-    '/bookings',
-    '/questions',
-    '/reviews',
-    '/reports',
-    '/waitlist',
-    '/payments'
+    '/opekkha',
+    '/proshno'
 ];
 
 function isPrivatePath(pathname) {

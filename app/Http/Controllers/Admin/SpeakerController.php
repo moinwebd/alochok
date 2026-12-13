@@ -25,19 +25,24 @@ class SpeakerController extends Controller
         // the normal list.
         $deleted = $request->input('deleted') === '1';
         $deletedCount = Speaker::onlyTrashed()->count();
+        // Post-verification identity edits awaiting a look (H4).
+        $reReview = $request->input('re_review') === '1';
+        $reReviewCount = Speaker::where('needs_re_review', true)->count();
         $speakers = Speaker::with(['district', 'user'])
             ->when($deleted, fn ($query) => $query->onlyTrashed())
             ->when($q, fn ($query) => $query->where(fn ($w) => $w
-                ->where('name', 'like', '%'.$q.'%')))
+                ->whereRaw("name like ? escape '\\'", ['%'.addcslashes($q, '%_\\').'%'])))
             // Full re-verification-due list behind the dashboard
             // summary: published + verified + due date passed.
             ->when($reverify && ! $deleted, fn ($query) => $query
                 ->where('verified', true)->where('status', 'published')
                 ->whereNotNull('reverify_due_at')->where('reverify_due_at', '<=', now())
                 ->orderBy('reverify_due_at'))
+            ->when($reReview && ! $deleted, fn ($query) => $query
+                ->where('needs_re_review', true)->orderBy('re_review_requested_at'))
             ->when(! $reverify || $deleted, fn ($query) => $query->latest())
             ->paginate(20)->withQueryString();
-        return view('admin.speakers.index', compact('speakers', 'q', 'reverify', 'deleted', 'deletedCount'));
+        return view('admin.speakers.index', compact('speakers', 'q', 'reverify', 'deleted', 'deletedCount', 'reReview', 'reReviewCount'));
     }
 
     /**
@@ -49,17 +54,21 @@ class SpeakerController extends Controller
      * restore() brings the profile back exactly as it was.
      * There is deliberately NO permanent hard delete.
      */
-    public function destroy(Request $request, Speaker $speaker)
+    public function destroy(Request $request, Speaker $speaker, \App\Services\SpeakerDeletionService $deletion)
     {
-        $speaker->delete();
-        ActivityLog::record($request->user(), 'speaker.deleted', $speaker, ['speaker' => $speaker->name]);
+        // M4: live obligations are settled/notified, never orphaned.
+        $summary = $deletion->delete($speaker, $request->user());
 
         return redirect()->route('admin.speakers.index')
-            ->with('status', '“'.$speaker->name.'” প্রোফাইলটি মুছে ফেলা হয়েছে — এখন আর কোথাও দেখা যাবে না। বুকিং/রিভিউয়ের ইতিহাস সংরক্ষিত আছে; “মুছে ফেলা” তালিকা থেকে ফেরত আনা যাবে।');
+            ->with('status', '“'.$speaker->name.'” প্রোফাইলটি মুছে ফেলা হয়েছে — এখন আর কোথাও দেখা যাবে না। '
+                .'ভবিষ্যৎ অপেক্ষমাণ অনুরোধ বাতিল: '.$summary['cancelled_pending'].'টি (আয়োজকদের জানানো হয়েছে); '
+                .'নিশ্চিত বুকিং পতাকাঙ্কিত: '.$summary['confirmed_flagged'].'টি (বাতিল করা হয়নি — আয়োজক ও অ্যাডমিনকে জানানো হয়েছে); '
+                .'অপেক্ষমাণ তালিকা প্রত্যাহার: '.$summary['waitlist_withdrawn'].'টি। '
+                .'বুকিং/রিভিউয়ের ইতিহাস সংরক্ষিত আছে; “মুছে ফেলা” তালিকা থেকে ফেরত আনা যাবে।');
     }
 
     /** Restore a soft-deleted profile to its previous state. */
-    public function restore(Request $request, Speaker $speaker)
+    public function restore(Request $request, Speaker $speaker, \App\Services\SpeakerDeletionService $deletion)
     {
         if (! $speaker->trashed()) {
             return back()->withErrors(['restore' => 'এই প্রোফাইলটি মুছে ফেলা হয়নি — ফেরত আনার কিছু নেই।']);
@@ -70,10 +79,13 @@ class SpeakerController extends Controller
             && Speaker::where('user_id', $speaker->user_id)->whereKeyNot($speaker->id)->exists()) {
             return back()->withErrors(['restore' => 'মালিক অ্যাকাউন্টের ইতিমধ্যে আরেকটি সক্রিয় প্রোফাইল আছে — আগে সেটির ব্যবস্থা করুন, তারপর এটি ফেরত আনুন।']);
         }
-        $speaker->restore();
-        ActivityLog::record($request->user(), 'speaker.restored', $speaker, ['speaker' => $speaker->name]);
+        $result = $deletion->restore($speaker, $request->user());
 
-        return back()->with('status', '“'.$speaker->name.'” প্রোফাইলটি ফেরত আনা হয়েছে — আগের অবস্থাতেই আছে।');
+        return back()->with('status', '“'.$speaker->name.'” প্রোফাইলটি ফেরত আনা হয়েছে। '
+            .($result['premium_extended_days'] > 0
+                ? 'মুছে থাকার সময়ের জন্য প্রিমিয়ামের মেয়াদ বাড়িয়ে দেওয়া হয়েছে। '
+                : '')
+            .'বাতিল হয়ে যাওয়া অপেক্ষমাণ অনুরোধ/তালিকা ফেরত আসবে না — সেগুলো বাতিলই থাকবে।');
     }
 
     public function show(Speaker $speaker)
@@ -96,6 +108,12 @@ class SpeakerController extends Controller
         }
         if (! $owner->isSpeaker()) {
             return back()->withErrors(['owner_email' => 'এই অ্যাকাউন্টটি বক্তা অ্যাকাউন্ট নয়।']);
+        }
+        // Email is the identity link (audit H6): never attach a
+        // profile to an account whose email is unverified — it may
+        // be someone else's address registered by a stranger.
+        if (! $owner->hasVerifiedEmail()) {
+            return back()->withErrors(['owner_email' => 'এই অ্যাকাউন্টের ইমেইল এখনো যাচাই করা হয়নি — বক্তাকে আগে ইমেইল যাচাই করতে বলুন, তারপর মালিক যুক্ত করুন।']);
         }
         $existing = $owner->speaker()->first();
         if ($existing && $existing->id !== $speaker->id) {
@@ -144,6 +162,26 @@ class SpeakerController extends Controller
             ->with('status', 'পুনঃযাচাই শুরু হয়েছে — প্রোফাইল প্রকাশিতই থাকবে। ৪ ধাপ শেষ করে অনুমোদন করুন।');
     }
 
+    /**
+     * Clear the re-review flag after checking a post-verification
+     * identity edit (audit H4). The verified badge never went down;
+     * this only records that the admin has seen the change. For a
+     * full re-check, start re-verification instead.
+     */
+    public function clearReReview(Request $request, Speaker $speaker)
+    {
+        if (! $speaker->needs_re_review) {
+            return back()->withErrors(['re_review' => 'এই প্রোফাইলে আবার দেখার পতাকা নেই।']);
+        }
+        $fields = $speaker->re_review_fields;
+        $speaker->clearReReview();
+        ActivityLog::record($request->user(), 'speaker.re_review_cleared', $speaker, [
+            'fields' => $fields,
+        ]);
+
+        return back()->with('status', 'আবার দেখার পতাকা সরানো হয়েছে — বদলানো তথ্য দেখা হয়েছে বলে ধরা হলো।');
+    }
+
     /** Change the speaker's category (Islamic / general / career / business). */
     public function setCategory(Request $request, Speaker $speaker)
     {
@@ -163,7 +201,7 @@ class SpeakerController extends Controller
     {
         // Unpublishing hides the profile; it does not erase the
         // verification the speaker already passed.
-        $speaker->update(['status' => 'draft']);
+        $speaker->forceFill(['status' => 'draft'])->save();
         if ($speaker->prospect?->status === 'verified') {
             $speaker->prospect->update(['status' => 'verification_in_progress']);
         }
@@ -176,7 +214,7 @@ class SpeakerController extends Controller
         if (! $speaker->verified) {
             return back()->withErrors(['republish' => 'যাচাই সম্পন্ন হয়নি — আগে যাচাই কেন্দ্র থেকে অনুমোদন করুন।']);
         }
-        $speaker->update(['status' => 'published']);
+        $speaker->forceFill(['status' => 'published'])->save();
         $speaker->prospect?->update(['status' => 'verified', 'rejection_reason' => null]);
         ActivityLog::record($request->user(), 'speaker.republished', $speaker);
         return back()->with('status', 'প্রোফাইলটি আবার প্রকাশ করা হয়েছে।');
@@ -195,6 +233,9 @@ class SpeakerController extends Controller
         }
         if ($assistant && $assistant->isAdmin()) {
             return back()->withErrors(['email' => 'অ্যাডমিন অ্যাকাউন্ট সহকারী করা যায় না।']);
+        }
+        if ($assistant && ! $assistant->hasVerifiedEmail()) {
+            return back()->withErrors(['email' => 'এই অ্যাকাউন্টের ইমেইল এখনো যাচাই করা হয়নি — সহকারীকে আগে ইমেইল যাচাই করতে বলুন, তারপর সহকারী নির্ধারণ করুন।']);
         }
         $speaker->update(['assistant_user_id' => $assistant?->id]);
         ActivityLog::record($request->user(), 'speaker.assistant', $speaker, ['assistant_id' => $assistant?->id]);
@@ -215,6 +256,13 @@ class SpeakerController extends Controller
             'details' => 'nullable|string|max:2000',
         ]);
         $organiser = User::where('email', $data['organiser_email'])->first();
+        // An existing unverified account may be a squatted email:
+        // booking contact/meeting details must not go to it (H6).
+        // A brand-new account is created below and proves the
+        // email through the password-reset flow instead.
+        if ($organiser && ! $organiser->hasVerifiedEmail()) {
+            return back()->withErrors(['organiser_email' => 'এই ইমেইলের অ্যাকাউন্টটি এখনো যাচাই করা হয়নি — আয়োজককে আগে ইমেইল যাচাই করতে বলুন।'])->withInput();
+        }
         if ($organiser?->managesSpeaker($speaker)) {
             return back()->withErrors(['organiser_email' => 'বক্তা বা তাঁর সহকারী নিজের প্রোফাইলে বুকিং করতে পারেন না।'])->withInput();
         }
@@ -225,9 +273,7 @@ class SpeakerController extends Controller
         if (! $calendar->dateIsBookable($date)) {
             return back()->withErrors(['date' => 'এই তারিখে বুকিং করা যাবে না — শুধু আজ থেকে আগামী ২৪ মাসের মধ্যে।'])->withInput();
         }
-        $slot = $speaker->slots()->whereDate('date', $date->toDateString())->first();
-        if ($slot && in_array($slot->status, ['booked', 'blocked'], true)
-            || ($slot && $slot->status === 'pending' && ! $speaker->allow_multiple_per_day)) {
+        if (! $speaker->isFreeOn($date)) {
             return back()->withErrors(['date' => 'এই তারিখটি ইতিমধ্যে বুকড / অনুরোধ ঝুলে আছে।'])->withInput();
         }
 

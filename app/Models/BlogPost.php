@@ -31,6 +31,14 @@ class BlogPost extends Model
         return $this->belongsTo(User::class, 'author_id');
     }
 
+    /** Derived Q&A copy: unpublish when consent/moderation lapses (M7). */
+    public function unpublishDerivedCopy(): void
+    {
+        if ($this->status === 'published') {
+            $this->update(['status' => 'draft', 'published_at' => null]);
+        }
+    }
+
     public function question(): BelongsTo
     {
         return $this->belongsTo(Question::class);
@@ -228,9 +236,8 @@ class BlogPost extends Model
     protected static function booted(): void
     {
         static::creating(function (BlogPost $post) {
-            if (! $post->slug) {
-                $post->slug = Str::slug($post->title) ?: 'lekha-'.Str::random(6);
-            }
+            $post->slug = \App\Support\Slugger::unique(
+                self::class, $post->slug ?: $post->title, 'lekha');
         });
     }
 }

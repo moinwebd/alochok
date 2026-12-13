@@ -48,6 +48,13 @@
                             @if($booking->status === 'confirmed' && ! $booking->date->isFuture())
                                 <form method="POST" action="{{ route('admin.bookings.complete', $booking) }}">@csrf<button class="btn-outline btn-sm">সম্পন্ন</button></form>
                             @endif
+                            <form method="POST" action="{{ route('admin.bookings.commission', $booking) }}" class="flex flex-wrap items-center gap-2">
+                                @csrf
+                                <label class="flex items-center gap-1 text-xs font-semibold">কমিশন % (খসড়া হার)
+                                    <input type="number" step="0.01" min="0" max="10" name="commission_percent" value="{{ $booking->commission_percent }}" class="admin-input mt-0 w-20">
+                                </label>
+                                <button class="btn-outline btn-sm">সংরক্ষণ</button>
+                            </form>
                             @if(in_array($booking->status, ['requested', 'confirmed']))
                                 <form method="POST" action="{{ route('admin.bookings.cancel', $booking) }}" class="flex flex-wrap items-center gap-2">@csrf<input type="text" name="reason" required aria-label="বাতিলের কারণ" placeholder="কারণ *" class="admin-input mt-0 w-36"><button class="btn-outline-danger btn-sm">বাতিল</button></form>
                             @endif

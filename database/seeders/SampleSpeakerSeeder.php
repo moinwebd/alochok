@@ -86,8 +86,8 @@ class SampleSpeakerSeeder extends Seeder
             );
             // Rotate on every run: an existing sample account (e.g.
             // seeded earlier with a known password) becomes unusable.
-            $user->forceFill(['password' => Hash::make(Str::random(64))])->save();
-            Speaker::firstOrCreate(['slug' => $data['slug']], [
+            $user->forceFill(['password' => Hash::make(Str::random(64)), 'email_verified_at' => now()])->save();
+            $sample = Speaker::firstOrCreate(['slug' => $data['slug']], [
                 'user_id' => $user->id,
                 'name' => $data['name'],
                 'designation' => $data['designation'],
@@ -101,13 +101,13 @@ class SampleSpeakerSeeder extends Seeder
                 'fee_type' => $data['fee_type'],
                 'fee_online' => $data['fee_online'] ?? null,
                 'fee_inperson' => $data['fee_inperson'] ?? null,
-                'verified' => true,
                 'verified_at' => now(),
                 'verified_what' => ['identity', 'degree', 'institution', 'social'],
                 'reverify_due_at' => now()->addYear(),
-                'status' => 'published',
                 'is_sample' => true,
             ]);
+            // verified/status are not mass-assignable.
+            $sample->forceFill(['verified' => true, 'status' => 'published'])->save();
         }
 
         // Demo calendar + booking flow on sample 01 (clearly sample data).
@@ -116,7 +116,7 @@ class SampleSpeakerSeeder extends Seeder
             ['email' => 'sample-organiser@alochok.test'],
             ['name' => 'নমুনা আয়োজক', 'password' => Hash::make(Str::random(64)), 'role' => 'organiser', 'phone' => '01000000000'],
         );
-        $organiser->forceFill(['password' => Hash::make(Str::random(64))])->save();
+        $organiser->forceFill(['password' => Hash::make(Str::random(64)), 'email_verified_at' => now()])->save();
         if ($speaker && ! Booking::where('speaker_id', $speaker->id)->exists()) {
             $speaker->slots()->create(['date' => now()->addDays(3)->toDateString(), 'status' => 'booked', 'district' => 'ঢাকা', 'note' => 'sample']);
             $speaker->slots()->create(['date' => now()->addDays(5)->toDateString(), 'status' => 'blocked', 'note' => 'sample']);
