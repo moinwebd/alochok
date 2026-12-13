@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ __('ui.errors.422_title') }} | আলোচক</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    @include('partials.brand-head')
     <style>
         body { margin:0; font-family:'Hind Siliguri','Noto Sans Bengali',system-ui,sans-serif; background:#faf7f0; color:#1c2420; }
         main { max-width:36rem; margin:0 auto; padding:4rem 1.25rem; text-align:center; }
@@ -20,7 +20,7 @@
 </head>
 <body>
 <main>
-    <p class="brand">আলোচক</p>
+    <p class="brand"><img src="{{ asset('images/logo.png') }}" alt="আলোচক" style="height:3.5rem;width:auto"></p>
     <p class="code">422</p>
     <h1>{{ __('ui.errors.422_title') }}</h1>
     <p>{{ __('ui.errors.422_body') }}</p>

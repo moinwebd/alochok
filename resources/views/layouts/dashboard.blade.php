@@ -5,8 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'ড্যাশবোর্ড | আলোচক')</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-    <meta name="theme-color" content="#123d35">
+    @include('partials.brand-head')
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -29,8 +28,8 @@
     <aside id="dashboard-sidebar" class="dashboard-sidebar" data-dashboard-sidebar aria-label="ড্যাশবোর্ড মেনু">
         <div class="dashboard-sidebar-head">
             <a href="{{ $dashboard->area() === 'admin' ? route('admin.dashboard') : route('home') }}" class="dashboard-brand" aria-label="আলোচক — ড্যাশবোর্ড">
-                <span class="logo-bengali">আলোচক</span>
-                <span class="logo-english dashboard-brand-english">ALOCHOK</span>
+                <img src="{{ asset('images/app-icon.png') }}" alt="আলোচক" class="dashboard-brand-icon" width="192" height="192">
+                <span class="dashboard-brand-name">আলোচক</span>
             </a>
             <button type="button" class="dashboard-icon-button lg:hidden" data-dashboard-close aria-label="মেনু বন্ধ করুন">
                 <x-dashboard.icon name="close" class="h-5 w-5" />
@@ -189,5 +188,6 @@
         syncSidebar();
     })();
 </script>
+@include('partials.pwa-register')
 </body>
 </html>

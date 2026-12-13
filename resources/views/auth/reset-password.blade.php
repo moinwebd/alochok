@@ -3,6 +3,9 @@
 @section('title', 'পাসওয়ার্ড রিসেট | আলোচক')
 @section('content')
 <div class="mx-auto max-w-md rounded-lg border border-line bg-white p-6">
+    <a href="{{ route('home') }}" class="mb-4 flex justify-center" aria-label="আলোচক — হোম">
+        <img src="{{ asset('images/logo.png') }}" srcset="{{ asset('images/logo.png') }} 1x, {{ asset('images/logo@2x.png') }} 2x" alt="আলোচক" class="h-12 w-auto" width="640" height="136">
+    </a>
     <h1 class="text-2xl font-bold text-emerald-950">নতুন পাসওয়ার্ড দিন</h1>
     
     <form method="POST" action="{{ route('password.update') }}" class="mt-4 space-y-3">

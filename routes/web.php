@@ -37,6 +37,9 @@ use Laravel\Fortify\Http\Controllers\RegisteredUserController;
 
 Route::get('/', [HomeController::class, 'home'])->name('home');
 
+// PWA offline fallback page (precached by public/sw.js).
+Route::view('/offline', 'offline')->name('offline');
+
 // Fortify auth routes, registered explicitly (throttled resets).
 Route::get('/login', [AuthenticatedSessionController::class, 'create'])->middleware('guest:web')->name('login');
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware(['guest:web', 'throttle:login'])->name('login.store');

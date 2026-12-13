@@ -78,11 +78,12 @@ class DashboardLayoutTest extends AlochokTestCase
             ->assertOk()->getContent();
 
         // Previous header restored (Moin, 12 Dec 2026): max-w-6xl
-        // container, nav from lg, chat from sm, ALOCHOK from sm,
-        // hamburger below lg only — with the no-wrap fix kept.
+        // container, nav from lg, chat from sm, hamburger below lg
+        // only — with the no-wrap fix kept. Brand is the uploaded
+        // logo image since 13 Dec 2026.
         $this->assertStringContainsString('max-w-6xl flex-nowrap', $html);
         $this->assertStringContainsString('hidden shrink-0 items-center gap-0.5 lg:flex', $html);
-        $this->assertStringContainsString('logo-english hidden sm:inline', $html);
+        $this->assertStringContainsString('images/logo.png', $html);
         $this->assertMatchesRegularExpression(
             '/href="[^"]*\/chat" class="btn-outline btn-sm hidden sm:inline-block"/',
             $html

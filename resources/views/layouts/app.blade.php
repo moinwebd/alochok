@@ -12,9 +12,10 @@
     <meta property="og:title" content="@yield('og_title', trim($__env->yieldContent('title', __('ui.seo.site_title'))))">
     <meta property="og:description" content="@yield('og_description', trim($__env->yieldContent('meta_description', __('ui.seo.site_desc'))))">
     <meta property="og:site_name" content="Alochok">
-    <meta name="twitter:card" content="summary">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-    <meta name="theme-color" content="#123d35">
+    <meta property="og:image" content="@yield('og_image', asset('images/og-image.jpg'))">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="@yield('og_image', asset('images/og-image.jpg'))">
+    @include('partials.brand-head')
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -34,9 +35,8 @@
     @endphp
     <header class="site-header" data-site-header>
         <div class="mx-auto flex max-w-6xl flex-nowrap items-center justify-between gap-2 px-4 py-3 sm:px-6 xl:gap-3">
-            <a href="{{ route('home') }}" class="flex shrink-0 items-baseline gap-2 whitespace-nowrap xl:gap-2.5" aria-label="আলোচক — হোম">
-                <span class="logo-bengali">আলোচক</span>
-                <span class="logo-english hidden sm:inline">ALOCHOK</span>
+            <a href="{{ route('home') }}" class="flex shrink-0 items-center" aria-label="আলোচক — হোম">
+                <img src="{{ asset('images/logo.png') }}" srcset="{{ asset('images/logo.png') }} 1x, {{ asset('images/logo@2x.png') }} 2x" alt="আলোচক" class="h-9 w-auto xl:h-10" width="640" height="136">
             </a>
             <nav class="hidden shrink-0 items-center gap-0.5 lg:flex xl:gap-1.5" aria-label="{{ __('ui.nav.main') }}">
                 @foreach($navLinks as $link)
@@ -113,10 +113,9 @@
     <footer class="site-footer">
         <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-3 sm:px-6">
             <div>
-                <p class="flex items-baseline gap-2.5">
-                    <span class="text-2xl font-bold text-white">আলোচক</span>
-                    <span class="font-english text-xs font-bold tracking-[0.22em] text-amber-300">ALOCHOK</span>
-                </p>
+                <a href="{{ route('home') }}" class="inline-flex" aria-label="আলোচক — হোম">
+                    <img src="{{ asset('images/logo-light.png') }}" srcset="{{ asset('images/logo-light.png') }} 1x, {{ asset('images/logo-light@2x.png') }} 2x" alt="আলোচক" class="h-12 w-auto" width="640" height="136" loading="lazy">
+                </a>
                 <p class="mt-3 max-w-xs text-sm leading-relaxed text-emerald-100/80">{{ __('ui.footer.tagline') }}</p>
             </div>
             <div>
@@ -146,5 +145,6 @@
     </footer>
 
     @include('partials.verified-popover')
+    @include('partials.pwa-register')
 </body>
 </html>

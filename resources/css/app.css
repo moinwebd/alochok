@@ -504,10 +504,6 @@
             font-size: 13px;
         }
 
-        .site-header .logo-english {
-            font-size: 11px;
-            letter-spacing: 0.14em;
-        }
     }
 
     .nav-link-active {
@@ -1242,9 +1238,25 @@
     .dashboard-brand {
         display: flex;
         min-width: 0;
-        align-items: baseline;
+        align-items: center;
         gap: 0.625rem;
         white-space: nowrap;
+    }
+
+    .dashboard-brand-icon {
+        height: 2.375rem;
+        width: 2.375rem;
+        flex-shrink: 0;
+        border-radius: 0.625rem;
+    }
+
+    .dashboard-brand-name {
+        font-family: 'Hind Siliguri', 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1.3;
+        letter-spacing: -0.4px;
+        color: #123d35;
     }
 
     .dashboard-account-card {
@@ -1554,7 +1566,7 @@
             margin-left: 76px;
         }
 
-        .dashboard-shell.is-collapsed .dashboard-brand-english,
+        .dashboard-shell.is-collapsed .dashboard-brand-name,
         .dashboard-shell.is-collapsed .dashboard-account-text,
         .dashboard-shell.is-collapsed .dashboard-nav-heading,
         .dashboard-shell.is-collapsed .dashboard-nav-label {
@@ -1566,9 +1578,6 @@
             justify-content: center;
         }
 
-        .dashboard-shell.is-collapsed .dashboard-brand .logo-bengali {
-            font-size: 1.125rem;
-        }
 
         .dashboard-shell.is-collapsed .dashboard-collapse-button svg {
             transform: rotate(180deg);
