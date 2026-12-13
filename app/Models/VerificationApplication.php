@@ -31,7 +31,7 @@ class VerificationApplication extends Model
 
     public function speaker(): BelongsTo
     {
-        return $this->belongsTo(Speaker::class);
+        return $this->belongsTo(Speaker::class)->withTrashed();
     }
 
     public function user(): BelongsTo

@@ -6,10 +6,15 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 class Speaker extends Model
 {
+    // Admin delete is soft: profile hidden everywhere public,
+    // history preserved, admin can restore (13 Dec 2026).
+    use SoftDeletes;
+
     public const TOPICS = [
         'tafsir' => 'তাফসির',
         'hadith' => 'হাদিস',

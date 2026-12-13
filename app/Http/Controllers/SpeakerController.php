@@ -179,7 +179,9 @@ class SpeakerController extends Controller
             ->get();
 
         $directoryReviews = Review::approved()
-            ->whereHas('speaker', fn (Builder $q) => $q->published()->verified()->where('is_sample', false))
+            // Review->speaker is withTrashed (history stays readable),
+            // so exclude soft-deleted speakers explicitly here.
+            ->whereHas('speaker', fn (Builder $q) => $q->published()->verified()->where('is_sample', false)->whereNull('speakers.deleted_at'))
             ->with(['speaker.district', 'speaker.division', 'organiser'])
             ->latest()
             ->take(6)

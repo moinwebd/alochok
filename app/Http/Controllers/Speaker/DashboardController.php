@@ -171,8 +171,13 @@ class DashboardController extends Controller
     {
         $overview = $this->applicationOverview($user, $speaker, $application);
         $activities = $this->recentActivity($user, $speaker);
+        // Soft-deleted profile: explain plainly instead of looking
+        // like a brand-new account (and never 500).
+        $deletedProfile = Speaker::onlyTrashed()
+            ->where(fn ($q) => $q->where('user_id', $user->id)->orWhere('assistant_user_id', $user->id))
+            ->latest('deleted_at')->first();
 
-        return view('speaker.get-started', compact('user', 'speaker', 'application', 'managedSpeakers', 'overview', 'activities'));
+        return view('speaker.get-started', compact('user', 'speaker', 'application', 'managedSpeakers', 'overview', 'activities', 'deletedProfile'));
     }
 
     /**

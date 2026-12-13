@@ -15,6 +15,18 @@
 
 @include('speaker.partials.profile-selector', ['selectorAction' => route('speaker.dashboard')])
 
+@if(! empty($deletedProfile))
+    <section class="speaker-section mt-6 max-w-3xl border-red-200 bg-red-50">
+        <span class="badge-soft">প্রোফাইল সরানো হয়েছে</span>
+        <h2 class="mt-3 text-xl font-bold text-emerald-950">“{{ $deletedProfile->name }}” প্রোফাইলটি অ্যাডমিন সরিয়ে দিয়েছেন</h2>
+        <p class="mt-2 leading-relaxed text-stone-600">
+            প্রোফাইলটি এখন আর প্রকাশ্যে দেখা যাচ্ছে না এবং নতুন বুকিং বা প্রশ্ন নেওয়া যাবে না।
+            আগের বুকিং ও চ্যাটের ইতিহাস সংরক্ষিত আছে। প্রোফাইল ফেরত আনার বিষয়ে জানতে
+            অ্যাডমিনের সঙ্গে <a href="{{ route('contact') }}" class="font-semibold text-emerald-800 underline">যোগাযোগ করুন</a>।
+        </p>
+    </section>
+@endif
+
 <div class="mt-6 grid items-start gap-6 xl:grid-cols-2">
     <x-dashboard.profile-completion
         :percent="$overview['percent']"

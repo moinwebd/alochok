@@ -155,7 +155,11 @@ Route::prefix($admin)->group(function () {
         Route::get('/jachaikendro/{application}/nothi/{kind}', [VerificationController::class, 'document'])->whereIn('kind', ['nid', 'certificate'])->name('admin.verification.document');
 
         Route::get('/bokta', [AdminSpeakerController::class, 'index'])->name('admin.speakers.index');
-        Route::get('/bokta/{speaker}', [AdminSpeakerController::class, 'show'])->name('admin.speakers.show');
+        // withTrashed: admin must still open a soft-deleted profile
+        // to review its history and restore it.
+        Route::get('/bokta/{speaker}', [AdminSpeakerController::class, 'show'])->withTrashed()->name('admin.speakers.show');
+        Route::post('/bokta/{speaker}/muchun', [AdminSpeakerController::class, 'destroy'])->name('admin.speakers.destroy');
+        Route::post('/bokta/{speaker}/ferot-anun', [AdminSpeakerController::class, 'restore'])->withTrashed()->name('admin.speakers.restore');
         Route::post('/bokta/{speaker}/category', [AdminSpeakerController::class, 'setCategory'])->name('admin.speakers.category');
 
         // Prospect pipeline — admin only, never public.

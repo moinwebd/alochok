@@ -17,6 +17,7 @@ class ActivityLogController extends Controller
         'verification.steps' => 'যাচাইয়ের ধাপ হালনাগাদ',
         'verification.reverification_started' => 'পুনঃযাচাই শুরু',
         'speaker.unpublished' => 'প্রোফাইল প্রকাশ থেকে সরানো', 'speaker.republished' => 'প্রোফাইল আবার প্রকাশ',
+        'speaker.deleted' => 'প্রোফাইল মুছে ফেলা', 'speaker.restored' => 'প্রোফাইল ফেরত আনা',
         'speaker.category' => 'ক্যাটাগরি বদল', 'speaker.assistant' => 'সহকারী বদল',
         'speaker.owner_linked' => 'মালিক যুক্ত', 'speaker.profile_updated' => 'প্রোফাইল হালনাগাদ',
         'prospect.status' => 'প্রার্থীর অবস্থা', 'prospect.converted' => 'প্রার্থী থেকে খসড়া বক্তা',

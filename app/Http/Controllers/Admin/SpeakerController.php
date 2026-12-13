@@ -20,18 +20,60 @@ class SpeakerController extends Controller
     {
         $q = is_string($request->input('q')) ? trim($request->input('q')) : null;
         $reverify = $request->input('reverify') === 'due';
+        // Soft-deleted profiles live behind their own tab so the
+        // admin can review and restore them; they never mix into
+        // the normal list.
+        $deleted = $request->input('deleted') === '1';
+        $deletedCount = Speaker::onlyTrashed()->count();
         $speakers = Speaker::with(['district', 'user'])
+            ->when($deleted, fn ($query) => $query->onlyTrashed())
             ->when($q, fn ($query) => $query->where(fn ($w) => $w
                 ->where('name', 'like', '%'.$q.'%')))
             // Full re-verification-due list behind the dashboard
             // summary: published + verified + due date passed.
-            ->when($reverify, fn ($query) => $query
+            ->when($reverify && ! $deleted, fn ($query) => $query
                 ->where('verified', true)->where('status', 'published')
                 ->whereNotNull('reverify_due_at')->where('reverify_due_at', '<=', now())
                 ->orderBy('reverify_due_at'))
-            ->when(! $reverify, fn ($query) => $query->latest())
+            ->when(! $reverify || $deleted, fn ($query) => $query->latest())
             ->paginate(20)->withQueryString();
-        return view('admin.speakers.index', compact('speakers', 'q', 'reverify'));
+        return view('admin.speakers.index', compact('speakers', 'q', 'reverify', 'deleted', 'deletedCount'));
+    }
+
+    /**
+     * Soft-delete a speaker profile. The profile vanishes from
+     * the directory, home, search, premium strip, sitemap and its
+     * public URL (404), and can no longer receive bookings,
+     * questions or reviews — route binding excludes trashed
+     * models. Bookings/reviews/chat history stay readable, and
+     * restore() brings the profile back exactly as it was.
+     * There is deliberately NO permanent hard delete.
+     */
+    public function destroy(Request $request, Speaker $speaker)
+    {
+        $speaker->delete();
+        ActivityLog::record($request->user(), 'speaker.deleted', $speaker, ['speaker' => $speaker->name]);
+
+        return redirect()->route('admin.speakers.index')
+            ->with('status', '“'.$speaker->name.'” প্রোফাইলটি মুছে ফেলা হয়েছে — এখন আর কোথাও দেখা যাবে না। বুকিং/রিভিউয়ের ইতিহাস সংরক্ষিত আছে; “মুছে ফেলা” তালিকা থেকে ফেরত আনা যাবে।');
+    }
+
+    /** Restore a soft-deleted profile to its previous state. */
+    public function restore(Request $request, Speaker $speaker)
+    {
+        if (! $speaker->trashed()) {
+            return back()->withErrors(['restore' => 'এই প্রোফাইলটি মুছে ফেলা হয়নি — ফেরত আনার কিছু নেই।']);
+        }
+        // The owner may have been linked to a different profile
+        // while this one was deleted; one account, one profile.
+        if ($speaker->user_id
+            && Speaker::where('user_id', $speaker->user_id)->whereKeyNot($speaker->id)->exists()) {
+            return back()->withErrors(['restore' => 'মালিক অ্যাকাউন্টের ইতিমধ্যে আরেকটি সক্রিয় প্রোফাইল আছে — আগে সেটির ব্যবস্থা করুন, তারপর এটি ফেরত আনুন।']);
+        }
+        $speaker->restore();
+        ActivityLog::record($request->user(), 'speaker.restored', $speaker, ['speaker' => $speaker->name]);
+
+        return back()->with('status', '“'.$speaker->name.'” প্রোফাইলটি ফেরত আনা হয়েছে — আগের অবস্থাতেই আছে।');
     }
 
     public function show(Speaker $speaker)
@@ -58,6 +100,11 @@ class SpeakerController extends Controller
         $existing = $owner->speaker()->first();
         if ($existing && $existing->id !== $speaker->id) {
             return back()->withErrors(['owner_email' => 'এই অ্যাকাউন্টের ইতিমধ্যে আরেকটি বক্তা প্রোফাইল আছে।']);
+        }
+        $deletedProfile = Speaker::onlyTrashed()->where('user_id', $owner->id)
+            ->whereKeyNot($speaker->id)->first();
+        if ($deletedProfile) {
+            return back()->withErrors(['owner_email' => 'এই অ্যাকাউন্টের একটি মুছে ফেলা প্রোফাইল আছে — নতুন প্রোফাইল যুক্ত করার আগে “মুছে ফেলা” তালিকা থেকে সেটি ফেরত আনুন বা সিদ্ধান্ত নিন।']);
         }
         if ($speaker->user_id && $speaker->user_id !== $owner->id) {
             return back()->withErrors(['owner_email' => 'এই প্রোফাইলের মালিক ইতিমধ্যে অন্য অ্যাকাউন্ট।']);

@@ -7,10 +7,21 @@
 <x-admin.page-header :title="$speaker->name"
     :subtitle="collect([$speaker->designation, $speaker->institution, $speaker->district?->label()])->filter()->implode(' · ')"
     :back-url="route('admin.speakers.index')" back-label="বক্তা তালিকায় ফিরুন">
-    <p class="admin-meta mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">অবস্থা: <span class="admin-status-badge admin-status-{{ match($speaker->status) { 'published' => 'green', 'pending' => 'amber', 'rejected' => 'red', default => 'neutral' } }}">{{ __('ui.common.'.$speaker->status) }}</span> · যাচাই: {{ $speaker->verified ? 'হ্যাঁ ('.$speaker->verified_at?->format('d M Y').')' : 'না' }} · পুনঃযাচাই: {{ $speaker->reverify_due_at?->format('d M Y') ?? '—' }}</p>
+    <p class="admin-meta mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">@if($speaker->trashed())<span class="admin-status-badge admin-status-red">মুছে ফেলা</span> · @endif অবস্থা: <span class="admin-status-badge admin-status-{{ match($speaker->status) { 'published' => 'green', 'pending' => 'amber', 'rejected' => 'red', default => 'neutral' } }}">{{ __('ui.common.'.$speaker->status) }}</span> · যাচাই: {{ $speaker->verified ? 'হ্যাঁ ('.$speaker->verified_at?->format('d M Y').')' : 'না' }} · পুনঃযাচাই: {{ $speaker->reverify_due_at?->format('d M Y') ?? '—' }}</p>
 </x-admin.page-header>
 
+@if($speaker->trashed())
+    <div class="admin-section mt-5 border-red-200 bg-red-50">
+        <h2 class="admin-panel-title">এই প্রোফাইলটি মুছে ফেলা হয়েছে</h2>
+        <p class="admin-section-note">মুছে ফেলা হয়েছে: {{ $speaker->deleted_at?->format('d M Y') }}। প্রোফাইলটি তালিকা, হোমপেজ, সার্চ ও পাবলিক লিংক থেকে অদৃশ্য এবং নতুন বুকিং/প্রশ্ন নেওয়া যাচ্ছে না। বুকিং, রিভিউ ও চ্যাটের ইতিহাস নিচে সংরক্ষিত আছে।</p>
+        <form method="POST" action="{{ route('admin.speakers.restore', $speaker) }}" class="mt-4" data-confirm="“{{ $speaker->name }}” প্রোফাইলটি আগের অবস্থায় ({{ __('ui.common.'.$speaker->status) }}{{ $speaker->verified ? ', যাচাইকৃত' : '' }}) ফেরত আনা হবে। নিশ্চিত?">
+            @csrf<button type="submit" class="btn-primary btn-sm">প্রোফাইল ফেরত আনুন</button>
+        </form>
+    </div>
+@endif
+
 <div class="mt-5 grid gap-6 lg:grid-cols-2">
+    @unless($speaker->trashed())
     <div class="admin-section">
         <h2 class="admin-panel-title">মালিক অ্যাকাউন্ট ও যাচাই আবেদন</h2>
         <p class="admin-section-note">বর্তমান মালিক: {{ $speaker->user?->name ?? 'কেউ নেই' }}@if($speaker->user) ({{ $speaker->user->email }})@endif</p>
@@ -34,7 +45,8 @@
             </ul>
         @endif
     </div>
-    @if($speaker->verified)
+    @endunless
+    @if($speaker->verified && ! $speaker->trashed())
     <div class="admin-section">
         <h2 class="admin-panel-title">পুনঃযাচাই</h2>
         <p class="admin-section-note">পরের পুনঃযাচাইয়ের মেয়াদ: {{ $speaker->reverify_due_at?->format('d M Y') ?? '—' }}@if($speaker->reverify_due_at && $speaker->reverify_due_at->isPast()) <span class="font-semibold text-amber-800">(মেয়াদ পেরিয়েছে)</span>@endif</p>
@@ -55,6 +67,7 @@
         @endif
     </div>
     @endif
+    @unless($speaker->trashed())
     <div class="admin-section">
         <h2 class="admin-panel-title">সহকারী নির্ধারণ</h2>
         <p class="admin-section-note">সহকারী বক্তার হয়ে ক্যালেন্ডার ও চ্যাট চালাতে পারবেন। সহকারীর অ্যাকাউন্ট আগে থাকতে হবে।</p>
@@ -68,6 +81,8 @@
         <p class="mt-3 text-sm">বর্তমান সহকারী: {{ $speaker->assistant?->name ?? 'কেউ নেই' }}</p>
         <p class="admin-help">সহকারী সরাতে ইমেইল ঘর খালি করে "সংরক্ষণ" চাপুন।</p>
     </div>
+    @endunless
+    @unless($speaker->trashed())
     <div class="admin-section">
         <h2 class="admin-panel-title">ক্যাটাগরি</h2>
         <p class="admin-section-note">বর্তমান: {{ $speaker->categoryLabel() }} · বিষয়ের তালিকা ক্যাটাগরি অনুযায়ী বদলায়।</p>
@@ -83,6 +98,8 @@
             <button type="submit" class="btn-primary btn-sm">সংরক্ষণ</button>
         </form>
     </div>
+    @endunless
+    @unless($speaker->trashed())
     <div class="admin-section">
         <h2 class="admin-panel-title">বক্তার হয়ে বুকিং বসান</h2>
         <form method="POST" action="{{ route('admin.speakers.book', $speaker) }}" class="mt-4 space-y-3">
@@ -105,6 +122,8 @@
             <button type="submit" class="btn-primary btn-sm">বুকিং বসান ও নিশ্চিত করুন</button>
         </form>
     </div>
+    @endunless
+    @unless($speaker->trashed())
     <div class="admin-section">
         <h2 class="admin-panel-title">পুরোনো বুকড তারিখ তুলুন</h2>
         <form method="POST" action="{{ route('admin.speakers.import', $speaker) }}" class="mt-4 space-y-3">
@@ -118,8 +137,10 @@
             <button type="submit" class="btn-primary btn-sm">তুলুন</button>
         </form>
     </div>
+    @endunless
+    @unless($speaker->trashed())
     <div class="admin-section">
-        <h2 class="admin-panel-title">প্রকাশনা</h2>
+        <h2 class="admin-panel-title">প্রকাশনা ও মুছে ফেলা</h2>
         @if($speaker->status === 'published')
             <form method="POST" action="{{ route('admin.speakers.unpublish', $speaker) }}" data-confirm="প্রোফাইলটি প্রকাশ থেকে সরানো হবে। যাচাইয়ের তথ্য থাকবে। নিশ্চিত?">
                 @csrf<button type="submit" class="btn-outline-danger btn-sm">প্রকাশ থেকে সরান</button>
@@ -133,7 +154,14 @@
         @else
             <p class="text-sm text-stone-600">যাচাই সম্পন্ন হয়নি — প্রকাশ করা যাবে না।</p>
         @endif
+        <div class="mt-5 border-t border-line pt-4">
+            <form method="POST" action="{{ route('admin.speakers.destroy', $speaker) }}" data-confirm="“{{ $speaker->name }}” প্রোফাইলটি মুছে ফেলা হবে। প্রোফাইলটি তালিকা, হোমপেজ ও পাবলিক লিংক থেকে অদৃশ্য হয়ে যাবে এবং নতুন বুকিং/প্রশ্ন নেওয়া যাবে না। বুকিং ও রিভিউয়ের ইতিহাস সংরক্ষিত থাকবে এবং পরে ফেরত আনা যাবে। নিশ্চিত?">
+                @csrf<button type="submit" class="btn-outline-danger btn-sm">প্রোফাইল মুছে ফেলুন</button>
+            </form>
+            <p class="admin-help">মুছে ফেললে প্রোফাইল সব জায়গা থেকে অদৃশ্য হবে; ইতিহাস থাকবে এবং “মুছে ফেলা” তালিকা থেকে ফেরত আনা যাবে। স্থায়ীভাবে মোছার ব্যবস্থা নেই।</p>
+        </div>
     </div>
+    @endunless
     <div class="admin-section lg:col-span-2">
         <h2 class="admin-panel-title">ইতিহাস</h2>
         <div class="mt-4 grid gap-6 md:grid-cols-2 text-sm">

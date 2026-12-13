@@ -30,6 +30,13 @@ class ApplicationController extends Controller
                 ->with('status', 'সহকারী অ্যাকাউন্ট থেকে যাচাইয়ের আবেদন করা যায় না — বক্তা নিজের অ্যাকাউন্ট থেকে আবেদন করবেন।');
         }
 
+        // A soft-deleted profile must not be bypassed by simply
+        // applying again — admin decides on restore first.
+        if (Speaker::onlyTrashed()->where('user_id', $user->id)->exists()) {
+            return redirect()->route('speaker.dashboard')
+                ->with('status', 'আপনার আগের প্রোফাইলটি অ্যাডমিন সরিয়ে দিয়েছেন — নতুন আবেদনের আগে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।');
+        }
+
         $speaker = $user->speaker()->first();
         $application = VerificationApplication::where('user_id', $user->id)->latest('id')->first();
 
@@ -52,6 +59,13 @@ class ApplicationController extends Controller
     {
         $user = $request->user();
         abort_unless($user && $user->isSpeaker(), 403, 'আবেদন করতে বক্তা অ্যাকাউন্টে লগইন করুন।');
+
+        // A soft-deleted profile must not be bypassed by simply
+        // applying again — admin decides on restore first.
+        if (Speaker::onlyTrashed()->where('user_id', $user->id)->exists()) {
+            return redirect()->route('speaker.dashboard')
+                ->with('status', 'আপনার আগের প্রোফাইলটি অ্যাডমিন সরিয়ে দিয়েছেন — নতুন আবেদনের আগে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।');
+        }
 
         $existingSpeaker = $user->speaker()->first();
         $latestApplication = VerificationApplication::where('user_id', $user->id)->latest('id')->first();
