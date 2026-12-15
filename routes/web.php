@@ -40,6 +40,9 @@ use Laravel\Fortify\Http\Controllers\VerifyEmailController;
 
 Route::get('/', [HomeController::class, 'home'])->name('home');
 
+// Fortify's default post-auth path; old verification links point here.
+Route::redirect('/home', '/');
+
 // PWA offline fallback page (precached by public/sw.js).
 Route::view('/offline', 'offline')->name('offline');
 
