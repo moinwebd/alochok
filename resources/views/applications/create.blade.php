@@ -6,7 +6,7 @@
 <h1 class="text-3xl font-bold text-emerald-950">আলোচক হিসেবে যোগ দিন</h1>
 <p class="mt-2 max-w-2xl leading-relaxed text-stone-600">
     আবেদন করার আগে <a href="{{ route('how_verification_works') }}" class="text-emerald-800 underline">যাচাই কীভাবে হয়</a> পড়ে নিন।
-    আপনার এনআইডি ও সার্টিফিকেটের ছবি শুধু অ্যাডমিন দেখবেন — এগুলো কখনো প্রকাশ করা হয় না।
+    যাচাইয়ের জন্য এনআইডি / পরিচয়পত্রের ছবি দেওয়া <strong>বাধ্যতামূলক</strong>; সার্টিফিকেটের ছবি ঐচ্ছিক। এগুলো শুধু অ্যাডমিন দেখবেন — কখনো প্রকাশ করা হয় না।
     বক্তা অ্যাকাউন্টে লগইন থাকতে হবে।
 </p>
 
@@ -106,11 +106,12 @@
     </div>
     <div class="mt-4 grid gap-4 sm:grid-cols-2">
         <div>
-            <label for="nid_document" class="text-sm font-semibold">এনআইডি / পরিচয়পত্রের ছবি (শুধু অ্যাডমিন দেখবেন)</label>
-            <input id="nid_document" type="file" name="nid_document" accept=".jpg,.jpeg,.png,.pdf" class="mt-1 w-full rounded-md border border-line px-3 py-2">
+            <label for="nid_document" class="text-sm font-semibold">এনআইডি / পরিচয়পত্রের ছবি * (বাধ্যতামূলক, শুধু অ্যাডমিন দেখবেন)</label>
+            <input id="nid_document" type="file" name="nid_document" accept=".jpg,.jpeg,.png,.pdf" required class="mt-1 w-full rounded-md border border-line px-3 py-2">
+            <p class="mt-1 text-xs text-stone-500">এনআইডি ছাড়া আবেদন জমা হবে না। ছবি বা PDF, সর্বোচ্চ ২ MB।</p>
         </div>
         <div>
-            <label for="certificate_document" class="text-sm font-semibold">সার্টিফিকেটের ছবি (শুধু অ্যাডমিন দেখবেন)</label>
+            <label for="certificate_document" class="text-sm font-semibold">সার্টিফিকেটের ছবি (ঐচ্ছিক, শুধু অ্যাডমিন দেখবেন)</label>
             <input id="certificate_document" type="file" name="certificate_document" accept=".jpg,.jpeg,.png,.pdf" class="mt-1 w-full rounded-md border border-line px-3 py-2">
         </div>
     </div>

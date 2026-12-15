@@ -163,7 +163,7 @@
             <li class="rounded-xl border border-line bg-white p-4">
                 <p class="font-english text-sm font-bold text-gold">01</p>
                 <p class="mt-1 font-semibold text-emerald-950">আবেদন ও নথি</p>
-                <p class="mt-1 text-sm leading-relaxed text-stone-600">এনআইডি ও সার্টিফিকেট শুধু অ্যাডমিন দেখবেন — কখনো প্রকাশ করা হয় না।</p>
+                <p class="mt-1 text-sm leading-relaxed text-stone-600">আবেদনে এনআইডির ছবি দেওয়া বাধ্যতামূলক (সার্টিফিকেট ঐচ্ছিক) — শুধু অ্যাডমিন দেখবেন, কখনো প্রকাশ করা হয় না।</p>
             </li>
             <li class="rounded-xl border border-line bg-white p-4">
                 <p class="font-english text-sm font-bold text-gold">02</p>

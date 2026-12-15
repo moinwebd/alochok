@@ -46,7 +46,7 @@
                 @if($application->nid_document_path)
                     <a href="{{ route('admin.verification.document', [$application, 'nid']) }}" class="btn-outline btn-sm">এনআইডি দেখুন/নামান</a>
                 @else
-                    <span class="text-amber-800">এনআইডি জমা হয়নি।</span>
+                    <span class="text-amber-800">এনআইডি জমা হয়নি — এনআইডি ছাড়া অনুমোদন করা যাবে না। বাতিল করে কারণে লিখুন যেন বক্তা এনআইডিসহ আবার আবেদন করেন।</span>
                 @endif
                 @if($application->certificate_document_path)
                     <a href="{{ route('admin.verification.document', [$application, 'certificate']) }}" class="btn-outline btn-sm">সার্টিফিকেট দেখুন/নামান</a>

@@ -116,8 +116,12 @@ class ApplicationController extends Controller
             'reference_1_phone' => 'nullable|string|max:20',
             'reference_2_name' => 'nullable|string|max:255',
             'reference_2_phone' => 'nullable|string|max:20',
-            'nid_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+            // NID is mandatory for verification (Moin, 15 Dec 2026);
+            // the certificate stays optional.
+            'nid_document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
             'certificate_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+        ], [
+            'nid_document.required' => 'যাচাইয়ের জন্য এনআইডি / পরিচয়পত্রের ছবি দেওয়া বাধ্যতামূলক — ছবি বা PDF আপলোড করুন।',
         ]);
 
         // Duplicate-name warning: another speaker/application already

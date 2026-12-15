@@ -18,6 +18,7 @@ class VerificationFlowTest extends AlochokTestCase
             'name' => 'পরীক্ষা বক্তা',
             'designation' => 'খতিব',
             'topics' => ['tafsir'],
+            'nid_document' => $this->nidFile(),
         ]);
         $response->assertRedirect(route('speaker.dashboard'));
         $speaker = Speaker::where('name', 'পরীক্ষা বক্তা')->first();
@@ -58,6 +59,43 @@ class VerificationFlowTest extends AlochokTestCase
             ->where('action', 'approved')->exists());
     }
 
+    public function test_application_without_nid_is_rejected_with_bengali_error(): void
+    {
+        $speakerUser = $this->speakerUser();
+
+        $response = $this->actingAs($speakerUser)->post('/abedon', [
+            'name' => 'এনআইডি ছাড়া বক্তা',
+            'topics' => ['tafsir'],
+        ]);
+
+        $response->assertSessionHasErrors('nid_document');
+        $this->assertStringContainsString(
+            'বাধ্যতামূলক',
+            session('errors')->first('nid_document')
+        );
+        $this->assertSame(0, VerificationApplication::count());
+        $this->assertNull($speakerUser->fresh()->speaker);
+    }
+
+    public function test_admin_cannot_approve_application_without_nid(): void
+    {
+        $admin = $this->admin();
+        $speaker = $this->publishedSpeaker(['verified' => false, 'status' => 'draft']);
+        // Legacy / admin-created application: no NID on file.
+        $application = VerificationApplication::create([
+            'speaker_id' => $speaker->id, 'user_id' => $this->speakerUser()->id,
+            'step_identity' => true, 'step_video_call' => true,
+            'step_institution' => true, 'step_social' => true,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->post(route('admin.verification.approve', $application));
+
+        $response->assertSessionHasErrors('application');
+        $this->assertSame('pending', $application->fresh()->status);
+        $this->assertFalse($speaker->fresh()->verified);
+    }
+
     public function test_reject_requires_a_written_reason(): void
     {
         $admin = $this->admin();
@@ -84,6 +122,7 @@ class VerificationFlowTest extends AlochokTestCase
 
         $this->actingAs($speakerUser)->post('/abedon', [
             'name' => 'পরীক্ষা বক্তা',
+            'nid_document' => $this->nidFile(),
             ]);
 
         $application = VerificationApplication::latest()->first();

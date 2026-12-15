@@ -108,6 +108,22 @@ class VerificationService
                 'application' => 'অনুমোদনের আগে ৪টি ধাপই সম্পন্ন করতে হবে।',
             ]);
         }
+        // NID is mandatory for verification (Moin, 15 Dec 2026).
+        // The application form requires it, but older applications
+        // and admin-created ones (owner link / prospect convert)
+        // may have none — those cannot be approved until the
+        // speaker re-applies with an NID (reject with that reason).
+        // Re-verification is exempt: the speaker was already
+        // verified once and there is no NID upload path in the
+        // re-check flow, so blocking it would trap a live profile.
+        if (! $application->is_reverification
+            && ! $application->nid_document_path
+            && ! $application->speaker->applications()
+                ->whereNotNull('nid_document_path')->exists()) {
+            throw ValidationException::withMessages([
+                'application' => 'এই আবেদনে এনআইডি জমা হয়নি — এনআইডি ছাড়া যাচাই অনুমোদন করা যাবে না। আবেদনটি বাতিল করে কারণে লিখুন যেন বক্তা এনআইডিসহ আবার আবেদন করেন।',
+            ]);
+        }
 
         return DB::transaction(function () use ($application, $admin) {
             $application = VerificationApplication::whereKey($application->id)->lockForUpdate()->firstOrFail();

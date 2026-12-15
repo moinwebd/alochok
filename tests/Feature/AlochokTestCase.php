@@ -8,6 +8,7 @@ use App\Models\Speaker;
 use App\Models\User;
 use App\Services\CalendarService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 abstract class AlochokTestCase extends TestCase
@@ -49,6 +50,12 @@ abstract class AlochokTestCase extends TestCase
     protected function speakerUser(): User
     {
         return User::factory()->create(['role' => 'speaker']);
+    }
+
+    /** NID upload is mandatory on the application form. */
+    protected function nidFile(): UploadedFile
+    {
+        return UploadedFile::fake()->create('nid.pdf', 100, 'application/pdf');
     }
 
     protected function premiumPlan(array $overrides = []): PremiumPlan

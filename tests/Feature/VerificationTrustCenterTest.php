@@ -70,10 +70,11 @@ class VerificationTrustCenterTest extends AlochokTestCase
             ->assertDontSee('কার্যদিবস')
             ->assertDontSee('৩ দিন')
             ->assertDontSee('৭ দিন')
-            // NID/certificate uploads are optional in the real
-            // application form, so the page must not claim they
-            // are mandatory.
-            ->assertDontSee('বাধ্যতামূলক');
+            // NID upload is mandatory in the real application
+            // form (Moin, 15 Dec 2026); the certificate stays
+            // optional, so the page must say exactly that.
+            ->assertSee('এনআইডি / পরিচয়পত্রের ছবি দেওয়া বাধ্যতামূলক')
+            ->assertSee('সার্টিফিকেটের ছবি ঐচ্ছিক');
     }
 
     public function test_cta_links_resolve_for_guest_and_speaker(): void
