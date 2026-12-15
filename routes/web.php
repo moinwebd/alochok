@@ -50,6 +50,8 @@ Route::view('/offline', 'offline')->name('offline');
 Route::get('/login', [AuthenticatedSessionController::class, 'create'])->middleware('guest:web')->name('login');
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware(['guest:web', 'throttle:login'])->name('login.store');
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth:web')->name('logout');
+// Direct visits to /logout (typed/bookmarked) should not 404.
+Route::get('/logout', fn () => redirect('/'));
 Route::get('/nibondhon', [RegisteredUserController::class, 'create'])->middleware('guest:web')->name('register');
 Route::post('/nibondhon', [RegisteredUserController::class, 'store'])->middleware(['guest:web', 'throttle:registrations'])->name('register.store');
 Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->middleware('guest:web')->name('password.request');
