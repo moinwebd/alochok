@@ -173,7 +173,10 @@
                 <h2 class="text-lg font-bold text-emerald-950">শিডিউল ক্যালেন্ডার — আগামী ২৪ মাস</h2>
             </div>
             <p class="mt-1 text-sm text-stone-500">ফাঁকা দিনে ক্লিক করলে বুকিং ফর্মে ওই তারিখ বসবে।</p>
-            <div class="mt-4">@include('partials.calendar', ['month' => $month, 'slots' => $slots, 'speaker' => $speaker, 'linkBooking' => true, 'partialDates' => $partialDates ?? []])</div>
+            <div class="mt-4" data-calendar-wrap>
+                <div data-calendar-swap>@include('partials.calendar', ['month' => $month, 'slots' => $slots, 'speaker' => $speaker, 'linkBooking' => true, 'partialDates' => $partialDates ?? [], 'calendarBaseUrl' => route('speakers.show', $speaker->slug)])</div>
+                <p class="sr-only" role="status" aria-live="polite" data-calendar-live></p>
+            </div>
         </section>
 
         <section class="rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6">

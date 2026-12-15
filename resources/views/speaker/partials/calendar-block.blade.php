@@ -2,9 +2,13 @@
 <section id="calendar" class="speaker-section" aria-labelledby="calendar-title">
     <h2 id="calendar-title" class="speaker-section-title">আমার ক্যালেন্ডার</h2>
     <p class="speaker-section-note">আগামী ২৪ মাসের ফাঁকা, বুকড ও বন্ধ দিন এক নজরে।</p>
-    <div class="mt-3">@include('partials.calendar', ['month' => $month, 'slots' => $slots, 'speaker' => $speaker, 'linkBooking' => false, 'interactive' => true, 'anchor' => 'calendar'])</div>
+    <div class="mt-3" data-calendar-wrap>
+        <div data-calendar-swap>@include('partials.calendar', ['month' => $month, 'slots' => $slots, 'speaker' => $speaker, 'linkBooking' => false, 'interactive' => true, 'anchor' => 'calendar', 'calendarBaseUrl' => route('speaker.calendar')])</div>
+        <p class="sr-only" role="status" aria-live="polite" data-calendar-live></p>
+    </div>
     <p class="speaker-help mt-3">দিনে ক্লিক করলে নিচের ফর্মে তারিখ বসবে; বুকড দিনে ক্লিক করলে বুকিংয়ের বিস্তারিত খুলবে।</p>
-    <form id="block-form" method="POST" action="{{ route('speaker.block') }}" class="mt-4 grid scroll-mt-24 gap-3 rounded-xl border border-line bg-stone-50/60 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
+    <div class="mt-3 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite" data-calendar-result></div>
+    <form id="block-form" data-block-form method="POST" action="{{ route('speaker.block') }}" class="mt-4 grid scroll-mt-24 gap-3 rounded-xl border border-line bg-stone-50/60 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
         @csrf
         <div>
             <label for="block-date" class="speaker-label">তারিখ</label>

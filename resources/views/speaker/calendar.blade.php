@@ -34,5 +34,4 @@
     @include('speaker.partials.imported-slots')
 </div>
 
-@include('speaker.partials.calendar-click-script')
 @endsection

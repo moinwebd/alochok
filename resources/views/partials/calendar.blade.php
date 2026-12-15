@@ -4,7 +4,14 @@
     free days link to the booking form on the profile page), $interactive
     (bool, speaker dashboard: days respond to clicks — free/blocked days
     fill the block form below via JS, booked/pending days link to the
-    booking detail; past days stay inert).
+    booking detail; past days stay inert). Optional $calendarBaseUrl:
+    page URL the month links point at (needed when this partial is
+    rendered inside a POST response, where the request URL is the
+    form action, not the calendar page).
+
+    Month links are plain ?month= links (no-JS fallback); app.js
+    intercepts them and swaps only this partial via fetch
+    (X-Calendar-Fragment), so navigation needs no full refresh.
 --}}
 @php
     $start = $month->copy()->startOfMonth();
@@ -25,17 +32,25 @@
         'partial' => 'bg-teal-100 text-teal-900 ring-1 ring-teal-300',
     ];
     $statusLabel = ['free' => 'ফাঁকা', 'pending' => 'ঝুলে আছে', 'booked' => 'বুকড', 'blocked' => 'বন্ধ', 'past' => 'গত', 'partial' => 'আংশিক বুকড — আরও অনুরোধ করা যাবে'];
+    // Month-link target: the calendar page itself. Query params of
+    // the current page (e.g. speaker_id) are kept, except month and
+    // the fragment marker. Only the query string is read, never the
+    // POST body, so a block-form response cannot leak form fields
+    // (or the CSRF token) into the links.
+    $calendarBase = $calendarBaseUrl ?? request()->url();
+    $calendarQuery = collect(request()->query())->except(['month', 'fragment'])->all();
+    $monthUrl = fn ($target) => $calendarBase.'?'.http_build_query(array_merge($calendarQuery, ['month' => $target->format('Y-m')])).(! empty($anchor) ? '#'.$anchor : '');
 @endphp
-<div class="rounded-lg border border-line bg-white p-4">
+<div class="rounded-lg border border-line bg-white p-4" data-calendar data-calendar-month="{{ $start->format('Y-m') }}">
     <div class="mb-3 flex items-center justify-between">
         @if($prev->greaterThanOrEqualTo($minMonth))
-            <a href="{{ request()->fullUrlWithQuery(['month' => $prev->format('Y-m')]) }}{{ ! empty($anchor) ? '#'.$anchor : '' }}" class="btn-outline btn-sm">← {{ $prev->locale('bn')->isoFormat('MMMM YYYY') }}</a>
+            <a href="{{ $monthUrl($prev) }}" data-calendar-nav="prev" rel="prev" class="btn-outline btn-sm">← {{ $prev->locale('bn')->isoFormat('MMMM YYYY') }}</a>
         @else
             <span></span>
         @endif
-        <h3 class="text-lg font-semibold">{{ $month->locale('bn')->isoFormat('MMMM YYYY') }}</h3>
+        <h3 class="text-lg font-semibold" data-calendar-title tabindex="-1">{{ $month->locale('bn')->isoFormat('MMMM YYYY') }}</h3>
         @if($next->lessThanOrEqualTo($maxMonth))
-            <a href="{{ request()->fullUrlWithQuery(['month' => $next->format('Y-m')]) }}{{ ! empty($anchor) ? '#'.$anchor : '' }}" class="btn-outline btn-sm">{{ $next->locale('bn')->isoFormat('MMMM YYYY') }} →</a>
+            <a href="{{ $monthUrl($next) }}" data-calendar-nav="next" rel="next" class="btn-outline btn-sm">{{ $next->locale('bn')->isoFormat('MMMM YYYY') }} →</a>
         @else
             <span></span>
         @endif

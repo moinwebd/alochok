@@ -73,8 +73,18 @@ class DashboardController extends Controller
      */
     public function calendar(Request $request)
     {
+        // AJAX month navigation asks for the calendar partial only
+        // (X-Calendar-Fragment header from app.js). Same access
+        // rules as the page; a fragment that cannot be served
+        // answers 403 JSON so the browser falls back to the plain
+        // link, which shows the proper redirect + message.
+        $fragment = $request->header('X-Calendar-Fragment') !== null
+            || $request->input('fragment') === 'calendar';
+
         if ($redirect = $this->wrongAreaRedirect($request)) {
-            return $redirect;
+            return $fragment
+                ? response()->json(['message' => 'এই ক্যালেন্ডার আপনার অ্যাকাউন্টের জন্য নয়।'], 403)
+                : $redirect;
         }
 
         [$user, $managedSpeakers, $speaker, $application] = $this->resolveDashboardSpeaker($request);
@@ -83,20 +93,23 @@ class DashboardController extends Controller
         // Send them to the dashboard, which explains exactly where
         // the account stands — never a 404 or an empty calendar.
         if (! $speaker || ! $speaker->verified) {
+            if ($fragment) {
+                return response()->json(['message' => 'যাচাই সম্পন্ন হলেই বুকিং ক্যালেন্ডার চালু হবে।'], 403);
+            }
+
             return redirect()->route('speaker.dashboard')
                 ->with('status', 'যাচাই সম্পন্ন হলেই বুকিং ক্যালেন্ডার চালু হবে — আপনার আবেদনের বর্তমান অবস্থা ড্যাশবোর্ডে দেখুন।');
         }
 
-        // Clamp like the public profile: current month .. +24 months.
-        $month = $this->parseMonth($request->input('month'));
-        $month = $month->lessThan(today()->startOfMonth())
-            ? today()->startOfMonth()
-            : ($month->greaterThan(today()->addMonths(24)->startOfMonth())
-                ? today()->addMonths(24)->startOfMonth() : $month);
-        $slots = $speaker->slots()
-            ->whereDate('date', '>=', $month->toDateString())
-            ->whereDate('date', '<=', $month->copy()->endOfMonth()->toDateString())
-            ->get()->keyBy(fn ($s) => $s->date->toDateString());
+        [$month, $slots] = $this->calendarMonthData($speaker, $request->input('month'));
+
+        if ($fragment) {
+            return view('partials.calendar', [
+                'month' => $month, 'slots' => $slots, 'speaker' => $speaker,
+                'linkBooking' => false, 'interactive' => true, 'anchor' => 'calendar',
+                'calendarBaseUrl' => route('speaker.calendar'),
+            ]);
+        }
         // Stale requests (event day already gone, or the 72-hour
         // hold already lapsed) are not actionable — never list them
         // as if the speaker still owed a decision.
@@ -140,6 +153,43 @@ class DashboardController extends Controller
         $summary = $this->dashboardSummary($speaker);
 
         return view('speaker.calendar', compact('user', 'speaker', 'application', 'month', 'slots', 'requests', 'requestsTotal', 'upcoming', 'upcomingTotal', 'managedSpeakers', 'importedSlots', 'importedSlotsTotal', 'waitlist', 'waitlistDistricts', 'summary'));
+    }
+
+    /**
+     * One month of calendar data, clamped like the public
+     * profile: current month .. +24 months. Shared by the page,
+     * the AJAX fragment and the block-form response so all three
+     * always render the identical calendar.
+     *
+     * @return array{0: Carbon, 1: \Illuminate\Support\Collection}
+     */
+    private function calendarMonthData(Speaker $speaker, $monthInput): array
+    {
+        $month = $this->parseMonth($monthInput);
+        $month = $month->lessThan(today()->startOfMonth())
+            ? today()->startOfMonth()
+            : ($month->greaterThan(today()->addMonths(24)->startOfMonth())
+                ? today()->addMonths(24)->startOfMonth() : $month);
+        $slots = $speaker->slots()
+            ->whereDate('date', '>=', $month->toDateString())
+            ->whereDate('date', '<=', $month->copy()->endOfMonth()->toDateString())
+            ->get()->keyBy(fn ($s) => $s->date->toDateString());
+
+        return [$month, $slots];
+    }
+
+    /** Rendered interactive calendar partial for AJAX responses. */
+    private function calendarPartialHtml(Speaker $speaker, $monthInput): array
+    {
+        [$month, $slots] = $this->calendarMonthData($speaker, $monthInput);
+
+        $html = view('partials.calendar', [
+            'month' => $month, 'slots' => $slots, 'speaker' => $speaker,
+            'linkBooking' => false, 'interactive' => true, 'anchor' => 'calendar',
+            'calendarBaseUrl' => route('speaker.calendar'),
+        ])->render();
+
+        return [$month, $html];
     }
 
     /**
@@ -927,9 +977,44 @@ class DashboardController extends Controller
      */
     public function blockDay(Request $request, CalendarService $calendar)
     {
+        // app.js submits this form via fetch (Accept: JSON) so the
+        // calendar updates without a full page refresh. The plain
+        // POST + redirect behaviour below is unchanged for no-JS.
+        // Validation failures answer 422 JSON automatically for
+        // AJAX (including CalendarService conflicts); the manual
+        // error returns are converted the same way.
+        $ajax = $request->expectsJson() || $request->ajax();
+        $fail = function (array $errors) use ($ajax) {
+            if ($ajax) {
+                throw \Illuminate\Validation\ValidationException::withMessages($errors);
+            }
+
+            return back()->withErrors($errors)->withInput();
+        };
+        $done = function (string $message, Speaker $speaker) use ($request, $ajax) {
+            if (! $ajax) {
+                return back()->with('status', $message)->withInput();
+            }
+            // Re-render the month the speaker is looking at (the
+            // form sends calendar_month); fall back to the changed
+            // date's month.
+            [$month, $html] = $this->calendarPartialHtml(
+                $speaker,
+                $request->input('calendar_month') ?: substr((string) $request->input('date'), 0, 7)
+            );
+
+            return response()->json([
+                'message' => $message,
+                'month' => $month->format('Y-m'),
+                'calendar_html' => $html,
+            ]);
+        };
+
         [$speaker, $redirect] = $this->speakerOrRedirect($request);
         if ($redirect) {
-            return $redirect;
+            return $ajax
+                ? response()->json(['message' => 'এই কাজটি আপনার অ্যাকাউন্ট থেকে করা যাবে না।'], 403)
+                : $redirect;
         }
         $data = $request->validate([
             'date' => 'required|date_format:Y-m-d',
@@ -945,20 +1030,20 @@ class DashboardController extends Controller
             ? Carbon::createFromFormat('Y-m-d', $data['date_to'])->startOfDay()
             : $date->copy();
         if ($date->diffInDays($dateTo) > 365) {
-            return back()->withErrors(['date_to' => 'একবারে সর্বোচ্চ ৩৬৬ দিনের পরিসর বদলানো যায়।'])->withInput();
+            return $fail(['date_to' => 'একবারে সর্বোচ্চ ৩৬৬ দিনের পরিসর বদলানো যায়।']);
         }
         if ((bool) $data['blocked']) {
             // Blocking only makes sense inside the bookable window.
             // (Unblocking stays unrestricted so stale days can clear.)
             $max = today()->addMonths(24)->endOfMonth();
             if ($date->lessThan(today())) {
-                return back()->withErrors(['date' => 'অতীতের তারিখ বন্ধ করা যাবে না — আজ বা আগামী তারিখ বেছে নিন।'])->withInput();
+                return $fail(['date' => 'অতীতের তারিখ বন্ধ করা যাবে না — আজ বা আগামী তারিখ বেছে নিন।']);
             }
             if ($date->greaterThan($max)) {
-                return back()->withErrors(['date' => 'আগামী ২৪ মাসের বাইরের তারিখ বন্ধ করা যাবে না।'])->withInput();
+                return $fail(['date' => 'আগামী ২৪ মাসের বাইরের তারিখ বন্ধ করা যাবে না।']);
             }
             if ($dateTo->greaterThan($max)) {
-                return back()->withErrors(['date_to' => 'আগামী ২৪ মাসের বাইরের তারিখ বন্ধ করা যাবে না।'])->withInput();
+                return $fail(['date_to' => 'আগামী ২৪ মাসের বাইরের তারিখ বন্ধ করা যাবে না।']);
             }
         }
 
@@ -968,7 +1053,7 @@ class DashboardController extends Controller
             // or blocked day never shows a stale district.
             $speaker->slots()->whereDate('date', $date->toDateString())
                 ->update(['district' => null]);
-            return back()->with('status', 'ক্যালেন্ডার হালনাগাদ হয়েছে।');
+            return $done('ক্যালেন্ডার হালনাগাদ হয়েছে।', $speaker);
         }
 
         $changed = 0;
@@ -990,7 +1075,7 @@ class DashboardController extends Controller
                 .(count($failed) > 10 ? ' …' : '');
         }
 
-        return back()->with('status', $summary)->withInput();
+        return $done($summary, $speaker);
     }
 
     public function importForm(Request $request)

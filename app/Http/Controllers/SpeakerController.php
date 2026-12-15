@@ -247,10 +247,41 @@ class SpeakerController extends Controller
     public function show(Speaker $speaker, Request $request)
     {
         abort_unless($speaker->status === 'published' && $speaker->verified, 404);
-        $this->countProfileView($speaker, $request);
 
-        // Calendar month to show (within the 24-month window).
-        $month = ($this->parseDate($request->input('month')) ?? today())->startOfMonth();
+        // AJAX month navigation (app.js) asks for the calendar
+        // partial only. It is the same public data as the page,
+        // and it must not inflate the profile view count.
+        $fragment = $request->header('X-Calendar-Fragment') !== null
+            || $request->input('fragment') === 'calendar';
+        if (! $fragment) {
+            $this->countProfileView($speaker, $request);
+        }
+
+        [$month, $slots, $partialDates] = $this->profileCalendarData($speaker, $request->input('month'));
+
+        if ($fragment) {
+            return view('partials.calendar', [
+                'month' => $month, 'slots' => $slots, 'speaker' => $speaker,
+                'linkBooking' => true, 'partialDates' => $partialDates,
+                'calendarBaseUrl' => route('speakers.show', $speaker->slug),
+            ]);
+        }
+
+        $reviews = $speaker->approvedReviews()->with('organiser')->latest()->take(10)->get();
+        $publishedQuestions = $speaker->publishedQuestions()->with('asker')->latest()->take(10)->get();
+
+        return view('speakers.show', compact('speaker', 'month', 'slots', 'reviews', 'publishedQuestions', 'partialDates'));
+    }
+
+    /**
+     * One month of public calendar data (24-month window),
+     * shared by the profile page and its AJAX fragment.
+     *
+     * @return array{0: Carbon, 1: \Illuminate\Support\Collection, 2: array}
+     */
+    private function profileCalendarData(Speaker $speaker, $monthInput): array
+    {
+        $month = ($this->parseDate($monthInput) ?? today())->startOfMonth();
         $max = today()->addMonths(24)->startOfMonth();
         if ($month->greaterThan($max)) {
             $month = $max;
@@ -276,10 +307,8 @@ class SpeakerController extends Controller
                 }
             }
         }
-        $reviews = $speaker->approvedReviews()->with('organiser')->latest()->take(10)->get();
-        $publishedQuestions = $speaker->publishedQuestions()->with('asker')->latest()->take(10)->get();
 
-        return view('speakers.show', compact('speaker', 'month', 'slots', 'reviews', 'publishedQuestions', 'partialDates'));
+        return [$month, $slots, $partialDates];
     }
 
     public function freeOnDate(Request $request)

@@ -54,10 +54,13 @@ class SpeakerDashboardClickTest extends AlochokTestCase
         // Past day stays inert: no click target at all.
         $response->assertDontSee('data-date="2026-12-10"', false);
 
-        // Hint text, form hook and the inline click handler.
+        // Hint text, form hook and the AJAX calendar hooks (the
+        // click handling itself lives in app.js by delegation so
+        // it survives month swaps — CalendarAjaxTest covers it).
         $response->assertSee('দিনে ক্লিক করলে নিচের ফর্মে তারিখ বসবে; বুকড দিনে ক্লিক করলে বুকিংয়ের বিস্তারিত খুলবে।', false);
         $response->assertSee('id="block-form"', false);
-        $response->assertSee("querySelectorAll('button[data-calendar-day]')", false);
+        $response->assertSee('data-calendar-wrap', false);
+        $response->assertSee('data-block-form', false);
 
         // Booking rows: whole row opens detail (stretched link),
         // inner confirm/reject forms still rendered above it.
