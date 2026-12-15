@@ -15,13 +15,13 @@ class DatabaseSeeder extends Seeder
             PremiumPlanSeeder::class,
         ]);
 
-        // Sample/demo data must never land in production by
-        // accident (audit M2): only seed it outside production,
-        // or when explicitly opted in with SEED_SAMPLE_DATA=true.
+        // Dummy/demo data (sample speakers, sample blog posts)
+        // was removed on the owner's instruction (15 Dec 2026)
+        // and is no longer seeded anywhere. The prospect
+        // candidate list is admin-only working data, still
+        // kept out of production unless explicitly opted in.
         if (! app()->environment('production') || env('SEED_SAMPLE_DATA')) {
             $this->call([
-                SampleSpeakerSeeder::class,
-                BlogSeeder::class,
                 ProspectSeeder::class,
             ]);
         }

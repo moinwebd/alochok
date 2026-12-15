@@ -8,7 +8,6 @@ use App\Models\ChatThread;
 use App\Models\PremiumRequest;
 use App\Models\Speaker;
 use App\Models\User;
-use Database\Seeders\SampleSpeakerSeeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -288,18 +287,17 @@ class SpeakerRecheckPremiumTest extends AlochokTestCase
             ->assertDontSee('আলোচনার ডেমো');
     }
 
-    // ---- 5. Sample seeder passwords ----
+    // ---- 5. Dummy data removed (owner instruction 15 Dec 2026) ----
 
-    public function test_sample_accounts_do_not_have_a_known_password(): void
+    public function test_dummy_seeders_no_longer_exist_or_run(): void
     {
-        (new SampleSpeakerSeeder)->run();
+        $this->assertFalse(class_exists('Database\\Seeders\\SampleSpeakerSeeder'));
+        $this->assertFalse(class_exists('Database\\Seeders\\BlogSeeder'));
 
-        $samples = User::where('email', 'like', '%@sample.alochok.test')
-            ->orWhere('email', 'sample-organiser@alochok.test')->get();
-        $this->assertNotEmpty($samples);
-        foreach ($samples as $user) {
-            $this->assertFalse(Hash::check('password', $user->password), $user->email);
-        }
+        (new \Database\Seeders\DatabaseSeeder)->run();
+
+        $this->assertSame(0, \App\Models\Speaker::where('is_sample', true)->count());
+        $this->assertSame(0, \App\Models\BlogPost::count());
     }
 
     // ---- 6. Notification targets ----
