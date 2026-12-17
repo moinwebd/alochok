@@ -399,7 +399,7 @@ class CompletenessAuditTest extends AlochokTestCase
     public function test_contact_message_is_stored_even_without_mail(): void
     {
         $this->post(route('contact.store'), [
-            'name' => 'দর্শক', 'email' => 'visitor@test.local', 'message' => 'আসসালামু আলাইকুম',
+            'name' => 'দর্শক', 'email' => 'visitor@test.local', 'subject' => 'other', 'message' => 'আসসালামু আলাইকুম',
         ])->assertSessionHas('status');
         $this->assertSame(1, ContactMessage::count());
 

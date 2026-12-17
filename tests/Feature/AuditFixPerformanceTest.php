@@ -164,7 +164,7 @@ class AuditFixPerformanceTest extends AlochokTestCase
 
         $this->post(route('contact.store'), [
             'name' => 'পরীক্ষক', 'email' => 'tester@example.com',
-            'message' => 'আসসালামু আলাইকুম', 'website' => '',
+            'subject' => 'other', 'message' => 'আসসালামু আলাইকুম', 'website' => '',
         ])->assertRedirect();
 
         $this->assertSame(1, ContactMessage::count());

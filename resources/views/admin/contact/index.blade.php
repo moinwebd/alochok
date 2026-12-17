@@ -19,6 +19,7 @@
                     <strong>{{ $message->name }}</strong>
                     <span aria-hidden="true">·</span>
                     <a href="mailto:{{ $message->email }}" class="break-all text-emerald-800 underline">{{ $message->email }}</a>
+                    @if($message->subjectLabel())<span class="badge-pending">{{ $message->subjectLabel() }}</span>@endif
                     @unless($message->read_at)<span class="badge-pending">অপঠিত</span>@endunless
                 </p>
                 <p class="admin-meta">{{ $message->created_at->format('d M Y H:i') }} · ইমেইল: {{ $message->email_sent ? 'পাঠানো হয়েছে' : 'পাঠানো হয়নি/নিশ্চিত নয়' }}</p>

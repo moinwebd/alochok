@@ -39,11 +39,14 @@ class PageController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
+            'subject' => 'required|string|in:'.implode(',', array_keys(ContactMessage::SUBJECTS)),
             'message' => 'required|string|max:2000',
             // Honeypot: invisible to people, bots fill it in.
             'website' => 'prohibited',
         ], [
             'website.prohibited' => 'ফরমটি আবার যাচাই করে পাঠান।',
+            'subject.required' => 'বিষয় নির্বাচন করুন।',
+            'subject.in' => 'বিষয় নির্বাচন করুন।',
         ]);
 
         // Store first: even if mail is down or still on the log

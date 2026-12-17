@@ -23,14 +23,18 @@ class ContactMessageMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'আলোচক — যোগাযোগ ফরম');
+        $label = $this->contact->subjectLabel();
+
+        return new Envelope(subject: 'আলোচক — যোগাযোগ ফরম'.($label ? ": {$label}" : ''));
     }
 
     public function content(): Content
     {
         $body = "আলোচক যোগাযোগ ফরম\n\n"
             ."নাম: {$this->contact->name}\n"
-            ."ইমেইল: {$this->contact->email}\n\n"
+            ."ইমেইল: {$this->contact->email}\n"
+            .($this->contact->subjectLabel() ? "বিষয়: {$this->contact->subjectLabel()}\n" : '')
+            ."\n"
             .$this->contact->message;
 
         return new Content(htmlString: nl2br(e($body)));
