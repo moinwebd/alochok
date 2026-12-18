@@ -302,6 +302,35 @@ class SecurityPrivacyTrustTest extends AlochokTestCase
         $this->assertTrue((bool) $fresh->whatsapp_opt_in);
     }
 
+    public function test_assistant_turning_online_off_does_not_delete_online_fee(): void
+    {
+        // Fees are owner-only (H7), so an assistant switching
+        // online_available off must not indirectly wipe the stored
+        // fee_online via the fee coupling. The speaker doing the
+        // same themselves still clears it (previous behaviour).
+        [$assistant, $speaker] = $this->assistedSpeaker();
+        $speaker->update(['online_available' => true]);
+
+        $this->actingAs($assistant)->post(route('speaker.profile.update'), [
+            'bio' => 'আসল জীবনী', 'online_available' => 0,
+        ])->assertSessionHasNoErrors();
+
+        $fresh = $speaker->fresh();
+        $this->assertFalse((bool) $fresh->online_available);
+        $this->assertSame(1000, $fresh->fee_online);
+
+        $own = $this->publishedSpeaker([
+            'fee_type' => 'fixed', 'fee_online' => 1000, 'fee_inperson' => 5000,
+            'online_available' => true,
+        ]);
+        $this->actingAs($own->user)->post(route('speaker.profile.update'), [
+            'fee_type' => 'fixed', 'fee_online' => 1000, 'fee_inperson' => 5000,
+            'online_available' => 0, 'topics' => ['tafsir'],
+        ])->assertSessionHasNoErrors();
+        $this->assertNull($own->fresh()->fee_online);
+        $this->assertSame(5000, $own->fresh()->fee_inperson);
+    }
+
     public function test_assistant_edit_profile_hides_restricted_sections(): void
     {
         [$assistant, $speaker] = $this->assistedSpeaker();

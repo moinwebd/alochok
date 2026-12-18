@@ -876,8 +876,15 @@ class DashboardController extends Controller
         // negotiable clears stored amounts so a stale price can
         // never show or cap an advance. Online fee only counts
         // when online is actually offered.
+        // Assistants never touch fees (H7): skip the coupling
+        // entirely for them, otherwise merely switching
+        // online_available off would null the stored fee_online
+        // below — an indirect fee deletion. The speaker turning
+        // online off themselves still clears it, as before.
         $feeType = $data['fee_type'] ?? $speaker->fee_type;
-        if ($feeType === 'fixed') {
+        if ($isAssistant) {
+            unset($data['fee_online'], $data['fee_inperson']);
+        } elseif ($feeType === 'fixed') {
             // Absent fee fields mean "unchanged" (assistant form
             // hides fee section, H7) — fall back to stored amounts
             // instead of treating them as cleared.

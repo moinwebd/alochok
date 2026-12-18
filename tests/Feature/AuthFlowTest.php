@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+
 /**
  * Auth regression tests — added after Moin reported on 11 Dec 2026 that
  * login and registration did not work on his PC.
@@ -109,5 +113,34 @@ class AuthFlowTest extends AlochokTestCase
         // /admin/login and never the public /login.
         $this->assertNotSame('/admin/login', route('admin.login', [], false));
         $this->assertNotSame('/login', route('admin.login', [], false));
+    }
+
+    public function test_password_reset_revokes_existing_sessions(): void
+    {
+        // A reset usually means the old password may be compromised,
+        // so every already-logged-in device must be cut — most
+        // importantly for the admin account. Other users' sessions
+        // are untouched.
+        $admin = $this->admin();
+        $other = $this->organiser();
+        foreach (['sess-admin-1' => $admin->id, 'sess-admin-2' => $admin->id, 'sess-other' => $other->id] as $id => $userId) {
+            DB::table('sessions')->insert([
+                'id' => $id, 'user_id' => $userId,
+                'ip_address' => '127.0.0.1', 'user_agent' => 'test',
+                'payload' => 'x', 'last_activity' => now()->timestamp,
+            ]);
+        }
+
+        $token = Password::broker()->createToken($admin);
+        $this->post(route('password.update'), [
+            'token' => $token,
+            'email' => $admin->email,
+            'password' => 'NotunPass123',
+            'password_confirmation' => 'NotunPass123',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertTrue(Hash::check('NotunPass123', $admin->fresh()->password));
+        $this->assertSame(0, DB::table('sessions')->where('user_id', $admin->id)->count());
+        $this->assertSame(1, DB::table('sessions')->where('user_id', $other->id)->count());
     }
 }

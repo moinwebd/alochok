@@ -93,6 +93,41 @@ class QuestionAnswerTest extends AlochokTestCase
         $this->get(route('blog.show', $post->slug))->assertOk();
     }
 
+    public function test_question_html_is_escaped_when_turned_into_blog_post(): void
+    {
+        // The question is visitor-written plain text: HTML in it
+        // must never become live markup/link in the blog body
+        // (which the article page renders as sanitized HTML).
+        $speaker = $this->publishedSpeaker();
+        $admin = $this->admin();
+        $question = Question::create([
+            'speaker_id' => $speaker->id,
+            'asker_id' => $this->organiser()->id,
+            'question' => 'দেখুন <a href="https://evil.example/phish">এখানে ক্লিক করুন</a> আর <strong>জোর</strong>?',
+            'answer' => 'উত্তর <a href="https://evil.example/answer">লিংক</a>।',
+            'answered_by' => $speaker->user_id,
+            'status' => 'published',
+            'speaker_consent' => true,
+            'published_at' => now(),
+        ]);
+
+        $this->actingAs($admin)->post(route('admin.questions.to_blog', $question))
+            ->assertRedirect();
+
+        $post = BlogPost::where('question_id', $question->id)->first();
+        $this->assertNotNull($post);
+        $this->assertStringNotContainsString('<a href="https://evil.example', $post->body);
+        $this->assertStringNotContainsString('<strong>জোর</strong>', $post->body);
+        $this->assertStringContainsString('&lt;a href=&quot;https://evil.example/phish&quot;&gt;', $post->body);
+
+        // Public page shows the literal text, never a live link.
+        $this->get(route('blog.show', $post->slug))
+            ->assertOk()
+            ->assertDontSee('<a href="https://evil.example/phish"', false)
+            ->assertDontSee('<a href="https://evil.example/answer"', false)
+            ->assertSee('&lt;a href=', false);
+    }
+
     public function test_stranger_cannot_answer_someone_elses_question(): void
     {
         $speaker = $this->publishedSpeaker();

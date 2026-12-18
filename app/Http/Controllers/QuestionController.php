@@ -228,7 +228,14 @@ class QuestionController extends Controller
             'title' => 'প্রশ্ন: '.mb_substr($question->question, 0, 120),
             'slug' => $slug,
             'excerpt' => mb_substr($question->question, 0, 200),
-            'body' => "প্রশ্ন: ".$question->question."\n\nউত্তর (".$question->speaker->name."): ".$question->answer,
+            // Question/answer are plain text from visitors and the
+            // speaker — escape them so any HTML they contain (e.g.
+            // an <a href>) can never become live markup in the blog
+            // body, which the article page renders as sanitized
+            // HTML. The <p> wrappers are ours; nl2br after escaping
+            // keeps the writer's line breaks.
+            'body' => '<p>প্রশ্ন: '.nl2br(e($question->question)).'</p>'
+                .'<p>উত্তর ('.e($question->speaker->name).'): '.nl2br(e($question->answer)).'</p>',
             'status' => 'published',
             'published_at' => now(),
             'question_id' => $question->id,
