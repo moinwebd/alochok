@@ -4,6 +4,9 @@
 @section('meta_description', $speaker->designation.' — '.$speaker->name.'. যাচাইকৃত প্রোফাইল, ডেমো ভিডিও ও ২ বছরের শিডিউল।')
 @section('canonical', route('speakers.show', $speaker->slug))
 @section('og_type', 'profile')
+@section('og_title', $speaker->name.' — যাচাইকৃত বক্তা | আলোচক')
+@section('og_description', trim(($speaker->designation ? $speaker->designation.'। ' : '').'আলোচকে যাচাইকৃত প্রোফাইল, ডেমো ভিডিও ও ২ বছরের শিডিউল ক্যালেন্ডার দেখুন।'))
+@section('og_image', route('speakers.og', $speaker->slug))
 @push('head')
 <script type="application/ld+json">
 {!! json_encode([
@@ -88,6 +91,12 @@
                 @if($speaker->facebook_url)<a href="{{ $speaker->facebook_url }}" target="_blank" rel="noopener" class="btn-outline btn-sm">ফেসবুক পেজ</a>@endif
                 @if($speaker->youtube_url)<a href="{{ $speaker->youtube_url }}" target="_blank" rel="noopener" class="btn-outline btn-sm">ইউটিউব চ্যানেল</a>@endif
                 @if($speaker->showsWhatsapp())<a href="https://wa.me/{{ str_starts_with(ltrim($speaker->whatsapp_number), '0') ? '880'.substr(ltrim($speaker->whatsapp_number), 1) : preg_replace('/[^0-9]/', '', $speaker->whatsapp_number) }}" target="_blank" rel="noopener" class="btn-outline btn-sm">হোয়াটসঅ্যাপে যোগাযোগ করুন</a>@endif
+            </div>
+            <div class="mt-3">
+                @include('partials.share-buttons', [
+                    'shareUrl' => route('speakers.show', $speaker->slug),
+                    'shareText' => $speaker->name.' — আলোচকে যাচাইকৃত বক্তার প্রোফাইল, ডেমো ও শিডিউল দেখুন:',
+                ])
             </div>
         </div>
     </div>

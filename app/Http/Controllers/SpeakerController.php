@@ -244,6 +244,22 @@ class SpeakerController extends Controller
         ]);
     }
 
+    /** Branded OG share image (photo + Alochok logo), cached on disk. */
+    public function ogImage(Speaker $speaker)
+    {
+        abort_unless($speaker->status === 'published' && $speaker->verified, 404);
+
+        $path = \App\Support\SpeakerOgImage::path($speaker);
+
+        return response()->file(
+            \Illuminate\Support\Facades\Storage::disk('public')->path($path),
+            [
+                'Content-Type' => 'image/jpeg',
+                'Cache-Control' => 'public, max-age=86400',
+            ]
+        );
+    }
+
     public function show(Speaker $speaker, Request $request)
     {
         abort_unless($speaker->status === 'published' && $speaker->verified, 404);

@@ -103,7 +103,8 @@ class PremiumTest extends AlochokTestCase
         $free = $this->publishedSpeaker([
             'whatsapp_number' => '01700000000', 'whatsapp_opt_in' => true,
         ]);
-        $this->get(route('speakers.show', $free->slug))->assertDontSee('wa.me');
+        // (The share button links to wa.me/?text= with no number.)
+        $this->get(route('speakers.show', $free->slug))->assertDontSee('wa.me/880');
 
         // Premium speaker, no opt-in: still hidden.
         $premium = $this->publishedSpeaker([
@@ -115,7 +116,7 @@ class PremiumTest extends AlochokTestCase
             'payment_method' => 'bkash', 'trx_id' => 'T2',
             'starts_at' => now()->subDay(), 'expires_at' => now()->addDays(29),
         ]);
-        $this->get(route('speakers.show', $premium->slug))->assertDontSee('wa.me');
+        $this->get(route('speakers.show', $premium->slug))->assertDontSee('wa.me/880');
 
         // Premium + opt-in: button shows.
         $premium->update(['whatsapp_opt_in' => true]);

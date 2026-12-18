@@ -144,6 +144,7 @@ Route::middleware('auth:web')->group(function () {
 // /bokta/calendar, /bokta/premium and /bokta/profile so those are never captured
 // as a speaker slug.
 Route::get('/bokta/{speaker:slug}', [SpeakerController::class, 'show'])->name('speakers.show');
+Route::get('/bokta/{speaker:slug}/og.jpg', [SpeakerController::class, 'ogImage'])->name('speakers.og');
 
 // Admin panel — hidden slug from ADMIN_PATH, never /admin.
 // Production guard (audit M2): an unset/placeholder/'admin' slug

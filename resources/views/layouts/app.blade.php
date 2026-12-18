@@ -19,7 +19,12 @@
     <meta property="og:description" content="@yield('og_description', trim($__env->yieldContent('meta_description', __('ui.seo.site_desc'))))">
     <meta property="og:site_name" content="Alochok">
     <meta property="og:image" content="@yield('og_image', asset('images/og-image.jpg'))">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:type" content="image/jpeg">
     <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="@yield('og_title', trim($__env->yieldContent('title', __('ui.seo.site_title'))))">
+    <meta name="twitter:description" content="@yield('og_description', trim($__env->yieldContent('meta_description', __('ui.seo.site_desc'))))">
     <meta name="twitter:image" content="@yield('og_image', asset('images/og-image.jpg'))">
     @include('partials.brand-head')
     <link rel="preconnect" href="https://fonts.googleapis.com">
