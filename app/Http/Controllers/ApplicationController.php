@@ -120,7 +120,11 @@ class ApplicationController extends Controller
             // the certificate stays optional.
             'nid_document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
             'certificate_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+            // Mandatory consent (privacy policy, 18 Dec 2026):
+            // no tick, no submission — enforced server-side too.
+            'consent' => 'accepted',
         ], [
+            'consent.accepted' => 'আবেদন জমা দিতে সম্মতির ঘরে টিক দিতে হবে।',
             'nid_document.required' => 'যাচাইয়ের জন্য এনআইডি / পরিচয়পত্রের ছবি দেওয়া বাধ্যতামূলক — ছবি বা PDF আপলোড করুন।',
         ]);
 
@@ -185,6 +189,7 @@ class ApplicationController extends Controller
                 $application = VerificationApplication::create([
                     'speaker_id' => $speaker->id,
                     'user_id' => $user->id,
+                    'consent_given_at' => now(),
                     'duplicate_warning' => $duplicate,
                     'references' => array_values(array_filter([
                         ($data['reference_1_name'] ?? null) ? ['name' => $data['reference_1_name'], 'phone' => $data['reference_1_phone'] ?? null] : null,

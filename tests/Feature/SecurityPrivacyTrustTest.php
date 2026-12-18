@@ -52,6 +52,7 @@ class SecurityPrivacyTrustTest extends AlochokTestCase
             'name' => 'নথি বক্তা',
             'topics' => ['tafsir'],
             'nid_document' => UploadedFile::fake()->image('nid.jpg', 40, 40),
+            'consent' => '1',
         ])->assertRedirect(route('speaker.dashboard'))->assertSessionHasNoErrors();
 
         $application = VerificationApplication::firstOrFail();
@@ -84,6 +85,7 @@ class SecurityPrivacyTrustTest extends AlochokTestCase
         $this->actingAs($user)->post(route('applications.store'), [
             'name' => 'আটকে যাওয়া বক্তা',
             'nid_document' => UploadedFile::fake()->image('nid.jpg', 40, 40),
+            'consent' => '1',
         ])->assertServerError();
 
         // Atomic: neither profile nor pending application survives,
@@ -507,7 +509,7 @@ class SecurityPrivacyTrustTest extends AlochokTestCase
             ->assertSee('class="skip-link"', false)
             ->assertSee('id="main-content"', false);
 
-        foreach (['/jogajog', '/privacy-policy', '/shortaboli', '/faka-tarik'] as $path) {
+        foreach (['/jogajog', '/goponiyota', '/shortaboli', '/faka-tarik'] as $path) {
             $this->get($path)->assertOk()->assertSee('rel="canonical"', false);
         }
 

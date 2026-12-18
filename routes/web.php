@@ -71,7 +71,9 @@ Route::get('/bokta', [SpeakerController::class, 'index'])->name('speakers.index'
 Route::get('/faka-tarik', [SpeakerController::class, 'freeOnDate'])->name('speakers.free_on_date');
 Route::get('/jachaikivabe', [PageController::class, 'how'])->name('how_verification_works');
 Route::get('/amader-somporke', [PageController::class, 'about'])->name('about');
-Route::get('/privacy-policy', [PageController::class, 'privacy'])->name('privacy.show');
+Route::get('/goponiyota', [PageController::class, 'privacy'])->name('privacy.show');
+// Old English URL kept as a redirect to the Bengali page.
+Route::redirect('/privacy-policy', '/goponiyota', 301);
 Route::get('/shortaboli', [PageController::class, 'terms'])->name('terms.show');
 Route::get('/jogajog', [PageController::class, 'contact'])->name('contact');
 Route::post('/jogajog', [PageController::class, 'contactStore'])->middleware('throttle:contact-messages')->name('contact.store');

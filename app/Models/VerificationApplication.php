@@ -13,6 +13,7 @@ class VerificationApplication extends Model
         'step_institution', 'step_social', 'video_call_notes',
         'institution_notes', 'references', 'rejection_reason',
         'duplicate_warning', 'reviewed_by', 'reviewed_at', 'is_reverification',
+        'consent_given_at', 'documents_deleted_at',
     ];
 
     protected $casts = [
@@ -24,6 +25,8 @@ class VerificationApplication extends Model
         'duplicate_warning' => 'boolean',
         'is_reverification' => 'boolean',
         'reviewed_at' => 'datetime',
+        'consent_given_at' => 'datetime',
+        'documents_deleted_at' => 'datetime',
     ];
 
     // Document paths are NEVER serialized: they are admin-only.

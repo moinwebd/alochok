@@ -109,6 +109,10 @@
             <label for="nid_document" class="text-sm font-semibold">এনআইডি / পরিচয়পত্রের ছবি * (বাধ্যতামূলক, শুধু অ্যাডমিন দেখবেন)</label>
             <input id="nid_document" type="file" name="nid_document" accept=".jpg,.jpeg,.png,.pdf" required class="mt-1 w-full rounded-md border border-line px-3 py-2">
             <p class="mt-1 text-xs text-stone-500">এনআইডি ছাড়া আবেদন জমা হবে না। ছবি বা PDF, সর্বোচ্চ ২ MB।</p>
+            <div class="mt-2 rounded-md border border-line bg-stone-50 p-3 text-sm leading-relaxed text-stone-700">
+                <p class="font-semibold text-emerald-950">এনআইডির ছবি কেন লাগবে?</p>
+                <p class="mt-1">শুধু আপনার পরিচয় যাচাই করে ভুয়া প্রোফাইল ঠেকানোর জন্য। এই ছবি শুধু আলোচকের অ্যাডমিন দেখতে পারবেন — কখনো প্রকাশ করা হবে না, অন্য কারো কাছে দেওয়া হবে না, অন্য কোনো কাজে ব্যবহার করা হবে না। যাচাইয়ের সিদ্ধান্ত হয়ে যাওয়ার সর্বোচ্চ ৩০ দিনের মধ্যে ছবিটি আমাদের সার্ভার থেকে মুছে ফেলা হবে। আপনি চাইলে যেকোনো সময় support@alochok.com-এ লিখে ছবি মুছে ফেলতে বলতে পারবেন; তবে যাচাই শেষ হওয়ার আগেই মুছলে আবেদনটি যাচাই করা যাবে না।</p>
+            </div>
         </div>
         <div>
             <label for="certificate_document" class="text-sm font-semibold">সার্টিফিকেটের ছবি (ঐচ্ছিক, শুধু অ্যাডমিন দেখবেন)</label>
@@ -116,6 +120,11 @@
         </div>
     </div>
     <p class="mt-3 text-xs text-stone-500">ভুয়া তথ্য দিলে প্রোফাইল স্থায়ীভাবে বাতিল হবে — এই নিয়ম আবেদনের সঙ্গেই জানানো হলো।</p>
+    <label class="mt-4 flex items-start gap-2 text-sm leading-relaxed text-stone-700">
+        <input type="checkbox" name="consent" value="1" required class="mt-1">
+        <span>আমি সম্মতি দিচ্ছি যে আলোচক আমার দেওয়া তথ্য ও এনআইডি/সার্টিফিকেটের ছবি শুধু আমার পরিচয় যাচাইয়ের উদ্দেশ্যে ব্যবহার ও সংরক্ষণ করতে পারবে। আমি <a href="{{ route('privacy.show') }}" target="_blank" rel="noopener" class="text-emerald-800 underline">গোপনীয়তা নীতি</a> পড়েছি ও বুঝেছি।</span>
+    </label>
+    @error('consent')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror
     <button type="submit" class="btn-primary mt-4">আবেদন জমা দিন</button>
 </form>
 @else

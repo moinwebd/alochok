@@ -155,7 +155,7 @@ class SpeakerDashboardAccessTest extends AlochokTestCase
             'category' => 'career',
             'district_id' => $district->id,
             'topics' => ['planning', 'jobs'],
-            'nid_document' => $this->nidFile(),
+            'nid_document' => $this->nidFile(), 'consent' => '1',
         ])->assertRedirect(route('speaker.dashboard'));
 
         $speaker = $user->fresh()->speaker;
@@ -170,7 +170,7 @@ class SpeakerDashboardAccessTest extends AlochokTestCase
     {
         $user = $this->speakerUser();
 
-        $this->actingAs($user)->post(route('applications.store'), ['name' => 'প্রথম আবেদন', 'nid_document' => $this->nidFile()]);
+        $this->actingAs($user)->post(route('applications.store'), ['name' => 'প্রথম আবেদন', 'nid_document' => $this->nidFile(), 'consent' => '1']);
         $this->actingAs($user)->post(route('applications.store'), ['name' => 'দ্বিতীয় আবেদন'])
             ->assertRedirect(route('speaker.dashboard'))->assertSessionHas('status');
 
@@ -181,7 +181,7 @@ class SpeakerDashboardAccessTest extends AlochokTestCase
     public function test_reapplying_after_rejection_reuses_the_same_profile(): void
     {
         $user = $this->speakerUser();
-        $this->actingAs($user)->post(route('applications.store'), ['name' => 'আবার আবেদনকারী', 'nid_document' => $this->nidFile()]);
+        $this->actingAs($user)->post(route('applications.store'), ['name' => 'আবার আবেদনকারী', 'nid_document' => $this->nidFile(), 'consent' => '1']);
         $speaker = $user->fresh()->speaker;
         $slug = $speaker->slug;
         VerificationApplication::where('user_id', $user->id)
@@ -189,7 +189,7 @@ class SpeakerDashboardAccessTest extends AlochokTestCase
 
         $this->actingAs($user)->post(route('applications.store'), [
             'name' => 'আবার আবেদনকারী', 'designation' => 'শিক্ষক',
-            'nid_document' => $this->nidFile(),
+            'nid_document' => $this->nidFile(), 'consent' => '1',
         ])->assertRedirect(route('speaker.dashboard'));
 
         $this->assertSame(1, Speaker::where('user_id', $user->id)->count());

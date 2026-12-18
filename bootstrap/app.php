@@ -19,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('bookings:complete-past')->dailyAt('01:00');
         $schedule->command('reminders:send')->everyFifteenMinutes()->withoutOverlapping();
         $schedule->command('speakers:reverify-check')->dailyAt('06:00');
+        // Privacy promise: purge NID/certificate images 30 days
+        // after the verification decision.
+        $schedule->command('verification:purge-documents')->dailyAt('04:00')->withoutOverlapping();
         // Local backup (audit C2); offsite destination pending.
         $schedule->command('alochok:backup')->dailyAt('03:30')->withoutOverlapping();
     })

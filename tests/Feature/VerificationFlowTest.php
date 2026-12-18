@@ -19,6 +19,7 @@ class VerificationFlowTest extends AlochokTestCase
             'designation' => 'খতিব',
             'topics' => ['tafsir'],
             'nid_document' => $this->nidFile(),
+            'consent' => '1',
         ]);
         $response->assertRedirect(route('speaker.dashboard'));
         $speaker = Speaker::where('name', 'পরীক্ষা বক্তা')->first();
@@ -123,6 +124,7 @@ class VerificationFlowTest extends AlochokTestCase
         $this->actingAs($speakerUser)->post('/abedon', [
             'name' => 'পরীক্ষা বক্তা',
             'nid_document' => $this->nidFile(),
+            'consent' => '1',
             ]);
 
         $application = VerificationApplication::latest()->first();

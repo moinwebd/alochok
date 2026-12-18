@@ -158,7 +158,7 @@ class VerificationService
             ])->save();
 
             $speaker->applications()->where('id', '!=', $application->id)
-                ->where('status', 'pending')->update(['status' => 'rejected', 'rejection_reason' => 'অন্য আবেদনে অনুমোদিত হয়েছে।']);
+                ->where('status', 'pending')->update(['status' => 'rejected', 'rejection_reason' => 'অন্য আবেদনে অনুমোদিত হয়েছে।', 'reviewed_by' => $admin->id, 'reviewed_at' => now()]);
 
             $speaker->verificationHistories()->create([
                 'application_id' => $application->id,
