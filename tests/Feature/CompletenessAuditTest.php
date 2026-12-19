@@ -6,6 +6,7 @@ use App\Models\BlogPost;
 use App\Models\Booking;
 use App\Models\ChatThread;
 use App\Models\ContactMessage;
+use App\Support\SpamGuard;
 use App\Models\PremiumRequest;
 use App\Models\Prospect;
 use App\Models\Question;
@@ -400,6 +401,7 @@ class CompletenessAuditTest extends AlochokTestCase
     {
         $this->post(route('contact.store'), [
             'name' => 'দর্শক', 'email' => 'visitor@test.local', 'subject' => 'other', 'message' => 'আসসালামু আলাইকুম',
+            'form_started_at' => SpamGuard::timestampField(now()->subSeconds(10)->timestamp),
         ])->assertSessionHas('status');
         $this->assertSame(1, ContactMessage::count());
 

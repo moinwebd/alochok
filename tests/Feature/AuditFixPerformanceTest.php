@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\ContactMessageMail;
+use App\Support\SpamGuard;
 use App\Models\ContactMessage;
 use App\Models\PremiumRequest;
 use App\Models\Report;
@@ -165,6 +166,7 @@ class AuditFixPerformanceTest extends AlochokTestCase
         $this->post(route('contact.store'), [
             'name' => 'পরীক্ষক', 'email' => 'tester@example.com',
             'subject' => 'other', 'message' => 'আসসালামু আলাইকুম', 'website' => '',
+            'form_started_at' => SpamGuard::timestampField(now()->subSeconds(10)->timestamp),
         ])->assertRedirect();
 
         $this->assertSame(1, ContactMessage::count());

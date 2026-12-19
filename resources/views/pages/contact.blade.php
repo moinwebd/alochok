@@ -71,6 +71,7 @@
         <form method="POST" action="{{ route('contact.store') }}" class="mt-5 rounded-2xl border border-line bg-white p-6">
             @csrf
             @include('partials.honeypot')
+            <input type="hidden" name="form_started_at" value="{{ \App\Support\SpamGuard::timestampField() }}">
             <div class="space-y-4">
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>

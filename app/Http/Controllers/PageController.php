@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Mail\ContactMessageMail;
 use App\Models\ContactMessage;
+use App\Support\SpamGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 
 class PageController extends Controller
 {
@@ -43,11 +45,37 @@ class PageController extends Controller
             'message' => 'required|string|max:2000',
             // Honeypot: invisible to people, bots fill it in.
             'website' => 'prohibited',
+            // Signed render timestamp for the time-trap below.
+            'form_started_at' => 'nullable|string',
         ], [
             'website.prohibited' => 'ফরমটি আবার যাচাই করে পাঠান।',
             'subject.required' => 'বিষয় নির্বাচন করুন।',
             'subject.in' => 'বিষয় নির্বাচন করুন।',
         ]);
+
+        // Anti-spam (19 Dec 2026): bots submit instantly and stuff
+        // links or sales phrases into the name/message. A genuine
+        // message needs none of those, so reject politely in
+        // Bengali and let a real person resend without the link.
+        if (! SpamGuard::timestampIsHuman($data['form_started_at'] ?? null)) {
+            throw ValidationException::withMessages([
+                'message' => 'ফরমটি আবার যাচাই করে পাঠান।',
+            ]);
+        }
+
+        if (SpamGuard::containsLink($data['name']) || SpamGuard::containsLink($data['message'])) {
+            throw ValidationException::withMessages([
+                'message' => 'বার্তায় লিংক দেওয়া যাবে না — লিংক ছাড়া লিখে আবার পাঠান।',
+            ]);
+        }
+
+        if (SpamGuard::containsSpamPhrase($data['name'].' '.$data['message'])) {
+            throw ValidationException::withMessages([
+                'message' => 'বার্তাটি পাঠানো যায়নি। অনুগ্রহ করে নিজের ভাষায় লিখে আবার চেষ্টা করুন।',
+            ]);
+        }
+
+        unset($data['form_started_at']);
 
         // Store first: even if mail is down or still on the log
         // driver, the message survives and the admin can read it.

@@ -61,7 +61,13 @@ class AppServiceProvider extends ServiceProvider
         $perUser('premium-requests', 5);
         $perUser('speaker-applications', 5);
         $perUser('registrations', 10);
-        $perUser('contact-messages', 5);
+        // Contact form is public and bot-targeted (spam, 19 Dec
+        // 2026): at most 3 messages per IP per 10 minutes and 5
+        // per email address per hour — far above any real need.
+        RateLimiter::for('contact-messages', fn (Request $request) => [
+            Limit::perMinutes(10, 3)->by('contact-ip:'.$request->ip()),
+            Limit::perHour(5)->by('contact-email:'.mb_strtolower(trim((string) $request->input('email')))),
+        ]);
         $perUser('profile-reports', 5);
         $perUser('password-confirmations', 6);
         // Speaker-area actions (each its own budget, as above).
