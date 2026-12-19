@@ -96,14 +96,26 @@ class AppServiceProvider extends ServiceProvider
             if ($payment->status !== 'pending') {
                 return;
             }
-            $booking = $payment->booking()->with('speaker')->first();
-            foreach (User::where('is_admin', true)->get() as $admin) {
+            $booking = $payment->booking()->with('speaker.user', 'speaker.assistant')->first();
+            // The speaker side (owner + assistant, whoever did not
+            // record it) already gets its own notice from the
+            // record action — an admin among them is not notified
+            // twice. The TrxID stays behind the admin login and
+            // never goes in the mail (19 Dec 2026).
+            $speakerSideIds = collect([$booking?->speaker?->user, $booking?->speaker?->assistant])
+                ->filter(fn ($recipient) => $recipient && $recipient->id !== $payment->recorded_by)
+                ->pluck('id');
+            $admins = User::where('is_admin', true)->whereNull('disabled_at')
+                ->whereNotIn('id', $speakerSideIds)->get();
+            foreach ($admins as $admin) {
                 SafeNotify::send($admin, new DecisionNotification(
                     'payment_recorded',
                     'নতুন অগ্রিম পেমেন্টের রেকর্ড যাচাই বাকি',
-                    ($booking?->speaker?->name ?? 'বক্তা').' — ৳'.number_format($payment->amount_bdt)
+                    ($booking?->speaker?->name ?? 'বক্তা').' — '
+                        .($booking?->date?->format('d M Y') ?? '—')
+                        .' তারিখের অনুষ্ঠানের জন্য ৳'.number_format($payment->amount_bdt)
                         .' ('.($payment->paymentMethodLabel() ?? $payment->payment_method)
-                        .', TrxID: '.$payment->trx_id.') যাচাই করে অনুমোদন করুন।',
+                        .') অগ্রিমের রেকর্ড জমা হয়েছে। অ্যাডমিন প্যানেলে যাচাই করে অনুমোদন করুন।',
                     route('admin.payments.index'),
                     ['booking_id' => $payment->booking_id, 'payment_id' => $payment->id],
                 ));
@@ -118,14 +130,13 @@ class AppServiceProvider extends ServiceProvider
             if (! $booking || $booking->status !== 'cancelled') {
                 return;
             }
-            foreach (User::where('is_admin', true)->get() as $admin) {
+            foreach (User::where('is_admin', true)->whereNull('disabled_at')->get() as $admin) {
                 SafeNotify::send($admin, new DecisionNotification(
                     'payment_refund_decision',
                     'বাতিল বুকিংয়ে অনুমোদিত পেমেন্ট — ফেরতের সিদ্ধান্ত দরকার',
                     ($booking->speaker?->name ?? 'বক্তা').' — বাতিল হওয়া বুকিংয়ে ৳'
                         .number_format($payment->amount_bdt)
-                        .' অগ্রিম অনুমোদিত হয়েছে (TrxID: '.$payment->trx_id
-                        .')। ফেরত দেওয়া হবে কি না সিদ্ধান্ত নিন।',
+                        .' অগ্রিম অনুমোদিত হয়েছে। ফেরত দেওয়া হবে কি না সিদ্ধান্ত নিন।',
                     route('bookings.show', $booking->id),
                     ['booking_id' => $booking->id, 'payment_id' => $payment->id],
                 ));

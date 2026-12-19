@@ -8,6 +8,9 @@ use App\Models\ActivityLog;
 use App\Models\Booking;
 use App\Models\PremiumPlan;
 use App\Models\PremiumRequest;
+use App\Models\User;
+use App\Notifications\DecisionNotification;
+use App\Support\SafeNotify;
 use App\Support\DirectoryRanking;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -112,7 +115,7 @@ class PremiumController extends Controller
         }
 
         try {
-            PremiumRequest::create([
+            $premiumRequest = PremiumRequest::create([
             'speaker_id' => $speaker->id,
             'premium_plan_id' => $plan->id,
             'user_id' => $request->user()->id,
@@ -128,6 +131,21 @@ class PremiumController extends Controller
         ActivityLog::record($request->user(), 'premium.requested', $speaker, [
             'plan' => $plan->name, 'trx_id' => $data['trx_id'],
         ]);
+
+        // Tell every active admin at once (queued mail + in-app),
+        // so the payment does not wait unseen. The TrxID stays
+        // behind the admin login — never in the mail.
+        User::where('is_admin', true)->whereNull('disabled_at')->each(
+            fn (User $admin) => SafeNotify::send($admin, new DecisionNotification(
+                'premium_request_submitted',
+                'নতুন প্রিমিয়াম অনুরোধ জমা হয়েছে',
+                $speaker->name.' — '.$plan->name.' প্ল্যানের জন্য ৳'.number_format($plan->price_bdt)
+                    .' ('.(PremiumRequest::PAYMENT_METHODS[$data['payment_method']] ?? $data['payment_method'])
+                    .') প্রিমিয়াম অনুরোধ জমা হয়েছে। অ্যাডমিন প্যানেলে পেমেন্ট যাচাই করে অনুমোদন করুন।',
+                route('admin.premium.requests'),
+                ['premium_request_id' => $premiumRequest->id, 'speaker_id' => $speaker->id],
+            ))
+        );
 
         return back()->with('status', 'প্রিমিয়াম অনুরোধ পাঠানো হয়েছে। অ্যাডমিন পেমেন্ট যাচাই করে অনুমোদন করবেন।');
     }
