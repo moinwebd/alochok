@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\District;
 use App\Models\Speaker;
+use App\Models\User;
 use App\Models\VerificationApplication;
+use App\Notifications\NewApplicationNotification;
+use App\Support\SafeNotify;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -169,8 +172,9 @@ class ApplicationController extends Controller
         // blocks the applicant from applying again, and any file
         // already stored is removed on failure.
         $storedPaths = [];
+        $application = null;
         try {
-            DB::transaction(function () use ($request, $user, $existingSpeaker, $profile, $data, $duplicate, &$storedPaths) {
+            DB::transaction(function () use ($request, $user, $existingSpeaker, $profile, $data, $duplicate, &$storedPaths, &$application) {
                 // Re-applying after a rejection updates the same
                 // profile — one account, one speaker profile, slug
                 // kept stable. New slugs are uniquified (audit M8),
@@ -220,6 +224,14 @@ class ApplicationController extends Controller
                 Storage::disk('private')->delete($path);
             }
             throw $e;
+        }
+
+        // Let every admin know at once (queued mail + in-app), so a
+        // new application never waits unseen in the panel.
+        if ($application) {
+            User::where('is_admin', true)->whereNull('disabled_at')->each(
+                fn (User $admin) => SafeNotify::send($admin, new NewApplicationNotification($application))
+            );
         }
 
         return redirect()->route('speaker.dashboard')
